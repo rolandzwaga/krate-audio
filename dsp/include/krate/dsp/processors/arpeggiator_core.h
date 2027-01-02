@@ -335,6 +335,8 @@ public:
         hostSyncedThisBlock_ = false;
         pendingSyncScaledPpq_ = 0.0;
         swingStepCounter_ = 0;
+        appliedSwing_ = swing_;
+        stepLengthDirty_ = false;
         wasPlaying_ = false;
         firstStepPending_ = true;
         transportLoopPending_ = false;
@@ -347,6 +349,7 @@ public:
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
         physicalKeysHeld_ = 0;
+        keyDownCount_.fill(0);
         latchActive_ = false;
         selector_.reset();
         heldNotes_.clear();
@@ -387,6 +390,10 @@ public:
         }
 
         heldNotes_.noteOn(effectiveNote, velocity);
+        if (note < keyDownCount_.size()) {
+            if (keyDownCount_[note] < UINT8_MAX) ++keyDownCount_[note];
+            keyHeldNote_[note] = effectiveNote;
+        }
 
         if (retriggerMode_ == ArpRetriggerMode::Note) {
             selector_.reset();
@@ -400,20 +407,25 @@ public:
     /// Spec 142 (T030e, FR-022): in Sequencer mode the Latch parameter is
     /// inert — the transposition root must revert on physical key release.
     /// We bypass the switch entirely and always remove the note.
+    /// A pitch that several keys hold (two MIDI channels) goes with the last of them (GRA-F301).
     void noteOff(uint8_t note) noexcept {
         if (physicalKeysHeld_ > 0) {
             --physicalKeysHeld_;
         }
+        if (note < keyDownCount_.size() && keyDownCount_[note] > 0) {
+            --keyDownCount_[note];
+        }
+        const bool stillDown = note < keyDownCount_.size() && keyDownCount_[note] > 0;
 
         if (sourceMode_ == SourceMode::Sequencer) {
-            heldNotes_.noteOff(note);
+            if (!stillDown) heldNotes_.noteOff(note);
             return;
         }
 
         switch (latchMode_) {
             case LatchMode::Off:
                 // Remove from held buffer
-                heldNotes_.noteOff(note);
+                if (!stillDown) heldNotes_.noteOff(note);
                 // If buffer empty, signal that current arp note needs NoteOff
                 if (heldNotes_.empty()) {
                     needsDisableNoteOff_ = true;
@@ -473,12 +485,16 @@ public:
     }
 
     /// @brief Toggle tempo sync vs free rate mode (FR-012).
+    /// Without a host position the running step takes its new length in the next processBlock (GRA-057); so for
+    /// setNoteValue and setFreeRate. With one, the host sync moves the clock.
     void setTempoSync(bool sync) noexcept {
+        if (sync != tempoSync_) stepLengthDirty_ = true;
         tempoSync_ = sync;
     }
 
     /// @brief Set tempo-synced step rate (FR-013).
     void setNoteValue(NoteValue val, NoteModifier mod) noexcept {
+        if (tempoSync_ && (val != noteValue_ || mod != noteModifier_)) stepLengthDirty_ = true;
         noteValue_ = val;
         noteModifier_ = mod;
     }
@@ -487,7 +503,9 @@ public:
     /// A non-finite rate keeps the previous one (it feeds a size_t cast).
     void setFreeRate(float hz) noexcept {
         if (!detail::isFinite(hz)) return;
-        freeRateHz_ = std::clamp(hz, kMinFreeRate, kMaxFreeRate);
+        const float rate = std::clamp(hz, kMinFreeRate, kMaxFreeRate);
+        if (!tempoSync_ && rate != freeRateHz_) stepLengthDirty_ = true;
+        freeRateHz_ = rate;
     }
 
     /// @brief Speed factor for the tempo-synced step, clamped 0.25-4 (default 1).
@@ -508,14 +526,24 @@ public:
 
     /// @brief Set swing as percentage 0-75% (FR-016).
     /// Stored internally as 0.0-0.75 (divided by 100).
+    /// A change applies from the next swing pair on (appliedSwing_).
     void setSwing(float percent) noexcept {
         float clamped = std::clamp(percent, kMinSwing, kMaxSwing);
         swing_ = clamped / 100.0f;
     }
 
-    /// @brief Set latch mode (FR-017).
+    /// @brief Set latch mode (FR-017). Safe to call on every block: only a change acts.
+    /// A change to Off ends the notes that no key holds any more: their releases were used up under Latch, so nothing
+    /// else would end them (GRA-U01). After a change to Hold with every key up, the next chord replaces the latched one
+    /// (GRA-079).
     void setLatchMode(LatchMode mode) noexcept {
+        if (mode == latchMode_) return;
         latchMode_ = mode;
+        latchActive_ = mode == LatchMode::Hold && physicalKeysHeld_ == 0 && !heldNotes_.empty();
+        if (mode == LatchMode::Off) {
+            dropNotesWithoutKey();
+            if (heldNotes_.empty()) needsDisableNoteOff_ = true;  // as the last release under Latch Off
+        }
     }
 
     /// @brief Set retrigger mode (FR-018).
@@ -732,9 +760,19 @@ public:
     seqRestFlags() const noexcept { return seqRestFlags_; }
 
     /// @brief Set the note-source mode (Live vs Sequencer). Spec 142.
-    /// Lane playheads are NOT reset on mode change (per spec Q5-A); held
-    /// notes also remain in `heldNotes_` (single source of truth).
-    void setSourceMode(SourceMode mode) noexcept { sourceMode_ = mode; }
+    /// Lane playheads are NOT reset on mode change (per spec Q5-A); the notes
+    /// of the keys that are down also remain in `heldNotes_` (single source of
+    /// truth). Latched notes without a key go on the change to Sequencer, where
+    /// Latch is inert: they would transpose the pattern (GRA-049). Safe to call
+    /// on every block: only a change acts.
+    void setSourceMode(SourceMode mode) noexcept {
+        if (mode == sourceMode_) return;
+        sourceMode_ = mode;
+        if (mode == SourceMode::Sequencer) {
+            dropNotesWithoutKey();
+            latchActive_ = false;
+        }
+    }
 
     /// @brief Get the current note-source mode.
     [[nodiscard]] SourceMode sourceMode() const noexcept { return sourceMode_; }
@@ -1096,7 +1134,8 @@ public:
     /// @brief Notify the arp that the DAW transport has looped (PPQ jumped
     /// backward). This triggers a clean restart: NoteOffs for sounding notes,
     /// lane/selector reset, and immediate step 0 firing — all within the
-    /// same processBlock() call.
+    /// same processBlock() call. In Sequencer mode on the host's grid the song
+    /// position names the step instead (seekToSongPosition, GRA-021).
     ///
     /// Call from the processor when a backward PPQ jump is detected,
     /// BEFORE calling processBlock().
@@ -1118,7 +1157,9 @@ public:
     /// locked clock changes nothing: a step due exactly at the previous call's
     /// end fires at offset 0 and is never lost or repeated (BR-172).
     /// Does NOT change which note the arp is playing (NoteSelector state is
-    /// preserved) — only the timing of the step edges is adjusted.
+    /// preserved) — only the timing of the step edges is adjusted. In
+    /// Sequencer mode with Retrigger Off a position that jumped (a locate)
+    /// also moves the pattern there (GRA-021).
     ///
     /// With a rate scale s (setRateScale) the step grid runs on scaled PPQ:
     /// PPQ * s from the transport start or loop, so a constant scale keeps
@@ -1226,6 +1267,19 @@ private:
     // Internal Methods
     // =========================================================================
 
+    /// @brief Remove from heldNotes_ every note that no pressed key stands for (a latched note whose key is up).
+    void dropNotesWithoutKey() noexcept {
+        std::array<bool, 256> hasKey{};
+        for (size_t key = 0; key < keyDownCount_.size(); ++key) {
+            if (keyDownCount_[key] > 0) hasKey[keyHeldNote_[key]] = true;
+        }
+        // From the back: noteOff() moves the later entries down.
+        for (size_t i = heldNotes_.size(); i-- > 0;) {
+            const uint8_t note = heldNotes_.byInsertOrder()[i].note;
+            if (!hasKey[note]) heldNotes_.noteOff(note);
+        }
+    }
+
     /// @brief Tempo-synced step length in samples before rounding (no swing).
     double exactBaseStepSamples(double tempoBPM, double ctxSampleRate) const noexcept {
         // (f) Double-precision: cast getBeatsForNote() to double before multiply
@@ -1241,8 +1295,8 @@ private:
     double exactStepSamplesFor(double tempoBPM, double ctxSampleRate, bool evenStep) const noexcept {
         const double base = tempoSync_ ? exactBaseStepSamples(tempoBPM, ctxSampleRate)
                                        : sampleRate_ / static_cast<double>(freeRateHz_);
-        if (swing_ <= 0.0f) return base;
-        const double longHalf = base * (1.0 + static_cast<double>(swing_));
+        if (appliedSwing_ <= 0.0f) return base;
+        const double longHalf = base * (1.0 + static_cast<double>(appliedSwing_));
         return evenStep ? longHalf : 2.0 * base - longHalf;
     }
 
@@ -1259,7 +1313,16 @@ private:
 
     /// @brief A step starts on the clock's current edge: give the clock its exact length (the half named by
     /// swingStepCounter_) and size the running step from the edges, llround(next edge) - llround(this edge).
-    void beginStepAtEdge() noexcept {
+    /// A changed Swing is taken over here, where a pair starts: a pair's start does not depend on the swing, so no
+    /// onset moves into the past (lost) or comes a second time (GRA-056).
+    void beginStepAtEdge(bool hostSynced) noexcept {
+        if (swing_ != appliedSwing_) {
+            // The straight sync does not set the swing parity: on the host's grid the clock's step index names it.
+            if (hostSynced && appliedSwing_ <= 0.0f && stepClock_.stepIndex() % 2 != swingStepCounter_ % 2) {
+                ++swingStepCounter_;
+            }
+            if (swingStepCounter_ % 2 == 0) appliedSwing_ = swing_;
+        }
         sampleCounter_ = 0;
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));
         currentStepDuration_ = stepClock_.currentStepSamples();
@@ -1270,6 +1333,7 @@ private:
     /// R-071's idle restart without host sync). Unsynced until a host sync re-anchors it: on a host-synced call,
     /// processBlock applies the sync right after that step, in the same call (RULE-1203-ARP-PLAY-EDGE).
     void restartStepClock() noexcept {
+        appliedSwing_ = swing_;
         stepClock_.reset();
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));
         stepEdgeFired_ = false;
@@ -1282,13 +1346,38 @@ private:
         const double scale = static_cast<double>(rateScale_);
         const double quartersPerStep = static_cast<double>(getBeatsForNote(noteValue_, noteModifier_)) / scale;
         const double clockPpq = pendingSyncScaledPpq_ / scale;
-        if (swing_ > 0.0f) {
+        if (appliedSwing_ > 0.0f) {
             syncSwingPair(clockPpq, quartersPerStep);
             return;
         }
         // Moves the clock only on a jump, a drift above 2 samples or a new step length (tempo, rate, scale).
         stepClock_.syncToPpq(clockPpq, quartersPerStep, syncTempoBPM_);
     }
+
+    /// @brief Whether the host went elsewhere since the last synced call instead of playing on: a locate, or a loop
+    /// nobody announced. Remembers this call's position. The tempo may have changed anywhere in between, so every
+    /// position between the ones the two tempos lead to counts as playing on.
+    bool hostPositionJumped() noexcept {
+        const double ppq = pendingSyncScaledPpq_ / static_cast<double>(rateScale_);
+        const double quartersPerSample = syncTempoBPM_ / (60.0 * syncSampleRate_);
+        const double previous = std::exchange(lastSyncQuartersPerSample_, quartersPerSample);
+        const double moved = ppq - std::exchange(lastSyncPpq_, ppq);
+        const auto samples = static_cast<double>(std::exchange(samplesSinceSync_, size_t{0}));
+        const double slower = std::min(previous, quartersPerSample);
+        const double faster = std::max(previous, quartersPerSample);
+        constexpr double kDrift = MusicalStepClock::kMaxDriftSamples;
+        return moved < samples * slower - kDrift * faster || moved > (samples + kDrift) * faster;
+    }
+
+    /// @brief The song position names the step (GRA-021, ruling T2.9 (a)): put the step clock on the host's grid and
+    /// every lane on the first step at or after the recorded position. Call after resetLanes().
+    /// @return true: the clock starts that step at its own grid line, silent until then. false: the step began up to
+    /// kMaxDriftSamples before this sample (the host rounds a loop start to whole samples), so the caller starts it now.
+    bool seekToSongPosition() noexcept;
+
+    /// @brief Put every lane where `steps` arp steps from step 0 leave it, as fireStep() advances them. Length
+    /// jitter and speed curves are left out: they vary the pattern by design.
+    void seekLanesToStep(uint64_t steps) noexcept;
 
     /// @brief The host sync with swing (R-066). The swung grid repeats every PAIR of steps: the step that starts a
     /// pair runs long and the next one short (R-199). The host's grid is built in a MusicalStepClock of its own: the
@@ -1303,7 +1392,7 @@ private:
         grid.syncToPpq(clockPpq, 2.0 * quartersPerStep, syncTempoBPM_);
         if (grid.currentStepSamples() == 0) return;  // invalid tempo: no grid
         const double base = quartersPerStep * (60.0 / syncTempoBPM_) * sampleRate_;
-        const double longHalf = base * (1.0 + static_cast<double>(swing_));
+        const double longHalf = base * (1.0 + static_cast<double>(appliedSwing_));
         const size_t toPair = grid.samplesToNextStep();
         const size_t sincePair = toPair == 0 ? 0 : grid.currentStepSamples() - toPair;
         grid.setStepSamples(longHalf);
@@ -1341,6 +1430,8 @@ private:
     ///         or SIZE_MAX if no bar boundary falls within this block.
     /// With a valid PPQ the bar lines are samplesToNextBoundary's: llround of k bars (numerator x 4 / denominator
     /// quarters) from ppq 0, rounded as the step clock rounds its edges, so a bar line and the step on it coincide.
+    /// When the host says where its bar started (barPositionMusic), the k bars count from there, by the same rounding:
+    /// multiples from ppq 0 are bar lines only in a song with one meter (GRA-054).
     /// Without one (a free-running count in ctx.transportPositionSamples) bar k is at llround(k x
     /// samplesPerBarExact()). The truncated samplesPerBar() put bar k k x 3.5 samples early at 128 BPM / 44.1 kHz.
     static size_t detectBarBoundary(const BlockContext& ctx) noexcept {
@@ -1352,8 +1443,23 @@ private:
         if (ctx.projectTimeMusicValid) {
             const double quartersPerBar = static_cast<double>(ctx.timeSignatureNumerator) * 4.0 /
                                           static_cast<double>(ctx.timeSignatureDenominator);
-            barBoundarySample = samplesToNextBoundary(ctx.projectTimeMusic, quartersPerBar, ctx.tempoBPM,
-                                                      ctx.sampleRate);
+            if (ctx.barPositionMusicValid) {
+                const int64_t blockStart = ppqToSamples(ctx.projectTimeMusic, ctx.tempoBPM, ctx.sampleRate);
+                // A bar INDEX estimate; the edges below are llround of their exact position
+                const double barIndex = std::floor((ctx.projectTimeMusic - ctx.barPositionMusic) / quartersPerBar);
+                for (int i = -1; i <= 2; ++i) {
+                    const int64_t edge =
+                        ppqToSamples(ctx.barPositionMusic + (barIndex + static_cast<double>(i)) * quartersPerBar,
+                                     ctx.tempoBPM, ctx.sampleRate);
+                    if (edge >= blockStart) {
+                        barBoundarySample = edge - blockStart;
+                        break;
+                    }
+                }
+            } else {
+                barBoundarySample = samplesToNextBoundary(ctx.projectTimeMusic, quartersPerBar, ctx.tempoBPM,
+                                                          ctx.sampleRate);
+            }
         } else {
             const double barSamples = ctx.samplesPerBarExact();
             const int64_t blockStart = ctx.transportPositionSamples;
@@ -1598,6 +1704,15 @@ private:
         deferredEventCount_ = 0;
     }
 
+    /// @brief Whether a deferred NoteOn of `note` has still to go out.
+    [[nodiscard]] bool strikeWaits(uint8_t note) const noexcept {
+        for (size_t i = 0; i < deferredEventCount_; ++i) {
+            const auto& e = deferredEvents_[i].event;
+            if (e.type == ArpEvent::Type::NoteOn && e.note == note) return true;
+        }
+        return false;
+    }
+
     /// @brief Emit all pending NoteOffs whose samplesRemaining == 0.
     /// Removes them from the array by compacting.
     void emitDuePendingNoteOffs(int32_t sampleOffset,
@@ -1614,8 +1729,9 @@ private:
                     .velocity = 0,
                     .sampleOffset = sampleOffset};
 
-                // Remove from currentArpNotes_ tracking
-                removeFromCurrentArpNotes(pendingNoteOffs_[i].note);
+                // Remove from currentArpNotes_ tracking. A pitch that a later ratchet hit strikes again stays: a Tie
+                // or Slide step cancels that hit's NoteOff and releases the pitch by its tracking (GRA-U03)
+                if (!strikeWaits(pendingNoteOffs_[i].note)) removeFromCurrentArpNotes(pendingNoteOffs_[i].note);
 
                 // Compact: move last element to this slot
                 pendingNoteOffs_[i] = pendingNoteOffs_[pendingNoteOffCount_ - 1];
@@ -1641,7 +1757,7 @@ private:
                     .note = pendingNoteOffs_[0].note,
                     .velocity = 0,
                     .sampleOffset = 0};
-                removeFromCurrentArpNotes(pendingNoteOffs_[0].note);
+                if (!strikeWaits(pendingNoteOffs_[0].note)) removeFromCurrentArpNotes(pendingNoteOffs_[0].note);
             }
             // Compact: shift everything down
             for (size_t i = 1; i < pendingNoteOffCount_; ++i) {
@@ -2203,6 +2319,7 @@ private:
     double syncSampleRate_ = 0.0;  ///< Sample rate of the current processBlock (the step lengths)
     float gateLengthPercent_ = 80.0f;
     float swing_ = 0.0f;  ///< Stored as 0.0-0.75 (user-facing 0-75% divided by 100)
+    float appliedSwing_ = 0.0f;  ///< The swing the running pair of steps plays with (beginStepAtEdge takes swing_ over)
 
     // =========================================================================
     // Timing State
@@ -2214,8 +2331,14 @@ private:
     MusicalStepClock stepClock_;
     /// The step on the clock's current edge has fired (cleared when the clock moves on).
     bool stepEdgeFired_ = false;
+    /// Note value, tempo sync or free rate changed the step length since the last processBlock.
+    bool stepLengthDirty_ = false;
     /// Scaled PPQ recorded by syncToMusicalPosition; processBlock syncs the clock to it at its own tempo.
     double pendingSyncScaledPpq_ = 0.0;
+    /// The last host-synced call, for hostPositionJumped(): its position, its tempo and the samples walked since.
+    double lastSyncPpq_ = 0.0;
+    double lastSyncQuartersPerSample_ = 0.0;
+    size_t samplesSinceSync_ = 0;
     size_t sampleCounter_ = 0;      ///< Samples since the running step fired
     size_t currentStepDuration_ = 0;  ///< Integer length of the running step (sizes gate and ratchet)
     size_t swingStepCounter_ = 0;
@@ -2235,6 +2358,8 @@ private:
     // =========================================================================
 
     size_t physicalKeysHeld_ = 0;
+    std::array<uint8_t, 128> keyDownCount_{};  ///< Per key: presses without a release (two channels may hold one pitch)
+    std::array<uint8_t, 128> keyHeldNote_{};   ///< Per key that is down: its note in heldNotes_ (input quantize snaps it)
     bool latchActive_ = false;
 
     // =========================================================================

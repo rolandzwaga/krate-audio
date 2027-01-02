@@ -24,12 +24,30 @@ constexpr float kLaneAdvanceTolerance = 1e-4f;
     return (counter & 1u) == 0u ? 1.0f + wholeSteps : 1.0f - wholeSteps;
 }
 
+/// Where a lane stands after a number of arp steps from step 0: the lane steps it left and what its accumulator holds.
+struct LanePhase {
+    uint64_t advances;
+    float accumulator;
+};
+
+/// The closed form of fireStep()'s lane advance at a constant speed: two lane steps take two units whatever the swing.
+[[nodiscard]] LanePhase lanePhaseAfter(uint64_t steps, float speed, float swing) noexcept {
+    const double total = static_cast<double>(steps) * static_cast<double>(speed);
+    const double pairs = std::floor((total + static_cast<double>(kLaneAdvanceTolerance)) / 2.0);
+    auto rest = static_cast<float>(total - 2.0 * pairs);
+    const float longHalf = laneAdvanceThreshold(speed, swing, 0);
+    const bool pastLongHalf = rest + kLaneAdvanceTolerance >= longHalf;
+    if (pastLongHalf) rest -= longHalf;
+    return {.advances = 2 * static_cast<uint64_t>(pairs) + (pastLongHalf ? 1u : 0u), .accumulator = std::max(0.0f, rest)};
+}
+
 }  // namespace
 
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                                std::span<ArpEvent> outputEvents) noexcept {
     size_t consumed = 0;
     const size_t written = processBlockImpl(ctx, outputEvents, false, consumed);
+    samplesSinceSync_ += consumed;
     countStrikes(outputEvents.first(written));
     return written;
 }
@@ -37,8 +55,75 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
                                      size_t& consumedSamples) noexcept {
     const size_t written = processBlockImpl(ctx, outputEvents, true, consumedSamples);
+    samplesSinceSync_ += consumedSamples;
     countStrikes(outputEvents.first(written));
     return written;
+}
+
+void ArpeggiatorCore::seekLanesToStep(uint64_t steps) noexcept {
+    const auto seek = [this, steps](auto& lane, size_t laneIdx) noexcept {
+        const LanePhase phase = lanePhaseAfter(steps, laneSpeedMultipliers_[laneIdx], laneSwingAmounts_[laneIdx]);
+        lane.setPosition(static_cast<size_t>(phase.advances % lane.length()));
+        laneAccumulators_[laneIdx] = phase.accumulator;
+        laneSwingCounters_[laneIdx] = static_cast<uint8_t>(phase.advances & 1u);
+    };
+    seek(velocityLane_, 0);
+    seek(gateLane_, 1);
+    seek(pitchLane_, 2);
+    seek(modifierLane_, 3);
+    seek(ratchetLane_, 4);
+    seek(conditionLane_, 5);
+    seek(chordLane_, 6);
+    seek(inversionLane_, 7);
+    seek(midiDelayLane_, 8);
+    seek(seqNoteLane_, 9);
+
+    // fireStep() counts a condition cycle at every arp step that leaves the lane on step 0; at speed 1 that is
+    // steps / length. Speeds are quarters, so after 8 x length steps lane and swing stand where they began.
+    const size_t length = conditionLane_.length();
+    const auto countUpTo = [this, length](uint64_t last) noexcept {
+        size_t count = 0;
+        for (uint64_t k = 1; k <= last; ++k) {
+            if (lanePhaseAfter(k, laneSpeedMultipliers_[5], laneSwingAmounts_[5]).advances % length == 0) ++count;
+        }
+        return count;
+    };
+    const uint64_t period = uint64_t{8} * length;
+    loopCount_ = static_cast<size_t>(steps / period) * countUpTo(period) + countUpTo(steps % period);
+}
+
+bool ArpeggiatorCore::seekToSongPosition() noexcept {
+    appliedSwing_ = swing_;
+    stepClock_.prepare(sampleRate_);  // without a step length the sync takes the host's grid as it is
+    stepEdgeFired_ = false;
+    applyHostSync();
+    const size_t length = stepClock_.currentStepSamples();
+    if (length == 0) return false;  // no valid tempo, so no grid
+
+    const size_t toNext = stepClock_.samplesToNextStep();
+    const size_t sinceLatest = toNext == 0 ? 0 : length - toNext;
+    // The index from ppq 0 of the latest step on the grid, from its position in steps; a short half starts at 1 + swing
+    const double scale = static_cast<double>(rateScale_);
+    const double quartersPerStep = static_cast<double>(getBeatsForNote(noteValue_, noteModifier_)) / scale;
+    const double latestPpq =
+        pendingSyncScaledPpq_ / scale - static_cast<double>(sinceLatest) * syncTempoBPM_ / (60.0 * sampleRate_);
+    const double position = latestPpq / quartersPerStep;
+    int64_t step = 0;
+    if (appliedSwing_ > 0.0f) {
+        // The sync set swingStepCounter_ to the half that starts next (now when the position is on a grid line).
+        const bool shortHalf = (swingStepCounter_ % 2 == 0) != (toNext == 0);
+        const double onset = shortHalf ? 1.0 + static_cast<double>(appliedSwing_) : 0.0;
+        step = 2 * static_cast<int64_t>(std::llround((position - onset) / 2.0)) + (shortHalf ? 1 : 0);
+    } else {
+        step = static_cast<int64_t>(std::llround(position));
+    }
+    const bool justBegan = sinceLatest > 0 && static_cast<double>(sinceLatest) <= MusicalStepClock::kMaxDriftSamples;
+    if (sinceLatest > 0 && !justBegan) ++step;
+
+    // Before ppq 0 the pattern stands on its first step; the swing keeps its halves.
+    swingStepCounter_ = static_cast<size_t>(step < 0 ? step & 1 : step);
+    seekLanesToStep(static_cast<uint64_t>(std::max<int64_t>(step, 0)));
+    return !justBegan;
 }
 
 size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
@@ -63,6 +148,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         syncTempoBPM_ = ctx.tempoBPM;
         syncSampleRate_ = ctx.sampleRate;
         // The host sync runs here, with THIS call's tempo (BR-140); a locked clock does not move.
+        const bool located = hostSynced && hostPositionJumped();
         if (hostSynced) {
             applyHostSync();
         }
@@ -104,9 +190,14 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             return eventCount;
         }
 
+        // The Sequencer on the host's grid plays what the song position says, wherever playback starts, loops or is
+        // moved to (GRA-021); Retrigger Note and Beat have restarts of their own.
+        const bool followsSong =
+            hostSynced && sourceMode_ == SourceMode::Sequencer && retriggerMode_ == ArpRetriggerMode::Off;
+
         // Handle transport loop (DAW cycle): emit NoteOffs for sounding
         // notes, reset lanes/selector, and prepare for immediate step 0.
-        if (transportLoopPending_) {
+        if (transportLoopPending_ || (followsSong && located)) {
             transportLoopPending_ = false;
             emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             tieActive_ = false;
@@ -135,12 +226,22 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // right after that step, in this same call (RULE-1203-ARP-PLAY-EDGE):
         // left to the next call's sync, the steps after the play edge depended
         // on the host's block size.
+        // A pattern that follows the song waits for its step's own grid line instead.
         bool syncAfterFirstStep = false;
-        if (firstStepPending_) {
+        if (std::exchange(firstStepPending_, false) && !(followsSong && seekToSongPosition())) {
             restartStepClock();
             currentStepDuration_ = stepClock_.currentStepSamples();
-            firstStepPending_ = false;
             syncAfterFirstStep = hostSynced;
+        }
+
+        // A new step length without a host sync reaches the running step now, not at its end, which may be seconds
+        // away (GRA-057). swingStepCounter_ names the next step, so the running one is the other half of the pair.
+        // A step that has run for the new length already is over: the next one starts here. Waiting for its next
+        // multiple would lose a step whenever a rising rate passes the running step's end.
+        if (std::exchange(stepLengthDirty_, false) && !hostSynced && !stepDueNow()) {
+            const auto running = stepClock_.stepIndex();
+            stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 != 0));
+            if (stepClock_.stepIndex() != running) restartStepClock();
         }
 
         // Empty buffer with latch Off: emit NoteOff for current arp notes,
@@ -155,7 +256,14 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             if (needsDisableNoteOff_) {
                 emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
+            // Retrigger Beat: a bar line that passes now still restarts the pattern; the step clock runs on (GRA-048).
+            if (retriggerMode_ == ArpRetriggerMode::Beat && detectBarBoundary(ctx) != SIZE_MAX) {
+                selector_.reset();
+                swingStepCounter_ = 0;
+                resetLanes();
+            }
             idle_ = true;
+            appliedSwing_ = swing_;  // no step plays: a changed Swing has no pair to wait for
             // Time passes for the clock while idle, so a host sync finds it on the grid.
             stepClock_.advance(ctx.blockSize);
             stepEdgeFired_ = false;
@@ -343,7 +451,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 // If step boundary also fires at this exact sample, process it
                 if (stepDueNow()) {
                     // The step starts after the swing reset: the long half
-                    beginStepAtEdge();
+                    beginStepAtEdge(hostSynced);
                     fireStep(ctx, sampleOffset, outputEvents, eventCount,
                              maxEvents, samplesProcessed, blockSize);
                 } else {
@@ -369,7 +477,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 if (stepDueNow() && !heldForLoopStart(samplesProcessed)) {
                     // Step fires at same offset -- process it
                     // 074-ratcheting: size the step before fireStep (FR-025)
-                    beginStepAtEdge();
+                    beginStepAtEdge(hostSynced);
                     fireStep(ctx, sampleOffset, outputEvents, eventCount, maxEvents,
                              samplesProcessed, blockSize);
                 }
@@ -385,7 +493,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 // step's fireStep() already advanced swingStepCounter_ to this
                 // step, so this step lasts its own swung length and fireStep()
                 // sizes its gate and sub-steps from it. (FR-025, R-199)
-                beginStepAtEdge();
+                beginStepAtEdge(hostSynced);
 
                 // First emit any pending NoteOffs that are also due at this sample
                 emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount, maxEvents);
@@ -1046,6 +1154,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // explicit target and should not be folded/clamped.
             // Spec 142 FR-022: Range Mapping is inert in Sequencer mode — the
             // pattern is the source, not held-input mapping.
+            bool folded = false;
             if (!isPinnedStep && !seqMode && (rangeLow_ > 0 || rangeHigh_ < 127)) {
                 const int lo = std::min(rangeLow_, rangeHigh_);
                 const int hi = std::max(rangeLow_, rangeHigh_);
@@ -1067,6 +1176,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     if (note < lo || note > hi) {
                         switch (rangeMode_) {
                             case 0: { // Wrap: by octaves, which keeps the pitch class (GRA-011)
+                                folded = true;
                                 const int original = note;
                                 while (note > hi) note -= 12;
                                 while (note < lo) note += 12;
@@ -1138,6 +1248,17 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                 }
                 result.count = kept;
+            }
+
+            // The strum runs by index, so from low to high: Wrap moves notes past each other (GRA-U04)
+            if (folded) {
+                for (size_t i = 1; i < result.count; ++i) {
+                    for (size_t j = i; j > 0 && result.notes[j - 1] > result.notes[j]; --j) {
+                        std::swap(result.notes[j - 1], result.notes[j]);
+                        std::swap(result.velocities[j - 1], result.velocities[j]);
+                        std::swap(preAccentVelocities[j - 1], preAccentVelocities[j]);
+                    }
+                }
             }
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)

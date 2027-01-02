@@ -7,7 +7,11 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
+#include <random>
+#include <string>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -2623,6 +2627,146 @@ TEST_CASE("A note that waits for its strum or humanize delay gets no NoteOff whe
         INFO("first stray NoteOff with the change at " << r.firstStray);
         CHECK(r.strayNoteOffs == 0);
     }
+}
+
+// =============================================================================
+// Late ratchet hits keep their NoteOff (Gradus audit T2.23, GRA-U03)
+// =============================================================================
+
+namespace {
+
+/// Notes of one random ratchet pattern after it was stopped.
+struct LateHitResult {
+    size_t noteOns = 0;
+    size_t left = 0;            ///< pitches that still sound 700 blocks after the stop
+    size_t offsWhileSilent = 0; ///< NoteOffs for a pitch that did not sound
+    size_t offsNeverStarted = 0; ///< NoteOffs for a pitch without any NoteOn before
+};
+
+/// 1/16 at 120 BPM and 48 kHz in blocks of 97 samples: one to three keys, ratchets 1 to 4, the chord lane and the
+/// modifier lane (active, Tie, Slide) drawn from the seed over 8 steps, stopped after 1 to 900 blocks.
+template <typename Configure, typename Stop>
+LateHitResult playLateHits(unsigned seed, const Configure& configure, const Stop& stop) {
+    std::mt19937 rng(seed);
+    const auto pick = [&rng](int lo, int hi) {
+        return lo + static_cast<int>(rng() % static_cast<unsigned>(hi - lo + 1));
+    };
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 500);
+    arp.setSlideReleasesPrevious(true);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+    configure(arp, pick);
+
+    constexpr std::array<int, 4> kModifiers{kStepActive, kStepActive, kStepActive | kStepTie, kStepActive | kStepSlide};
+    arp.chordLane().setLength(8);
+    arp.modifierLane().setLength(8);
+    arp.ratchetLane().setLength(8);
+    for (size_t i = 0; i < 8; ++i) {
+        arp.chordLane().setStep(i, static_cast<uint8_t>(pick(0, 4)));
+        arp.modifierLane().setStep(i, static_cast<uint8_t>(kModifiers[static_cast<size_t>(pick(0, 3))]));
+        arp.ratchetLane().setStep(i, static_cast<uint8_t>(pick(1, 4)));
+    }
+    std::vector<uint8_t> keys;
+    for (int k = pick(1, 3); k > 0; --k) keys.push_back(static_cast<uint8_t>(56 + 4 * k));
+    for (const uint8_t key : keys) arp.noteOn(key, 100);
+
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 97;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    LateHitResult r;
+    std::array<ArpEvent, 128> events{};
+    std::array<bool, 128> sounding{};
+    std::array<bool, 128> started{};
+    const auto play = [&](int blocks) {
+        for (int b = 0; b < blocks; ++b) {
+            const size_t count = arp.processBlock(ctx, events);
+            for (size_t i = 0; i < count; ++i) {
+                const ArpEvent& e = events[i];
+                if (e.type == ArpEvent::Type::NoteOn) {
+                    ++r.noteOns;
+                    sounding[e.note] = true;
+                    started[e.note] = true;
+                } else if (e.type == ArpEvent::Type::NoteOff) {
+                    if (!sounding[e.note]) ++r.offsWhileSilent;
+                    if (!started[e.note]) ++r.offsNeverStarted;
+                    sounding[e.note] = false;
+                }
+            }
+            ctx.transportPositionSamples += static_cast<int64_t>(ctx.blockSize);
+        }
+    };
+    play(pick(1, 900));
+    stop(arp, keys);
+    play(700);
+    r.left = static_cast<size_t>(std::count(sounding.begin(), sounding.end(), true));
+    return r;
+}
+
+/// The three ways to stop, one section each: no pitch of any seed 1..seeds sounds on.
+template <typename Configure>
+void checkLateHitsEnd(unsigned seeds, const Configure& configure, bool offsOnlyForSoundingNotes) {
+    const auto check = [&](const auto& stop) {
+        size_t noteOns = 0;
+        size_t hangingPatterns = 0;
+        size_t offsWhileSilent = 0;
+        size_t offsNeverStarted = 0;
+        std::string hanging;
+        for (unsigned seed = 1; seed <= seeds; ++seed) {
+            const LateHitResult r = playLateHits(seed, configure, stop);
+            noteOns += r.noteOns;
+            offsWhileSilent += r.offsWhileSilent;
+            offsNeverStarted += r.offsNeverStarted;
+            if (r.left == 0) continue;
+            ++hangingPatterns;
+            if (hangingPatterns <= 10) hanging += std::to_string(seed) + " (" + std::to_string(r.left) + ") ";
+        }
+        INFO("of " << seeds << " patterns; the first seeds with a hanging note (pitches left): " << hanging);
+        CHECK(hangingPatterns == 0);
+        CHECK(noteOns > 10 * static_cast<size_t>(seeds));
+        CHECK(offsNeverStarted == 0);
+        if (offsOnlyForSoundingNotes) CHECK(offsWhileSilent == 0);
+    };
+    SECTION("the keys are released") {
+        check([](ArpeggiatorCore& arp, const std::vector<uint8_t>& keys) {
+            for (const uint8_t key : keys) arp.noteOff(key);
+        });
+    }
+    SECTION("the arp is switched off") {
+        check([](ArpeggiatorCore& arp, const std::vector<uint8_t>&) { arp.setEnabled(false); });
+    }
+    SECTION("panic, then the activation reset") {
+        check([](ArpeggiatorCore& arp, const std::vector<uint8_t>&) {
+            arp.requestPanicNoteOff();
+            arp.resetRetainingPanicNoteOff();
+        });
+    }
+}
+
+}  // namespace
+
+TEST_CASE("ArpeggiatorCore: a late ratchet hit before a Tie or Slide keeps its NoteOff",
+          "[processors][arpeggiator_core]") {
+    // The NoteOff of one hit took the pitch off the sounding list while its next hit still waited for the strum delay.
+    // A Tie or Slide step cancels the pending NoteOff and relies on that list, so the late hit sounded for ever.
+    checkLateHitsEnd(200, [](ArpeggiatorCore& arp, const auto& pick) {
+        arp.setGateLength(static_cast<float>(pick(20, 100)));
+        arp.setStrumTime(static_cast<float>(pick(20, 100)));
+        arp.setStrumDirection(pick(0, 3));
+    }, true);
+}
+
+TEST_CASE("ArpeggiatorCore: a humanized ratchet before a Tie or Slide keeps its NoteOff",
+          "[processors][arpeggiator_core]") {
+    // Strum off, Humanize 100 %: at a gate of 100 % and more the last hit's NoteOff falls into the next step, where the
+    // first hit still waits for its humanize delay.
+    checkLateHitsEnd(1000, [](ArpeggiatorCore& arp, const auto&) {
+        arp.setGateLength(100.0f);
+        arp.setHumanize(1.0f);
+    }, false);
 }
 
 }} // namespace KRATE_UNITY_ID

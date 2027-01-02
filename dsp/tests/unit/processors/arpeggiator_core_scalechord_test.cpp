@@ -1627,4 +1627,61 @@ TEST_CASE("ArpeggiatorCore: chord lane keeps a gate above 100 %", "[processors][
     }
 }
 
+TEST_CASE("ArpeggiatorCore: a strummed chord in Note Range Wrap runs in pitch order",
+          "[processors][arpeggiator_core][chord]") {
+    // Range 60-71: 74 folds to 62, past 64, 67 and 70. The strum runs by index, so the order has to be made again.
+    const int direction = GENERATE(0, 1);
+    INFO((direction == 0 ? "Strum Up" : "Strum Down"));
+    ArpeggiatorCore arp;
+    prepareAuditArp(arp);
+    arp.setRangeLow(60);
+    arp.setRangeHigh(71);
+    arp.setRangeMode(0);
+    arp.setStrumDirection(direction);
+
+    // The NoteOns of the first step in the order they sound; every one later than the one before.
+    const auto strike = [&arp] {
+        BlockContext ctx = auditContext();
+        auto noteOns = filterNoteOns(collectEvents(arp, ctx, kAuditBlocksPerStep));
+        std::stable_sort(noteOns.begin(), noteOns.end(),
+                         [](const ArpEvent& a, const ArpEvent& b) { return a.sampleOffset < b.sampleOffset; });
+        for (size_t i = 1; i < noteOns.size(); ++i) {
+            INFO("note " << i << " of the strum");
+            CHECK(noteOns[i].sampleOffset > noteOns[i - 1].sampleOffset);
+        }
+        return noteOns;
+    };
+
+    SECTION("chord lane, a ninth on 60") {
+        arp.setStrumTime(40.0f);
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Ninth));  // 60 64 67 70 74
+        arp.noteOn(60, 100);
+        std::vector<int> notes;
+        for (const auto& on : strike()) notes.push_back(on.note);
+        CHECK(notes == (direction == 0 ? std::vector<int>{60, 62, 64, 67, 70} : std::vector<int>{70, 67, 64, 62, 60}));
+    }
+
+    SECTION("mode Chord, ratchet 2 with an accent: every pitch keeps its own velocity in both hits") {
+        arp.setMode(ArpMode::Chord);
+        arp.setStrumTime(20.0f);
+        arp.setRatchetDecay(0.0f);
+        arp.ratchetLane().setLength(1);
+        arp.ratchetLane().setStep(0, static_cast<uint8_t>(2));
+        arp.setAccentVelocity(20);  // the first hit only
+        arp.modifierLane().setLength(1);
+        arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive | kStepAccent));
+        arp.noteOn(60, 30);
+        arp.noteOn(64, 50);
+        arp.noteOn(67, 70);
+        arp.noteOn(74, 90);
+        std::string played;  // "note@velocity " per NoteOn
+        for (const auto& on : strike()) {
+            played += std::to_string(on.note) + "@" + std::to_string(on.velocity) + " ";
+        }
+        CHECK(played == (direction == 0 ? "60@50 62@110 64@70 67@90 60@30 62@90 64@50 67@70 "
+                                        : "67@90 64@70 62@110 60@50 67@70 64@50 62@90 60@30 "));
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

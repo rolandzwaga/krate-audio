@@ -677,6 +677,551 @@
      "dsp_systems_tests": "0 of 1953 cases affected by the 21 changed files since 583fa7a0a (run-gate scope line in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch3/gate.log)"
     }
    }
+  },
+  {
+   "n": 4,
+   "tasks": [
+    "T2.4",
+    "T2.5",
+    "T2.7",
+    "T2.8",
+    "T2.13"
+   ],
+   "base": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+   "cases": [
+    {
+     "task": "T2.4",
+     "findings": [
+      "GRA-049"
+     ],
+     "exe": "gradus_tests",
+     "name": "Seq transpose: notes latched in Live do not transpose the sequencer",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp:477: FAILED:\n  CHECK( static_cast<int>(e.note) == pitch )\nwith expansion:\n  72 == 60\nwith message:\n  NoteOn 72, velocity 40\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp:478: FAILED:\n  CHECK( static_cast<int>(e.velocity) == velocity )\nwith expansion:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "ebdd1cd67a667c8174c06c53c3bdf425d8ea2159"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seq transpose: notes latched in Live do not transpose the sequencer\"\nRandomness seeded to: 468088584\n===============================================================================\nAll tests passed (174 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.4",
+     "findings": [
+      "GRA-079"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: after Latch goes from Add to Hold the next chord replaces the latched one",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4253: FAILED:\n  CHECK( r.held() == std::vector<int>{62, 65, 69} )\nwith expansion:\n  { 60, 62, 64, 65, 67, 69 }\n  ==\n  { 62, 65, 69 }\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4254: FAILED:\n  CHECK( r.pitchesOver(2.0) == std::set<int>{62, 65, 69} )\nwith expansion:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "b5a1b14150faa4db93408c3f7a64e404403f2388"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: after Latch goes from Add to Hold the next chord replaces the latched one\"\nRandomness seeded to: 3231313986\n===============================================================================\nAll tests passed (5 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.4",
+     "findings": [
+      "GRA-F301"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a pitch pressed twice stays held until its second release",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4114: FAILED:\n  CHECK( r.arp.heldNotes().size() == 1 )\nwith expansion:\n  0 == 1\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4118: FAILED:\n  CHECK( r.ons.size() >= 7 )\nwith expansion:\n  0 >= 7\nwith message:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "089c22f347c04f7f213f2d95e6cc5b561ec8a93a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a pitch pressed twice stays held until its second release\"\nRandomness seeded to: 3356774558\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.4",
+     "findings": [
+      "GRA-U01"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: switching Latch to Off releases a latched chord",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4169: FAILED:\n  CHECK( r.held().empty() )\nwith expansion:\n  false\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4172: FAILED:\n  CHECK( r.outstanding == 0 )\nwith expansion:\n  1 == 0\n",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "93b54b62015b5bff1a76ba549df5d22d4e6d8e83"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: switching Latch to Off releases a latched chord\"\nRandomness seeded to: 4267560631\n===============================================================================\nAll tests passed (36 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.5",
+     "findings": [
+      "GRA-019"
+     ],
+     "exe": "gradus_tests",
+     "name": "Sequencer: re-activation while the transport plays does not strand the sounding note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:592: FAILED:\n  CHECK( h.onCount[p] == h.offCount[p] )\nwith expansion:\n  1 == 0\nwith messages:\n  newRate := false\n  pitch 62: on=1 off=0\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:622: FAILED:\n  CHECK( h.outstanding() == 0 )",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "d2c61f7c9af799c727d8771ea9ad82a257993dbd"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sequencer: re-activation while the transport plays does not strand the sounding note\"\nRandomness seeded to: 1808093562\n===============================================================================\nAll tests passed (393 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.5",
+     "findings": [
+      "GRA-020"
+     ],
+     "exe": "gradus_tests",
+     "name": "Sequencer: a key held before Play transposes the pattern from its first step",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp:630: FAILED:\n  CHECK( n.pitch == firstPitch + i )\nwith expansion:\n  60 == 67\nwith message:\n  step 0: pitch 60, velocity 100\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/source_mode_transpose_test.cpp:631: FAILED:\n  CHECK( n.velocity == velocity )\nwith expansion:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "ade6447ebfe96bac0b5801bc40ff50ae0e004111"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sequencer: a key held before Play transposes the pattern from its first step\"\nRandomness seeded to: 1405921387\n===============================================================================\nAll tests passed (37 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.7",
+     "findings": [
+      "GRA-056"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a swing change inside a pair neither drops nor repeats a step",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:556: FAILED:\n  CHECK( inBeat.size() == 2 )\nwith expansion:\n  1 == 2\nwith message:\n  beat 4: 1 NoteOns\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:569: FAILED:\n  CHECK( std::abs(inBeat.back().sample - shortStep) <= kTol )\nwith expansion:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "fffa2c7f66ca44b8815c55fb9b66b23cf64fee84"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a swing change inside a pair neither drops nor repeats a step\"\nRandomness seeded to: 3791290851\n===============================================================================\nAll tests passed (384 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.7",
+     "findings": [
+      "GRA-057"
+     ],
+     "exe": "gradus_tests",
+     "name": "Live, transport stopped: a shorter note value takes effect within one new step",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp:304: FAILED:\n  REQUIRE_FALSE( ons.empty() )\nwith expansion:\n  !true\n\n-------------------------------------------------------------------------------\nLive, transport stopped: a shorter note value takes effect within one new step\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp:248\n...............................................................................",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "cb3886dd1c8f55a8163162f152ddc6d5cf7cdcf0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Live\\, transport stopped: a shorter note value takes effect within one new step\"\nRandomness seeded to: 636201087\n===============================================================================\nAll tests passed (37 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.8",
+     "findings": [
+      "GRA-048"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: Retrigger Beat -- a bar line without held keys still restarts the pattern",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4329: FAILED:\n  CHECK( bar2[0].pitch == 60 )\nwith expansion:\n  67 == 60\nwith message:\n  first notes of bar 2: 67 at 4.5, 71, 74; velocities 50 25 100\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_core_test.cpp:4330: FAILED:\n  CHECK( bar2[1].pitch == 64 )\nwith expansion:",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "210f43d26a8391ffdf2f00cb1af49fa2d25e2430"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: Retrigger Beat -- a bar line without held keys still restarts the pattern\"\nRandomness seeded to: 2666717581\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.8",
+     "findings": [
+      "GRA-054"
+     ],
+     "exe": "gradus_tests",
+     "name": "Retrigger Beat follows the host's bar position after a meter change",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/retrigger_beat_and_echo_step_test.cpp:229: FAILED:\n  CHECK( std::abs(restarts[i] - bars[i]) < 0.015 )\nwith expansion:\n  1.0 < 0.015\nwith messages:\n  meter.numerator := 3\n  meter.denominator := 4\n  note-ons 29\n  restarts at ppq: { 0.0, 4.0, 6.0, 9.0, 12.0 }, bars at { 0.0, 4.0, 7.0, 10.0,\n  13.0 }",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "0cf41202b46e36df5a7d7a721a2d9c8cab20df5b"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Retrigger Beat follows the host's bar position after a meter change\"\nRandomness seeded to: 3079350952\n===============================================================================\nAll tests passed (15 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.13",
+     "findings": [
+      "GRA-042"
+     ],
+     "exe": "gradus_tests",
+     "name": "Audition: note starts do not click",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_polyphony_test.cpp:425: FAILED:\n  CHECK( j.size < kClickLimit )\nwith expansion:\n  0.10464786f < 0.01f\nwith messages:\n  gatePercent := 80.0\n  largest second difference 0.104648 at sample 60639\n\n-------------------------------------------------------------------------------\nAudition: note starts do not click",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "999b8508ac77bb8fcb865b787802566c9e32b80a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Audition: note starts do not click\"\nRandomness seeded to: 3422562375\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.13",
+     "findings": [
+      "GRA-052"
+     ],
+     "exe": "gradus_tests",
+     "name": "silenceFlags is never set for a block with audition signal",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_and_tempo_test.cpp:242: FAILED:\n  CHECK( signalCalledSilent == 0 )\nwith expansion:\n  8 == 0\nwith messages:\n  blockSize := 512 (0x200)\n  blocks 172, with signal 165, of which flagged silent 8; silent but not\n  flagged 0\n\n-------------------------------------------------------------------------------",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "50bdfacd4613bdab87556c64ef6c667b644f99a2"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"silenceFlags is never set for a block with audition signal\"\nRandomness seeded to: 3074159275\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.13",
+     "findings": [
+      "GRA-081"
+     ],
+     "exe": "gradus_tests",
+     "name": "Audition: switching it off during a note releases the note without a click",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_polyphony_test.cpp:477: FAILED:\n  CHECK( j.size < kClickLimit )\nwith expansion:\n  0.473092645f < 0.01f\nwith messages:\n  switched off after 20 blocks\n  largest second difference 0.473093 at sample 10240, switched at 10240\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_polyphony_test.cpp:477: FAILED:\n  CHECK( j.size < kClickLimit )",
+      "head": "0080e12527dc1bf307a20719adf9547ec4f47a2c",
+      "body": "0752aff90412ce565c93212e060dbf63dbce5983"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Audition: switching it off during a note releases the note without a click\"\nRandomness seeded to: 900625123\n===============================================================================\nAll tests passed (16 assertions in 1 test case)",
+      "head": "2f4023307185b476ff25e5e3268062df9006010e",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "2f4023307185b476ff25e5e3268062df9006010e",
+    "done": [
+     "T2.4",
+     "T2.5",
+     "T2.7",
+     "T2.8",
+     "T2.13"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "disrumpo_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "innexus_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "membrum_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "plugin_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "profundum_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "ruinae_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "seraphis_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "shared_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)",
+     "vorago_tests": "green at ea92fef5 in batch4/gate.log; later commits change only three Gradus test files (audition_and_tempo_test.cpp, audition_polyphony_test.cpp, set_active_flush_test.cpp)"
+    }
+   }
+  },
+  {
+   "n": 5,
+   "tasks": [
+    "T2.9",
+    "T2.10",
+    "T2.11",
+    "T2.12",
+    "T2.23"
+   ],
+   "base": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+   "cases": [
+    {
+     "task": "T2.9",
+     "findings": [
+      "GRA-021"
+     ],
+     "exe": "gradus_tests",
+     "name": "Sequencer: the note at a song position does not depend on where playback started",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp:440: FAILED:\n  CHECK( std::equal(played.begin(), played.end(), expected.begin(), expected.end(), [](const SongNote& a, const SongNote& b) { return std::abs(a.ppq - b.ppq) <= kOnePosition && a.pitch == b.pitch && a.velocity == b.velocity; }) )\nwith expansion:\n  false\nwith messages:\n  start at beat 1\n  played pitch/velocity@beat: 60/100@1 61/100@1.5 62/100@2 63/100@2.5 64/100@3\n  65/100@3.5 60/100@4 61/100@4.5 62/100@5 63/100@5.5 64/100@6 65/100@6.5 60/\n  100@7 61/100@7.5 \n  expected:                   62/100@1 63/100@1.5 64/100@2 65/100@2.5 60/100@3",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "91e405f783507a03af113fb2cd42b5309ed80c96"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sequencer: the note at a song position does not depend on where playback started\"\nRandomness seeded to: 3499864658\n===============================================================================\nAll tests passed (406 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.10",
+     "findings": [
+      "GRA-003"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: a 4-note chord at 1/16 keeps all 8 repeats",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1599: FAILED:\n  CHECK( noteOnsBetween(8.0, 12.0, true) == 8 * sources )\nwith expansion:\n  160 == 1024 (0x400)\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1600: FAILED:\n  CHECK( noteOnsBetween(0.0, 21.0, true) == 8 * 4 * kSteps )\nwith expansion:\n  867 (0x363) == 4096 (0x1000)\n",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "5dd3dc3a9743122351df55e0a6572357e1a3fcea"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"MidiNoteDelay: a 4-note chord at 1/16 keeps all 8 repeats\"\nRandomness seeded to: 1719390995\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.10",
+     "findings": [
+      "GRA-023"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: waiting synced echoes follow a tempo change",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1652: FAILED:\n  CHECK( std::abs(static_cast<double>(events[k + 1].sampleOffset) - expected[k]) <= 2.0 )\nwith expansion:\n  11025.0 <= 2.0\nwith messages:\n  block size 64\n  NoteOn of echo 2: 1 s, expected 1.25 s\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1652: FAILED:\n  CHECK( std::abs(static_cast<double>(events[k + 1].sampleOffset) - expected[k]) <= 2.0 )",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "fb24c6243b210468850a890aa18c025f2b5cd888"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"MidiNoteDelay: waiting synced echoes follow a tempo change\"\nRandomness seeded to: 3941728046\n===============================================================================\nAll tests passed (135 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.10",
+     "findings": [
+      "GRA-078"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the reported tail holds every echo after the tempo goes up",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:294: FAILED:\n  CHECK( after.lastEvent - now <= tail )\nwith expansion:\n  199904 (0x30ce0) <= 54243 (0xd3e3)\nwith message:\n  the last note event comes 199904 samples from now, the reported tail is 54243\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 6 | 5 passed | 1 failed",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "cd5691dc199907da1b0b020a5bfe9f726c228e5e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the reported tail holds every echo after the tempo goes up\"\nRandomness seeded to: 3149041627\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.11",
+     "findings": [
+      "GRA-004"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: echo gate stops growing at the gate scale limit",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1730: FAILED:\n  CHECK( off->sampleOffset - on.sampleOffset <= kLongestGate + 1 )\nwith expansion:\n  35280 (0x89d0) <= 17641 (0x44e9)\nwith messages:\n  repeat 2 struck at 22050\n  its gate is 35280 samples\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1730: FAILED:\n  CHECK( off->sampleOffset - on.sampleOffset <= kLongestGate + 1 )",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "88e5e5ab9669b2de8cf4372a8e59a031cf2f674c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"MidiNoteDelay: echo gate stops growing at the gate scale limit\"\nRandomness seeded to: 770524341\n===============================================================================\nAll tests passed (35 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.11",
+     "findings": [
+      "GRA-004"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the reported tail stops growing at the gate scale limit",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:251: FAILED:\n  CHECK( std::abs(sampleDiff(tail, h.expected(chainMs / 1000.0 + kAuditionReleaseSeconds))) <= 1 )\nwith expansion:\n  578009880 (0x2273bb18) <= 1\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:257: FAILED:\n  CHECK( notes.noteOffs == notes.noteOns )\nwith expansion:\n  16 == 17\n",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "a542e17691087ff88cb7772245e7bc0213d97117"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the reported tail stops growing at the gate scale limit\"\nRandomness seeded to: 1634858167\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.11",
+     "findings": [
+      "GRA-059"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the reported tail counts only the echoes that are loud enough to sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:251: FAILED:\n  CHECK( std::abs(sampleDiff(tail, h.expected(chainMs / 1000.0 + kAuditionReleaseSeconds))) <= 1 )\nwith expansion:\n  198450 (0x30732) <= 1\nwith message:\n  sample rate 44100\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:262: FAILED:\n  CHECK( std::abs(static_cast<int64_t>(tail) - release - (notes.lastEvent - notes.firstNoteOn)) <= 2 )\nwith expansion:",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "7cc742d0a2e8169c99ac12d62518f6231d46e611"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the reported tail counts only the echoes that are loud enough to sound\"\nRandomness seeded to: 2229239148\n===============================================================================\nAll tests passed (40 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.12",
+     "findings": [
+      "GRA-043"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: an automated Speed Curve Depth changes the pattern",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:210: FAILED:\n  CHECK( firstDifference(automatedUp, curved) == \"none\" )\nwith expansion:\n  \"event 6: played \"on 60 velocity 64 at 21658\", expected \"on 60 velocity 76 at\n  21658\"\"\n  ==\n  \"none\"\nwith messages:\n  lane Velocity\n  depth 0 -> 100 % against the state saved with 100 %",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "551b15dd5fb3f3abf9d4d5aef155c3f1efe3e6ed"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: an automated Speed Curve Depth changes the pattern\"\nRandomness seeded to: 2225612656\n===============================================================================\nAll tests passed (256 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "GRA-U03"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a late ratchet hit before a Tie or Slide keeps its NoteOff",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2728: FAILED:\n  CHECK( hangingPatterns == 0 )\nwith expansion:\n  79 == 0\nwith message:\n  of 200 patterns; the first seeds with a hanging note (pitches left): 1 (1) 7\n  (4) 8 (3) 14 (4) 15 (1) 18 (4) 19 (1) 20 (2) 23 (2) 27 (2) \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2731: FAILED:\n  CHECK( offsWhileSilent == 0 )",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "0c6203f9710ce5ededa03ff1c29ee432115c04c8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a late ratchet hit before a Tie or Slide keeps its NoteOff\"\nRandomness seeded to: 53430271\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "GRA-U03"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a humanized ratchet before a Tie or Slide keeps its NoteOff",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2728: FAILED:\n  CHECK( hangingPatterns == 0 )\nwith expansion:\n  5 == 0\nwith message:\n  of 1000 patterns; the first seeds with a hanging note (pitches left): 96 (1)\n  197 (1) 373 (2) 774 (1) 997 (1) \n\n-------------------------------------------------------------------------------\nArpeggiatorCore: a humanized ratchet before a Tie or Slide keeps its NoteOff",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "7221803848f9bc46258c749a350de4f113477fd0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a humanized ratchet before a Tie or Slide keeps its NoteOff\"\nRandomness seeded to: 3302754176\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "GRA-U04"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a strummed chord in Note Range Wrap runs in pitch order",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1662: FAILED:\n  CHECK( notes == (direction == 0 ? std::vector<int>{60, 62, 64, 67, 70} : std::vector<int>{70, 67, 64, 62, 60}) )\nwith expansion:\n  { 60, 64, 67, 70, 62 }\n  ==\n  { 60, 62, 64, 67, 70 }\nwith message:\n  Strum Up\n\n-------------------------------------------------------------------------------",
+      "head": "fab60ee048e47cbde573e3d1468f26dfdb93dd35",
+      "body": "b135fab3c728f9052bc6c50d40430eaa99c436ed"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a strummed chord in Note Range Wrap runs in pitch order\"\nRandomness seeded to: 1821748899\n===============================================================================\nAll tests passed (26 assertions in 1 test case)",
+      "head": "64862d9c343224719e270e396ee20e7af2998eac",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "64862d9c343224719e270e396ee20e7af2998eac",
+    "done": [
+     "T2.9",
+     "T2.10",
+     "T2.11",
+     "T2.12",
+     "T2.23"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "gradus_tests": "green at 64862d9c in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch5/gate-impl-64862d9c.log; no later commits",
+     "dsp_primitives_tests": "green at 64862d9c in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch5/gate-impl-64862d9c.log; no later commits",
+     "dsp_processors_tests": "green at 64862d9c in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch5/gate-impl-64862d9c.log; no later commits",
+     "dsp_systems_tests": "0 of 1953 cases affected by the change since fab60ee0 (run-gate skips it)"
+    }
+   }
   }
  ]
 }

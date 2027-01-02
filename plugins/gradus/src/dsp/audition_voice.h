@@ -26,6 +26,8 @@ class AuditionVoice {
 public:
     /// The release time after a note-off (the processor's getTailSamples reads it, BR-136).
     static constexpr float kReleaseMs = 30.0f;
+    /// The attack time; the polyphony gain falls in the same time (processor.h).
+    static constexpr float kAttackMs = 2.0f;
 
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate;
@@ -55,11 +57,19 @@ public:
     /// @param frequencyHz Pre-computed pitch. VoiceAllocator already derives it
     ///        from the MIDI note, so the voice does not repeat a std::pow on the
     ///        audio thread the way the old monophonic path did.
+    /// A voice that still sounds attacks from its present level and glides to the new velocity over the attack time: a
+    /// jump of either is a click (GRA-042). A fresh voice starts at level 0, with its velocity.
     void noteOn(float frequencyHz, uint8_t velocity) noexcept {
         osc_.setFrequency(frequencyHz);
-        velocity_ = static_cast<float>(velocity) / 127.0f;
+        velocityTarget_ = static_cast<float>(velocity) / 127.0f;
+        velocityGlide_ = 0;
+        if (active_ && envLevel_ > 0.0f) {
+            velocityGlide_ = std::max(1, static_cast<int>(kAttackMs * 0.001f * static_cast<float>(sampleRate_)));
+            velocityStep_ = (velocityTarget_ - velocity_) / static_cast<float>(velocityGlide_);
+        } else {
+            velocity_ = velocityTarget_;
+        }
         envPhase_ = EnvPhase::Attack;
-        envLevel_ = 0.0f;
         active_ = true;
     }
 
@@ -72,9 +82,11 @@ public:
         }
     }
 
+    /// @param levels When given, the envelope level of every sample written is added to it: the sum over the voices
+    ///        bounds their summed output, since oscillator, velocity and volume are at most 1.
     /// @return The samples written: numSamples while the voice stays active, the index of the sample at which its
     ///         release reached 0 when it ends inside the call, 0 for an inactive voice.
-    size_t processBlock(float* outL, float* outR, size_t numSamples) noexcept {
+    size_t processBlock(float* outL, float* outR, size_t numSamples, float* levels = nullptr) noexcept {
         if (!active_) return 0;
 
         const float attackInc = 1.0f / (kAttackMs * 0.001f * static_cast<float>(sampleRate_));
@@ -111,6 +123,12 @@ public:
                     break;
             }
 
+            if (velocityGlide_ > 0) {
+                --velocityGlide_;
+                velocity_ = velocityGlide_ == 0 ? velocityTarget_ : velocity_ + velocityStep_;
+            }
+            if (levels != nullptr) levels[i] += envLevel_;
+
             float sample = osc_.process() * envLevel_ * velocity_ * volume_;
             // Sanitize NaN/Inf from oscillator or arithmetic edge cases
             if (!Krate::DSP::detail::isFinite(sample)) sample = 0.0f;
@@ -122,19 +140,19 @@ public:
 
     /// @brief Silence the voice immediately and drop its envelope state.
     /// `active_` otherwise only clears from inside processBlock, so a voice
-    /// that stops being rendered (deactivation, audition switched off
-    /// mid-envelope) would stay flagged active forever.
+    /// that stops being rendered (deactivation) would stay flagged active forever.
     void reset() noexcept {
         envPhase_ = EnvPhase::Release;
         envLevel_ = 0.0f;
         releaseRate_ = 0.0f;
         velocity_ = 0.0f;
+        velocityGlide_ = 0;
         active_ = false;
     }
 
     /// @brief The oscillator back at phase 0, as after prepare(); its waveform and frequency stay. The activation reset
     /// (Processor::setActive(true)) calls it so a re-activated monitor sounds as a fresh one (BR-128); reset() keeps the
-    /// phase, a steal restarts the envelope only.
+    /// phase.
     void resetOscillatorPhase() noexcept { osc_.reset(); }
 
     [[nodiscard]] bool isActive() const noexcept { return active_; }
@@ -142,13 +160,14 @@ public:
 private:
     enum class EnvPhase : std::uint8_t { Attack, Decay, Sustain, Release };
 
-    // Envelope timing constants
-    static constexpr float kAttackMs = 2.0f;
     static constexpr float kSustainLevel = 0.6f;
 
     Krate::DSP::PolyBlepOscillator osc_;
     double sampleRate_ = 44100.0;
     float velocity_ = 0.0f;
+    float velocityTarget_ = 0.0f;
+    float velocityStep_ = 0.0f;
+    int velocityGlide_ = 0;  ///< Samples until velocity_ is velocityTarget_ (a voice struck again while it sounds)
     float volume_ = 0.7f;
     float decayMs_ = 200.0f;
     float envLevel_ = 0.0f;

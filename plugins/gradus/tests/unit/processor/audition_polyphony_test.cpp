@@ -21,6 +21,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -72,7 +73,7 @@ struct Driver {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
 
         outputBus.numChannels = 2;
         outputBus.channelBuffers32 = channels;
@@ -96,7 +97,7 @@ struct Driver {
 
     ~Driver()
     {
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 
@@ -350,6 +351,150 @@ TEST_CASE("Audition: voices are returned to the pool after release",
     d.runBlocks(200);
     INFO("silenceFlags after everything is released: " << d.outputBus.silenceFlags);
     CHECK(d.reportsSilence());
+}
+
+// =============================================================================
+// Gradus audit T2.13 (GRA-042, GRA-081): the monitor does not click
+// =============================================================================
+// A click is a jump of the output from one sample to the next. The second difference shows it: a sine of 400 Hz at full
+// level has at most 0.0033, a level that jumps from 0.5 to 0 has 0.5.
+
+namespace {
+
+/// The left output of `blocks` calls.
+std::vector<float> record(Driver& d, int blocks, IParameterChanges* firstParams = nullptr)
+{
+    std::vector<float> out;
+    for (int b = 0; b < blocks; ++b) {
+        d.runBlock(b == 0 ? firstParams : nullptr);
+        out.insert(out.end(), d.outL.begin(), d.outL.end());
+    }
+    return out;
+}
+
+struct Jump {
+    float size = 0.0f;
+    size_t at = 0;
+};
+
+/// The largest absolute second difference.
+Jump largestJump(const std::vector<float>& x)
+{
+    Jump j;
+    for (size_t i = 2; i < x.size(); ++i) {
+        const float d2 = std::fabs(x[i] - 2.0f * x[i - 1] + x[i - 2]);
+        if (d2 > j.size) j = {d2, i};
+    }
+    return j;
+}
+
+float peakOf(const std::vector<float>& x)
+{
+    float peak = 0.0f;
+    for (const float s : x) peak = std::max(peak, std::fabs(s));
+    return peak;
+}
+
+constexpr float kClickLimit = 0.01f;
+
+}  // namespace
+
+// GRA-042: a voice that was struck again while it sounded or released started from level 0, and a new voice took the
+// level of the sounding ones down to 1/N in one sample.
+TEST_CASE("Audition: note starts do not click", "[processor][gradus][audition]")
+{
+    using namespace Gradus;
+    Driver d;
+    Krate::Test::ParameterChanges p;
+    p.add(kArpTempoSyncId, 1.0);
+    p.add(kAuditionEnabledId, 1.0);
+    p.add(kAuditionVolumeId, 1.0);
+    p.add(kAuditionWaveformId, 0.0);  // sine
+    constexpr float kVelocity = 100.0f / 127.0f;
+
+    SECTION("one key, 1/16") {
+        const double gatePercent = GENERATE(80.0, 100.0);
+        CAPTURE(gatePercent);
+        p.add(kArpNoteValueId, 7.0 / 29.0);
+        p.add(kArpGateLengthId, (gatePercent - 1.0) / 199.0);
+        d.inEvents.addNoteOn(60, kVelocity);
+        const auto out = record(d, 172, &p);  // 2 s
+        REQUIRE(peakOf(out) > 0.4f);
+        const Jump j = largestJump(out);
+        INFO("largest second difference " << j.size << " at sample " << j.at);
+        CHECK(j.size < kClickLimit);
+    }
+
+    SECTION("one key, every other step at a quarter of the velocity") {
+        p.add(kArpNoteValueId, 7.0 / 29.0);
+        p.add(kArpGateLengthId, 79.0 / 199.0);
+        p.add(kArpVelocityLaneLengthId, 1.0 / 31.0);  // 2 steps
+        p.add(kArpVelocityLaneStep1Id, 0.25);
+        d.inEvents.addNoteOn(60, kVelocity);
+        const auto out = record(d, 172, &p);
+        REQUIRE(peakOf(out) > 0.4f);
+        const Jump j = largestJump(out);
+        INFO("largest second difference " << j.size << " at sample " << j.at);
+        CHECK(j.size < kClickLimit);
+    }
+
+    SECTION("a three-note chord strummed over 50 ms") {
+        p.add(kArpNoteValueId, 13.0 / 29.0);  // 1/4
+        p.add(kArpModeId, 9.0 / 11.0);        // Chord
+        p.add(kArpStrumTimeId, 0.5);
+        for (const int16 key : {60, 64, 67}) d.inEvents.addNoteOn(key, kVelocity);
+        const auto out = record(d, 172, &p);
+        REQUIRE(peakOf(out) > 0.2f);
+        const Jump j = largestJump(out);
+        INFO("largest second difference " << j.size << " at sample " << j.at);
+        CHECK(j.size < kClickLimit);
+    }
+
+    SECTION("an eight-note chord stays below full scale") {
+        p.add(kArpNoteValueId, 13.0 / 29.0);
+        p.add(kArpModeId, 9.0 / 11.0);
+        for (int16 key = 48; key < 56; ++key) d.inEvents.addNoteOn(key, 1.0f);
+        const auto out = record(d, 172, &p);
+        REQUIRE(peakOf(out) > 0.1f);
+        CHECK(peakOf(out) <= 1.0f);
+    }
+}
+
+// GRA-081: with audition off nothing was rendered and every voice was silenced at once, in the middle of its note.
+TEST_CASE("Audition: switching it off during a note releases the note without a click",
+          "[processor][gradus][audition]")
+{
+    using namespace Gradus;
+    for (const int soundingBlocks : {20, 23, 27, 31}) {
+        INFO("switched off after " << soundingBlocks << " blocks");
+        Driver d;
+        Krate::Test::ParameterChanges on;
+        on.add(kArpTempoSyncId, 1.0);
+        on.add(kArpNoteValueId, 13.0 / 29.0);  // 1/4: one note sounds through the switch, the next starts after it
+        on.add(kArpGateLengthId, 99.0 / 199.0);
+        on.add(kAuditionEnabledId, 1.0);
+        on.add(kAuditionVolumeId, 1.0);
+        on.add(kAuditionWaveformId, 0.0);
+        d.inEvents.addNoteOn(60, 100.0f / 127.0f);
+        std::vector<float> out = record(d, soundingBlocks, &on);
+        REQUIRE(d.lastBlockPeak > 0.3f);
+        const size_t switchedAt = out.size();
+
+        Krate::Test::ParameterChanges off;
+        off.add(kAuditionEnabledId, 0.0);
+        const auto after = record(d, 90, &off);  // 1 s: the arp strikes two more notes
+        out.insert(out.end(), after.begin(), after.end());
+
+        const Jump j = largestJump(out);
+        INFO("largest second difference " << j.size << " at sample " << j.at << ", switched at " << switchedAt);
+        CHECK(j.size < kClickLimit);
+
+        // The release is over after its 30 ms, and no later note is heard.
+        const auto releaseEnd = static_cast<size_t>(0.030 * kSampleRate) + 2;
+        const std::vector<float> rest(after.begin() + static_cast<std::ptrdiff_t>(releaseEnd), after.end());
+        CHECK(peakOf(rest) == 0.0f);
+        CHECK(d.reportsSilence());
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

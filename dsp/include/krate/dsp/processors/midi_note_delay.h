@@ -16,6 +16,7 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/processors/arpeggiator_core.h> // ArpEvent
 
@@ -25,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace Krate::DSP {
 
@@ -54,6 +56,12 @@ struct MidiDelayStepConfig {
 /// based on per-step delay configuration. Echoes that extend beyond the current
 /// process block are queued in a fixed-size buffer for future blocks.
 ///
+/// A source note is one waiting entry, its next repeat; that repeat, when it is
+/// taken, moves the entry on to the one after it and, while it sounds, has an
+/// entry of its own until its NoteOff. So a full pool never costs a chain its
+/// near repeats (GRA-003). Synced echoes follow a tempo change while they wait
+/// and while they sound (GRA-023).
+///
 /// Each pending echo tracks two countdowns:
 /// - noteOnRemaining: samples until the NoteOn event fires
 /// - noteOffRemaining: samples until the NoteOff event fires (noteOn + gate)
@@ -63,7 +71,7 @@ struct MidiDelayStepConfig {
 ///
 /// @par Real-Time Safety
 /// All methods are noexcept. Zero heap allocation. Fixed-size pending buffer
-/// with oldest-stealing overflow policy.
+/// that, when full, drops the chain with the quietest next repeat.
 ///
 /// @par One owner per pitch
 /// The events carry no note id, so a receiver knows a note only by its pitch.
@@ -77,7 +85,7 @@ public:
     // Constants
     // =========================================================================
 
-    static constexpr size_t kMaxPendingEchoes = 256;
+    static constexpr size_t kMaxPendingEchoes = 1024;
     static constexpr size_t kMaxSteps = 32;
     static constexpr int kMaxFeedback = 16;
     static constexpr float kMinDelayTimeMs = 10.0f;
@@ -109,6 +117,7 @@ public:
         pendingCount_ = 0;
         emergencyNoteOffCount_ = 0;
         arpSounding_.fill(false);
+        tempoBPM_ = 0.0;
     }
 
     /// @brief Drop pending echoes but keep every outstanding NoteOff obligation.
@@ -128,6 +137,7 @@ public:
             auto& echo = pendingEchoes_[i];
             if (!echo.noteOnEmitted || echo.noteOffEmitted) continue;
             echo.noteOffRemaining = 0;
+            echo.noteOffFraction = 0.0;
             if (writeIdx != i) {
                 pendingEchoes_[writeIdx] = pendingEchoes_[i];
             }
@@ -136,7 +146,8 @@ public:
         pendingCount_ = writeIdx;
     }
 
-    /// @brief Get current number of pending echoes (for diagnostics/testing).
+    /// @brief Get current number of pool entries: a chain that waits for its next
+    ///        repeat and an echo that sounds are one each (for diagnostics/testing).
     [[nodiscard]] size_t pendingCount() const noexcept { return pendingCount_; }
 
     // =========================================================================
@@ -150,12 +161,13 @@ public:
     /// how the host cuts its blocks (block-rate audit BR-196). At each sample
     /// that holds an event, in this fixed order: (1) the echo NoteOffs due there
     /// are emitted and their echoes leave the pool at once; (2) the input events
-    /// at that sample pass through in input order, a NoteOn scheduling its echoes
-    /// (a full pool steals its oldest echo, whose NoteOff goes out at that same
-    /// sample, ahead of the NoteOn that stole it, as does the NoteOff of an echo
-    /// sounding on the NoteOn's pitch); (3) the echo NoteOns due there are emitted
-    /// in pool order, except those that give way on their pitch. The pool occupancy
-    /// at every scheduling instant is therefore a function of absolute time only.
+    /// at that sample pass through in input order, a NoteOn scheduling its first
+    /// echo, behind the NoteOff of an echo sounding on its pitch; (3) the echo
+    /// NoteOns due there are emitted in pool order, except those that give way on
+    /// their pitch, and each one taken schedules the next of its chain. The pool
+    /// occupancy at every scheduling instant is therefore a function of absolute
+    /// time only. A new tempo applies from the first sample of its call: the time
+    /// left to every synced echo is scaled there.
     ///
     /// Last resorts, used only when the output span is full: input events keep
     /// their slots (pool events never take a slot a later input needs); a due
@@ -182,6 +194,7 @@ public:
         const size_t maxOutput = outputEvents.size();
         const size_t numInputs = std::min(inputCount, inputEvents.size());
         size_t outCount = 0;
+        followTempo(ctx.tempoBPM);
 
         // --- Zero-length call: inputs only, the pool neither emits nor advances ---
         if (ctx.blockSize == 0) {
@@ -249,6 +262,7 @@ private:
     // Internal Types
     // =========================================================================
 
+    /// The next repeat of a source note (noteOnEmitted false), or an echo that sounds.
     struct PendingEcho {
         uint8_t note{0};
         uint8_t velocity{0};
@@ -256,6 +270,22 @@ private:
         int64_t noteOffRemaining{0};   ///< Samples until NoteOff (from block start)
         bool noteOnEmitted{false};
         bool noteOffEmitted{false};
+
+        // The chain the repeat belongs to
+        uint8_t sourceNote{0};
+        uint8_t sourceVelocity{0};
+        int repeat{0};                 ///< 1 = the first echo
+        int feedbackCount{0};
+        int pitchShift{0};
+        float velocityRetain{0.0f};
+        float velocityFactor{1.0f};    ///< velocityRetain ^ repeat
+        float gateScale{1.0f};
+        float gateFactor{1.0f};        ///< gateScale ^ repeat, at most kMaxGateScaling
+        bool synced{false};            ///< The delay is a note value: it follows the tempo
+        double delaySamples{0.0};      ///< Exact; every repeat's time is rounded from repeat x this
+        int64_t origin{0};             ///< The source note (from block start), plus originFraction
+        double originFraction{0.0};    ///< What a tempo change left over, so many of them add up to no error
+        double noteOffFraction{0.0};   ///< The same for the NoteOff of an echo that sounds
     };
 
     // =========================================================================
@@ -311,48 +341,89 @@ private:
         const double delayExact = static_cast<double>(delayMs) * ctx.sampleRate / 1000.0;
         if (std::llround(delayExact) <= 0) return;
 
-        // Base gate: 80% of delay time (so echoes don't overlap by default)
-        const double baseGateExact = delayExact * 0.8;
+        PendingEcho echo{
+            .sourceNote = sourceEvent.note,
+            .sourceVelocity = sourceEvent.velocity,
+            .feedbackCount = std::clamp(config.feedbackCount, 0, kMaxFeedback),
+            .pitchShift = std::clamp(config.pitchShiftPerRepeat, -24, 24),
+            .velocityRetain = 1.0f - std::clamp(config.velocityDecay, 0.0f, 1.0f),
+            .gateScale = std::clamp(config.gateScaling, kMinGateScaling, kMaxGateScaling),
+            .synced = config.timeMode != TimeMode::Free,
+            .delaySamples = delayExact,
+            .origin = echoOrigin};
+        if (toNextRepeat(echo)) {
+            (void)addPendingEcho(echo, now, outputEvents, outCount, outputLimit);
+        }
+    }
 
-        const int feedbackCount = std::clamp(config.feedbackCount, 0, kMaxFeedback);
-        const float velocityRetain = 1.0f - std::clamp(config.velocityDecay, 0.0f, 1.0f);
-        const int pitchShift = std::clamp(config.pitchShiftPerRepeat, -24, 24);
-        const float gateScale = std::clamp(config.gateScaling, kMinGateScaling, kMaxGateScaling);
-
+    /// @brief Turn `echo` into the next repeat of its chain.
+    /// @return false when the chain has ended: all repeats done, or too quiet to sound
+    static bool toNextRepeat(PendingEcho& echo) noexcept
+    {
+        if (echo.repeat >= echo.feedbackCount) return false;
+        ++echo.repeat;
         // Iterative multiplication avoids std::pow on audio thread
-        float decayAccum = velocityRetain;
-        float gateScaleAccum = gateScale;
+        // float-state-ok: once per repeat, at most 16 times a chain
+        echo.velocityFactor *= echo.velocityRetain;
+        // At most kMaxGateScaling: no echo is longer than 1.6 delay times (GRA-004)
+        // float-state-ok: as above
+        echo.gateFactor = std::min(echo.gateFactor * echo.gateScale, kMaxGateScaling);
 
-        for (int echo = 1; echo <= feedbackCount; ++echo) {
-            // Velocity with exponential decay (iterative: multiply each iteration)
-            const int echoVelocity = static_cast<int>(
-                std::round(static_cast<float>(sourceEvent.velocity) * decayAccum));
-            if (echoVelocity < 1) break;
+        const int velocity = static_cast<int>(
+            std::round(static_cast<float>(echo.sourceVelocity) * echo.velocityFactor));
+        if (velocity < 1) return false;
+        echo.velocity = static_cast<uint8_t>(velocity);
+        echo.note = static_cast<uint8_t>(
+            std::clamp(static_cast<int>(echo.sourceNote) + echo.repeat * echo.pitchShift, 0, 127));
+        placeRepeat(echo);
+        return true;
+    }
 
-            // Pitch (clamped to MIDI 0-127)
-            const int echoPitch = std::clamp(
-                static_cast<int>(sourceEvent.note) + echo * pitchShift, 0, 127);
+    /// @brief Set the NoteOn and NoteOff time of a waiting repeat from its chain.
+    static void placeRepeat(PendingEcho& echo) noexcept
+    {
+        // Base gate: 80% of delay time (so echoes don't overlap by default)
+        const double gateExact = echo.delaySamples * 0.8 * static_cast<double>(echo.gateFactor);
+        echo.noteOnRemaining = echo.origin
+                             + static_cast<int64_t>(std::llround(
+                                   echo.originFraction + static_cast<double>(echo.repeat) * echo.delaySamples));
+        echo.noteOffRemaining =
+            echo.noteOnRemaining + std::max(int64_t{1}, static_cast<int64_t>(std::llround(gateExact)));
+    }
 
-            // Gate duration with geometric scaling (iterative)
-            const int64_t echoGate = std::max(
-                int64_t{1},
-                static_cast<int64_t>(std::llround(baseGateExact * static_cast<double>(gateScaleAccum))));
+    /// @brief Leave a waiting repeat out: its entry goes on to the next one, or is finished without an event.
+    static void skipRepeat(PendingEcho& echo) noexcept
+    {
+        if (!toNextRepeat(echo)) {
+            echo.noteOnEmitted = true;
+            echo.noteOffEmitted = true;
+        }
+    }
 
-            // Timing: offset from current block start
-            const int64_t noteOnTime = echoOrigin
-                                     + static_cast<int64_t>(std::llround(static_cast<double>(echo) * delayExact));
-            const int64_t noteOffTime = noteOnTime + echoGate;
-
-            addPendingEcho(
-                static_cast<uint8_t>(echoPitch),
-                static_cast<uint8_t>(echoVelocity),
-                noteOnTime,
-                noteOffTime,
-                now, outputEvents, outCount, outputLimit);
-
-            // Advance accumulators for next echo
-            decayAccum *= velocityRetain;
-            gateScaleAccum *= gateScale;
+    /// @brief Scale the time left to every synced echo when the tempo is not the last call's (GRA-023).
+    void followTempo(double tempoBPM) noexcept
+    {
+        if (!detail::isFinite(tempoBPM) || tempoBPM <= 0.0) return;
+        const double previous = std::exchange(tempoBPM_, tempoBPM);
+        if (previous <= 0.0 || previous == tempoBPM) return;
+        // The range noteToDelayMs() clamps to
+        const double ratio = std::clamp(previous, kMinTempoSyncBPM, kMaxTempoSyncBPM)
+                           / std::clamp(tempoBPM, kMinTempoSyncBPM, kMaxTempoSyncBPM);
+        const auto scale = [ratio](int64_t& samples, double& fraction) {
+            const double exact = (static_cast<double>(samples) + fraction) * ratio;
+            samples = static_cast<int64_t>(std::llround(exact));
+            fraction = exact - static_cast<double>(samples);
+        };
+        for (size_t i = 0; i < pendingCount_; ++i) {
+            auto& echo = pendingEchoes_[i];
+            if (!echo.synced) continue;
+            if (echo.noteOnEmitted) {
+                scale(echo.noteOffRemaining, echo.noteOffFraction);
+            } else {
+                scale(echo.origin, echo.originFraction);
+                echo.delaySamples *= ratio;
+                placeRepeat(echo);
+            }
         }
     }
 
@@ -458,37 +529,34 @@ private:
     }
 
     /// @brief Settle who strikes the pitch of the echo `index`, due at sample
-    ///        `t`: the echoes that give way are finished without an event.
+    ///        `t`: the echoes that give way are left out (skipRepeat).
     ///
     /// An echo gives way to a sounding arp note, and to a louder echo due on the
     /// same pitch (the older one on a tie). This runs before any of them is
     /// struck: an echo already struck can no longer give way to a louder one.
-    /// @param gaveWay  set when an echo gave way: the caller frees its slot with
-    ///                 removeFinishedEchoes() before the next input is walked, so
-    ///                 that the pool a later NoteOn finds is the same at every
-    ///                 call length
+    /// @param gaveWay  set when an echo gave way: when it was the last of its chain,
+    ///                 the caller frees its slot with removeFinishedEchoes() before
+    ///                 the next input is walked, so that the pool a later NoteOn
+    ///                 finds is the same at every call length
     /// @return true when this echo is the one to strike
     bool claimPitch(size_t index, int64_t t, bool& gaveWay) noexcept
     {
-        const auto drop = [](PendingEcho& echo) {
-            echo.noteOnEmitted = true;
-            echo.noteOffEmitted = true;
-        };
         auto& echo = pendingEchoes_[index];
         if (arpSounding_[echo.note]) {
-            drop(echo);
+            skipRepeat(echo);
             gaveWay = true;
             return false;
         }
         for (size_t i = index + 1; i < pendingCount_; ++i) {
             auto& other = pendingEchoes_[i];
-            if (other.note != echo.note || other.noteOnEmitted || other.noteOnRemaining > t) continue;
-            gaveWay = true;
-            if (other.velocity > echo.velocity) {
-                drop(echo);
-                return false;
+            while (other.note == echo.note && !other.noteOnEmitted && other.noteOnRemaining <= t) {
+                gaveWay = true;
+                if (other.velocity > echo.velocity) {
+                    skipRepeat(echo);
+                    return false;
+                }
+                skipRepeat(other);
             }
-            drop(other);
         }
         return true;
     }
@@ -497,6 +565,7 @@ private:
     ///        its pitch (claimPitch), in pool order, behind the NoteOff of the echo
     ///        it takes over from. An echo whose NoteOff is overdue as well (both
     ///        were starved by a full output span) closes right behind its NoteOn.
+    ///        The entry of an echo taken goes on to the next repeat of its chain.
     void emitDueNoteOns(
         int64_t t,
         std::span<ArpEvent> outputEvents,
@@ -504,11 +573,15 @@ private:
         size_t outputLimit) noexcept
     {
         bool closedAny = false;
-        for (size_t i = 0; i < pendingCount_ && outCount < outputLimit; ++i) {
+        size_t i = 0;
+        while (i < pendingCount_ && outCount < outputLimit) {
             auto& echo = pendingEchoes_[i];
-            if (echo.noteOnEmitted || echo.noteOnRemaining > t) continue;
+            if (echo.noteOnEmitted || echo.noteOnRemaining > t) {
+                ++i;
+                continue;
+            }
 
-            if (!claimPitch(i, t, closedAny)) continue;
+            if (!claimPitch(i, t, closedAny)) continue;  // the entry went on: look at it again
             if (endSoundingEchoes(echo.note, static_cast<int32_t>(t), outputEvents, outCount, outputLimit)) {
                 closedAny = true;
             }
@@ -520,17 +593,27 @@ private:
                 .velocity = echo.velocity,
                 .sampleOffset = static_cast<int32_t>(t),
                 .legato = false};
-            echo.noteOnEmitted = true;
+            PendingEcho sounding = echo;
+            sounding.noteOnEmitted = true;
 
-            if (echo.noteOffRemaining <= t && outCount < outputLimit) {
+            // The next repeat; one that is overdue too gives way on the pitch just struck
+            skipRepeat(echo);
+            while (!echo.noteOnEmitted && echo.noteOnRemaining <= t && echo.note == sounding.note) {
+                skipRepeat(echo);
+            }
+
+            if (sounding.noteOffRemaining <= t && outCount < outputLimit) {
                 outputEvents[outCount++] = ArpEvent{
                     .type = ArpEvent::Type::NoteOff,
-                    .note = echo.note,
+                    .note = sounding.note,
                     .velocity = 0,
                     .sampleOffset = static_cast<int32_t>(t),
                     .legato = false};
-                echo.noteOffEmitted = true;
                 closedAny = true;
+            } else if (echo.noteOnEmitted) {
+                echo = sounding;  // the chain has ended: its entry holds the last echo
+            } else if (addPendingEcho(sounding, static_cast<int32_t>(t), outputEvents, outCount, outputLimit) < i) {
+                --i;  // the steal moved this entry down
             }
         }
         if (closedAny) {
@@ -576,6 +659,7 @@ private:
 
             echo.noteOnRemaining -= bs;
             echo.noteOffRemaining -= bs;
+            echo.origin -= bs;
 
             // Remove fully completed echoes (both events emitted)
             if (echo.noteOnEmitted && echo.noteOffEmitted) {
@@ -586,11 +670,12 @@ private:
             // the output it still owes a NoteOff, so it must be retained (with
             // the NoteOff forced immediately due) rather than discarded --
             // dropping it here would leave the note sounding forever. Echoes
-            // that never emitted their NoteOn owe nothing and can go.
+            // that never emitted their NoteOn owe nothing and are left out.
+            while (!echo.noteOnEmitted && echo.noteOffRemaining < -bs) {
+                skipRepeat(echo);
+            }
+            if (echo.noteOffEmitted) continue;
             if (echo.noteOffRemaining < -bs) {
-                if (!echo.noteOnEmitted) {
-                    continue;
-                }
                 echo.noteOffRemaining = 0;
             }
 
@@ -606,20 +691,36 @@ private:
     // Pending Echo Management
     // =========================================================================
 
-    void addPendingEcho(
-        uint8_t note, uint8_t velocity,
-        int64_t noteOnRemaining, int64_t noteOffRemaining,
+    /// @brief Put `echo` at the end of the pool. A full pool gives up the waiting
+    ///        chain with the quietest next repeat, the oldest on a tie; an echo that
+    ///        sounds only when none waits, and its NoteOff then goes out at `now`.
+    /// @return the index freed for it, kMaxPendingEchoes when there was room. The
+    ///         entries behind a freed index moved down by one.
+    size_t addPendingEcho(
+        const PendingEcho& echo,
         int32_t now,
         std::span<ArpEvent> outputEvents,
         size_t& outCount,
         size_t outputLimit) noexcept
     {
+        size_t freed = kMaxPendingEchoes;
         if (pendingCount_ >= kMaxPendingEchoes) {
-            // Steal oldest (first slot). If its NoteOn was already emitted, its
-            // NoteOff goes out now, at the steal's sample; only when the output
-            // span has no room is it queued for offset 0 of the next call.
-            const auto& evicted = pendingEchoes_[0];
-            if (evicted.noteOnEmitted && !evicted.noteOffEmitted) {
+            for (size_t i = 0; i < pendingCount_; ++i) {
+                const auto& candidate = pendingEchoes_[i];
+                if (candidate.noteOffEmitted) {  // finished, and not removed yet
+                    freed = i;
+                    break;
+                }
+                if (!candidate.noteOnEmitted
+                    && (freed == kMaxPendingEchoes || candidate.velocity < pendingEchoes_[freed].velocity)) {
+                    freed = i;
+                }
+            }
+            if (freed == kMaxPendingEchoes) {
+                // Every entry sounds: the oldest one ends now, at the steal's sample; only when the output
+                // span has no room is its NoteOff queued for offset 0 of the next call.
+                freed = 0;
+                const auto& evicted = pendingEchoes_[0];
                 if (outCount < outputLimit) {
                     outputEvents[outCount++] = ArpEvent{
                         .type = ArpEvent::Type::NoteOff,
@@ -636,20 +737,20 @@ private:
                     // one in place for a later call: dropping a NoteOn that
                     // never sounded is strictly better than dropping a NoteOff
                     // for one that did.
-                    return;
+                    return kMaxPendingEchoes;
                 } else {
                     emergencyNoteOffs_[emergencyNoteOffCount_++] = evicted.note;
                 }
             }
-            for (size_t i = 1; i < pendingCount_; ++i) {
+            for (size_t i = freed + 1; i < pendingCount_; ++i) {
                 pendingEchoes_[i - 1] = pendingEchoes_[i];
             }
             --pendingCount_;
         }
 
-        pendingEchoes_[pendingCount_] = PendingEcho{
-            .note = note, .velocity = velocity, .noteOnRemaining = noteOnRemaining, .noteOffRemaining = noteOffRemaining, .noteOnEmitted = false, .noteOffEmitted = false};
+        pendingEchoes_[pendingCount_] = echo;
         ++pendingCount_;
+        return freed;
     }
 
     /// @brief Emit emergency NoteOffs at sampleOffset 0 for stolen echoes (the
@@ -689,6 +790,7 @@ private:
     std::array<uint8_t, kMaxEmergencyNoteOffs> emergencyNoteOffs_{};
     size_t emergencyNoteOffCount_{0};
     std::array<bool, 128> arpSounding_{};  ///< Per pitch: an arp note passed through and its NoteOff has not
+    double tempoBPM_{0.0};                 ///< The last call's tempo (followTempo); 0: none yet
 };
 
 } // namespace Krate::DSP

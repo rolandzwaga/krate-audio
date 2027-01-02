@@ -493,4 +493,126 @@ TEST_CASE("ArpeggiatorCore: a key pressed after an idle gap does not play the re
     CHECK(std::abs(next->sample - 5 * kBeat) <= 1);
 }
 
+// Gradus audit GRA-056: the swung grid was rebuilt with the new Swing at once, in the middle of a pair. An onset of the
+// pair that moved into the past was never played, one that moved into the future was played twice, and from there on the
+// pattern was one step off the bar. A pair plays out with the swing it started with; the next one has the new swing.
+TEST_CASE("ArpeggiatorCore: a swing change inside a pair neither drops nor repeats a step",
+          "[processors][arpeggiator][swing]") {
+    constexpr double kFs = 48000.0;
+    constexpr std::int64_t kBeat = 24000;  // 120 BPM
+    constexpr int kBeats = 12;
+    constexpr std::array<std::uint8_t, 8> kHeld{60, 72, 62, 74, 64, 76, 65, 77};
+
+    struct Change {
+        const char* name;
+        float from;
+        float to;
+        std::int64_t at;  ///< sample
+    };
+    for (const Change c : {Change{"75 to 0 % at ppq 4.7", 75.0f, 0.0f, 112800},
+                           Change{"0 to 75 % at ppq 4.6", 0.0f, 75.0f, 110400},
+                           Change{"75 to 30 % at ppq 4.7", 75.0f, 30.0f, 112800},
+                           Change{"30 to 75 % at ppq 4.7", 30.0f, 75.0f, 112800}}) {
+        for (const std::int64_t block : {std::int64_t{64}, std::int64_t{480}}) {
+            DYNAMIC_SECTION(c.name << ", blocks of " << block) {
+                ArpeggiatorCore arp;
+                arp.prepare(kFs, 512);
+                arp.setEnabled(true);
+                arp.setMode(ArpMode::AsPlayed);
+                arp.setTempoSync(true);
+                arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+                for (const std::uint8_t n : kHeld) arp.noteOn(n, 100);
+
+                std::vector<AbsEvent> ons;
+                std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+                for (std::int64_t start = 0; start < kBeats * kBeat;) {
+                    const std::int64_t end = start < c.at ? std::min(start + block, c.at) : start + block;
+                    arp.setSwing(start < c.at ? c.from : c.to);  // on every call, as the processor sets it
+                    BlockContext ctx;
+                    ctx.sampleRate = kFs;
+                    ctx.blockSize = static_cast<std::size_t>(end - start);
+                    ctx.tempoBPM = 120.0;
+                    ctx.isPlaying = true;
+                    ctx.projectTimeMusic = static_cast<double>(start) / static_cast<double>(kBeat);
+                    ctx.projectTimeMusicValid = true;
+                    ctx.transportPositionSamples = start;
+                    arp.syncToMusicalPosition(ctx.projectTimeMusic);
+                    const std::size_t count = arp.processBlock(ctx, events);
+                    for (std::size_t i = 0; i < count; ++i) {
+                        if (events[i].type != ArpEvent::Type::NoteOn) continue;
+                        ons.push_back({events[i].type, events[i].note, events[i].velocity,
+                                       start + events[i].sampleOffset});
+                    }
+                    start = end;
+                }
+
+                constexpr std::int64_t kTol = 2;  // samples
+                for (int b = 0; b < kBeats; ++b) {
+                    std::vector<AbsEvent> inBeat;
+                    for (const AbsEvent& e : ons) {
+                        if (e.sample >= b * kBeat - kTol && e.sample < (b + 1) * kBeat - kTol) inBeat.push_back(e);
+                    }
+                    INFO("beat " << b << ": " << inBeat.size() << " NoteOns");
+                    CHECK(inBeat.size() == 2);
+                    if (inBeat.empty()) continue;
+                    INFO("first at ppq " << static_cast<double>(inBeat.front().sample) / kBeat << ", pitch "
+                                         << static_cast<int>(inBeat.front().note));
+                    CHECK(std::abs(inBeat.front().sample - b * kBeat) <= kTol);
+                    CHECK(inBeat.front().note == kHeld[static_cast<std::size_t>((2 * b) % 8)]);
+
+                    // The short step lies where the swing of its own pair puts it: the old one up to the change, the
+                    // new one from the next pair on.
+                    const double swing = static_cast<double>(b <= 4 ? c.from : c.to) / 100.0;
+                    const std::int64_t shortStep = b * kBeat + roundedSample(0.5 * (1.0 + swing) * kBeat);
+                    INFO("last at ppq " << static_cast<double>(inBeat.back().sample) / kBeat << ", expected "
+                                        << static_cast<double>(shortStep) / kBeat);
+                    CHECK(std::abs(inBeat.back().sample - shortStep) <= kTol);
+                }
+            }
+        }
+    }
+}
+
+// Gradus audit GRA-057: a new rate reaches the running step. While the rate rises, the end of that step comes closer and
+// can pass the present sample between two calls: the next step is then due at once, not at the next multiple of the new
+// length, which would be a lost step.
+TEST_CASE("ArpeggiatorCore: a rate that rises all the time loses no step", "[processors][arpeggiator]") {
+    constexpr double kFs = 48000.0;
+    constexpr std::int64_t kTotal = 4 * 48000;
+    const auto rateAt = [](std::int64_t sample) { return 2.0 + 18.0 * static_cast<double>(sample) / kTotal; };  // Hz
+
+    for (const std::int64_t block : {std::int64_t{32}, std::int64_t{512}}) {
+        DYNAMIC_SECTION("a new rate every " << block << " samples") {
+            ArpeggiatorCore arp;
+            arp.prepare(kFs, 512);
+            arp.setEnabled(true);
+            arp.setTempoSync(false);
+            arp.noteOn(60, 100);
+
+            std::vector<std::int64_t> ons;
+            std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+            for (std::int64_t start = 0; start < kTotal; start += block) {
+                arp.setFreeRate(static_cast<float>(rateAt(start)));
+                BlockContext ctx;
+                ctx.sampleRate = kFs;
+                ctx.blockSize = static_cast<std::size_t>(block);
+                ctx.isPlaying = true;
+                const std::size_t count = arp.processBlock(ctx, events);
+                for (std::size_t i = 0; i < count; ++i) {
+                    if (events[i].type == ArpEvent::Type::NoteOn) ons.push_back(start + events[i].sampleOffset);
+                }
+            }
+
+            REQUIRE(ons.size() >= 40);  // 44 periods of the ramp
+            for (std::size_t i = 1; i < ons.size(); ++i) {
+                const auto gap = static_cast<double>(ons[i] - ons[i - 1]);
+                INFO("step " << i << " at sample " << ons[i] << ", " << gap << " after the one before");
+                // No longer than the step was when it started, no shorter than a step is when it ends.
+                CHECK(gap <= kFs / rateAt(ons[i - 1] - block) + 1.0);
+                CHECK(gap >= kFs / rateAt(ons[i]) - 1.0);
+            }
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
