@@ -25,7 +25,7 @@ const LOG_ROOT = A.logs || (CLOUD ? '/tmp/ruinae-fix-2' : 'f:/tmp/ruinae-fix-2')
 const CMAKE = CLOUD ? 'cmake' : '"C:/Program Files/CMake/bin/cmake.exe"'
 const BUILD_DIR = CLOUD ? 'build/linux-release' : 'build/windows-x64-release'
 const BUILD_ARGS = CLOUD ? '-j4' : '-m:4 /nr:false'
-const TIDY = CLOUD ? './tools/run-clang-tidy.sh --target <target> --build-dir build/linux-tidy --base' : 'pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base'
+const TIDY = CLOUD ? 'bash ./tools/run-clang-tidy.sh --target <target> --build-dir build/linux-tidy --base' : 'pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 const PROGRESS = `cd "${WT}" && node tools/audit-fix-progress.js`
 // The rounds of fixes, review and closing one batch may take.
