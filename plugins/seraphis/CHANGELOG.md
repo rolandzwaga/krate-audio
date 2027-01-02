@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A note plays at its written pitch for every Inharmonicity** — The control raised the whole note: about 26 cents at the default setting and up to 83 at the maximum. It now stretches only the overtones, so a patch with Inharmonicity above 0 sounds lower than before, in tune with other instruments. The body now rings on the note as well, which makes notes 2 to 4 dB louder at the default settings.
+- **Inharmonicity, Gravity and Tilt follow the real pitch of each partial** — They used the partial's place in the list. On the Organ spectrum the loudest rank sounded more than a semitone above the key, and on Hollow and Shimmer the tilt and the stretch were too weak. Organ, Hollow, Shimmer, Bell, Glass and Metal sound different when one of the three is not at 0.
 - **With Bloom up, every held note of a chord gets its bloom** — The first one to three notes took all the resonators of the space, so later notes had none, and the whole bloom vanished when the first note ended. Each of the sixteen voices now has its own share, tuned to its eight loudest partials.
 - **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level.
 
