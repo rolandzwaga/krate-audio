@@ -611,7 +611,7 @@ TEST_CASE("AetherReverb_BloomNoteApi", "[effects][aether]") {
     }
 
     // --------------------------------------------------------------------------
-    // (b) count = 64 clamps to kMaxBloomResonators = 32 with NO out-of-bounds
+    // (b) count = 64 clamps to kBloomResonatorsPerVoice = 8 with NO out-of-bounds
     //     write. Run inside plan S8.2's BRACKETING AllocationScope idiom - the
     //     naive scope.getAllocationCount() form can never fail, because
     //     AllocationScope latches its count in its DESTRUCTOR
@@ -643,13 +643,12 @@ TEST_CASE("AetherReverb_BloomNoteApi", "[effects][aether]") {
             allocs = TestHelpers::AllocationDetector::instance().getAllocationCount();
         }
         CHECK(allocs == 0u);
-        CHECK(activeAfter == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
+        CHECK(activeAfter == AetherReverb::kBloomResonatorsPerVoice);
 
         // (d, first half) Edge case 29: a repeat note-on for the SAME voiceId
         // replaces the set - the driven count must not double.
         engine.bloomNoteOn(0, many.data(), many.size());
-        CHECK(engine.getActiveBloomResonatorCount() ==
-              static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
+        CHECK(engine.getActiveBloomResonatorCount() == AetherReverb::kBloomResonatorsPerVoice);
     }
 
     // --------------------------------------------------------------------------

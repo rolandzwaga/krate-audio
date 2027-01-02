@@ -39,14 +39,14 @@
 // THE THREE NEAR-NAME `bloom` FAMILIES ALREADY IN THE TREE (plan R13, S0).
 // None of them is related to this component; all three are class-scoped and
 // survive unchanged. A future reader must not conflate them with BloomEngine:
-//   1. AetherReverb::kMaxBloomResonators = 32 (effects/aether_reverb.h:1442) -
+//   1. AetherReverb::kMaxBloomResonators = 128 (effects/aether_reverb.h) -
 //      a bank of REVERB-SIDE shimmer resonators inside the Seraphis space
 //      engine, i.e. resonators in a tail, not partials in a cloud.
 //   2. SpectralMorphEngine's morph-stagger `bloom`
 //      (systems/spectral_morph_engine.h:64, :227) - a scalar that STAGGERS
 //      per-partial completion while travelling between two authored
 //      SpectralStates. It spawns nothing.
-//   3. SeraphisEngine::BloomEvents / kBloomPartialCap = 32
+//   3. SeraphisEngine::BloomEvents / kBloomPartialCap = 8
 //      (systems/seraphis_engine.h:261, :293) - Seraphis's own event surface,
 //      plus SeraphisMacro::Bloom (seraphis_macro_matrix.h:50) and
 //      SeraphisVoice::setBloom (seraphis_voice.h:680).

@@ -255,12 +255,11 @@ public:
     static constexpr std::size_t kResetsPerControlChunk = 1;
     /// Plan §3.8: at most one deferred freeze-capture retry per control chunk.
     static constexpr std::size_t kFreezeRetriesPerChunk = 1;
-    /// DUPLICATED from effects/aether_reverb.h:1442 (`kMaxBloomResonators = 32`,
-    /// used at :2398-2399 as `std::min(count, kMaxBloomResonators)`). A Layer 4
-    /// constant CANNOT be named from a Layer 3 header, so it is duplicated with
-    /// the citation - the same treatment the three sibling systems give
-    /// kControlChunkSamples (FR-007).
-    static constexpr std::size_t kBloomPartialCap = 32;
+    /// DUPLICATED from AetherReverb::kBloomResonatorsPerVoice (= 8, the share of
+    /// one voice in bloomNoteOn). A Layer 4 constant CANNOT be named from a
+    /// Layer 3 header, so it is duplicated with the citation - the same
+    /// treatment the three sibling systems give kControlChunkSamples (FR-007).
+    static constexpr std::size_t kBloomPartialCap = 8;
 
     /// FR-013 heap-free-giant guard, asserted just below the class (tasks.md
     /// T005: "record sizeof(SeraphisEngine)").
@@ -911,16 +910,15 @@ public:
     ///        type is named.
     ///
     /// THE SELECTION RULE IS PART OF THE CONTRACT, not an implementation detail.
-    /// bloomNoteOn truncates at kMaxBloomResonators = 32 (aether_reverb.h:1442,
-    /// :2377, :2398-2399) while HarmonicCloud::kMaxPartials = 64
-    /// (harmonic_cloud.h:138), so up to half a full-richness voice's partials are
-    /// dropped and WHICH 32 is audible:
+    /// bloomNoteOn truncates at kBloomResonatorsPerVoice = 8 while
+    /// HarmonicCloud::kMaxPartials = 64 (harmonic_cloud.h:138), so most of a
+    /// full-richness voice's partials are dropped and WHICH 8 is audible:
     ///   1. rank all active partials by CURRENT AMPLITUDE descending
     ///      (harmonic_cloud.h:959), ties by lower partial index;
     ///   2. keep the first outCount = min(active, kBloomPartialCap, capacity);
     ///   3. emit them ASCENDING BY FREQUENCY (:955).
     /// Amplitude and not index, because the bloom stage is a resonant emphasis of
-    /// the held chord: reinforcing 32 inaudible upper partials while dropping the
+    /// the held chord: reinforcing 8 inaudible upper partials while dropping the
     /// fundamental's neighbours inverts the effect.
     ///
     /// Both sorts run over a 64-entry stack array with a noexcept comparator, so

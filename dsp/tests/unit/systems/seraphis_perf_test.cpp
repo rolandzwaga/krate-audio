@@ -418,11 +418,12 @@ static_assert(SeraphisEngine::kControlChunkSamples == SeraphisVoice::kControlChu
               "the engine and the voice must share one control grid");
 static_assert(kBlockSize % SeraphisVoice::kControlChunkSamples == 0,
               "the measured block must be a whole number of control chunks");
-static_assert(AetherReverb::kMaxBloomResonators == 32,
+static_assert(AetherReverb::kMaxBloomResonators == 128,
               "RA-1 row (c) drives the kMaxBloomResonators ceiling");
-static_assert(SeraphisEngine::kBloomPartialCap
-                  == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators),
+static_assert(SeraphisEngine::kBloomPartialCap == AetherReverb::kBloomResonatorsPerVoice,
               "FR-071's Layer-3 duplicate of the Layer-4 cap must still agree with it");
+static_assert(SeraphisEngine::kMaxVoices == AetherReverb::kMaxBloomVoices,
+              "every engine voice has a bloom voice of its own");
 static_assert(HarmonicCloud::kMaxPartials == 64,
               "RA-1's cloud row is the 64-partial configuration");
 // Pinned to the SERAPHIS prefix, not to kNumMaterials: Vorago Phase 10 appended
@@ -732,17 +733,21 @@ void applyPinnedCloud(SeraphisVoice& voice) noexcept
     };
 }
 
-/// A harmonic series on 110 Hz into one bloom voice - aether_reverb_perf_test.cpp
-/// :531-540's driveBloom. 32 partials tops out at 3520 Hz, well inside the
-/// kBloomMaxFreqFraction clamp, so no partial folds onto another and the bank
-/// really does hold 32 distinct resonators.
+/// A harmonic series on 110 Hz dealt to all sixteen bloom voices -
+/// aether_reverb_perf_test.cpp's driveBloom. 128 partials top out at 14080 Hz,
+/// inside the kBloomMaxFreqFraction clamp, so no partial folds onto another and
+/// the bank really does hold 128 distinct resonators.
 void driveBloom(AetherReverb& reverb) noexcept
 {
     std::array<float, static_cast<std::size_t>(AetherReverb::kMaxBloomResonators)> partials{};
     for (std::size_t i = 0; i < partials.size(); ++i) {
         partials[i] = 110.0f * static_cast<float>(i + 1u);
     }
-    reverb.bloomNoteOn(std::int32_t{0}, partials.data(), partials.size());
+    constexpr std::size_t kShare = AetherReverb::kBloomResonatorsPerVoice;
+    for (std::size_t first = 0; first < partials.size(); first += kShare) {
+        reverb.bloomNoteOn(static_cast<std::int32_t>(first / kShare), partials.data() + first,
+                           kShare);
+    }
 }
 
 /// prepare() + the control history that defines configuration (c). Everything
@@ -1325,7 +1330,7 @@ TEST_CASE("SeraphisEngine_FullPolyCpuBudget", "[.perf][systems][seraphis]")
                 == HarmonicCloud::kMaxPartials);
         REQUIRE(subject.engine->getVoice(v).stateFinite());
     }
-    // AetherReverb configuration (c): the 32-resonator ceiling really is driven,
+    // AetherReverb configuration (c): the 128-resonator ceiling really is driven,
     // and the spectral stage really is running @4096 (its latency, 4096 in
     // 44.1 kHz ms since block-rate T5.5, is the observable that proves the FFT size).
     REQUIRE(subject.reverb->getActiveBloomResonatorCount()

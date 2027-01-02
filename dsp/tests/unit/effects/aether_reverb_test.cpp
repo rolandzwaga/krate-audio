@@ -53,6 +53,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -4742,6 +4743,74 @@ TEST_CASE("AetherReverb_Bloom_EveryHeldNoteGetsResonators", "[effects][aether]")
             before = after;
         }
     }
+}
+
+// With a share for every voice, many resonators sit on the same frequency: notes
+// in octaves and fifths have partials in common. Each one alone keeps the loop
+// under its ceiling, together they passed it, and this tail grew by 200 dB in ten
+// seconds. Eight and sixteen voices, short decay (the loosest loop guard).
+TEST_CASE("AetherReverb_Bloom_SharedPartialsKeepTheLoopStable", "[effects][aether]") {
+    constexpr std::size_t kBlockSamples = 512;
+    constexpr double kExciteSeconds = 1.0;
+    constexpr double kWindowSeconds = 1.0;
+    constexpr double kGapSeconds = 5.0;
+    constexpr std::array<double, 8> kFundamentals = {55.0, 110.0, 220.0, 440.0,
+                                                     82.5, 165.0, 330.0, 660.0};
+    const auto voices = GENERATE(as<std::size_t>{}, 8, 16);
+
+    auto reverb = std::make_unique<AetherReverb>();
+    reverb->prepare(kTestSampleRate, AetherReverb::PrepareConfig{});
+    reverb->setMix(1.0f);
+    reverb->setDecaySeconds(2.0f);
+    reverb->setDamping(0.0f);
+    reverb->setBloomSend(1.0f);
+    reverb->setBloomDecay(1.0f);
+
+    std::array<float, kBlockSamples> in{};
+    std::array<float, kBlockSamples> outL{};
+    std::array<float, kBlockSamples> outR{};
+    std::size_t clock = 0;
+    const auto renderRms = [&](double seconds, float level) {
+        const auto blocks = static_cast<std::size_t>(seconds * kTestSampleRate /
+                                                     static_cast<double>(kBlockSamples));
+        double energy = 0.0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            for (float& x : in) {
+                const double phase = 220.0 * static_cast<double>(clock) / kTestSampleRate;
+                x = level * static_cast<float>(
+                                std::sin(2.0 * std::numbers::pi * (phase - std::floor(phase))));
+                ++clock;
+            }
+            reverb->processStereoBlock(in.data(), in.data(), outL.data(), outR.data(),
+                                       kBlockSamples);
+            for (const float y : outL) {
+                energy += static_cast<double>(y) * static_cast<double>(y);
+            }
+        }
+        return std::sqrt(energy / static_cast<double>(blocks * kBlockSamples));
+    };
+
+    renderRms(kExciteSeconds, 0.0f);  // the send has settled
+    for (std::size_t v = 0; v < voices; ++v) {
+        std::array<float, AetherReverb::kBloomResonatorsPerVoice> partials{};
+        for (std::size_t h = 0; h < partials.size(); ++h) {
+            partials[h] = static_cast<float>(kFundamentals[v % kFundamentals.size()] *
+                                             static_cast<double>(h + 1));
+        }
+        reverb->bloomNoteOn(static_cast<std::int32_t>(v), partials.data(), partials.size());
+    }
+    renderRms(kExciteSeconds, 0.1f);
+    const double early = renderRms(kWindowSeconds, 0.0f);
+    renderRms(kGapSeconds, 0.0f);
+    const double late = renderRms(kWindowSeconds, 0.0f);
+
+    INFO(voices << " voices: tail " << early << " RMS in the first second, " << late
+                << " six seconds later");
+    REQUIRE(early > 1.0e-4);
+    CHECK(reverb->getNonFiniteRecoveryCount() == 0u);
+    // A tail of two seconds falls by 180 dB in six; 20 dB is far below that and
+    // far above any loop that grows.
+    CHECK(late <= 0.1 * early);
 }
 
 }} // namespace KRATE_UNITY_ID

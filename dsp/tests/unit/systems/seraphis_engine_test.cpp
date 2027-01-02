@@ -1718,7 +1718,7 @@ namespace {
 /// SeraphisEngine::collectHeldPartials, so SC-017 compares the snapshot against
 /// the RULE rather than against the implementation's own opinion of it: rank by
 /// current amplitude descending with ties broken by the lower partial index, keep
-/// the first min(active, kMaxBloomResonators = 32), emit ascending by frequency.
+/// the first min(active, kBloomPartialCap = 8), emit ascending by frequency.
 ///
 /// std::stable_sort with a strictly-greater comparator IS the "ties by lower
 /// index" rule, because the index vector starts in index order.
@@ -1998,7 +1998,7 @@ TEST_CASE("SeraphisEngine_BloomTracksHeldChord") {
             const std::span<const float> got = engine->getLastBloomPartials(v);
 
             CAPTURE(v, expected.size(), got.size(), cloud.getActivePartialCount());
-            // FR-071's count law, and the kMaxBloomResonators = 32 cap that makes
+            // FR-071's count law, and the kBloomPartialCap = 8 cap that makes
             // the selection rule matter at all.
             REQUIRE(engine->getLastBloomCount(v)
                     == std::min(cloud.getActivePartialCount(), SeraphisEngine::kBloomPartialCap));

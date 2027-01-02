@@ -592,7 +592,7 @@ static_assert(kBlockSize % SeraphisEngine::kControlChunkSamples == 0,
               "the measured block must be a whole number of control chunks");
 static_assert(kBlockSize / SeraphisEngine::kControlChunkSamples == 8,
               "plan sec. 7.8 arm 3 names EIGHT sub-slices");
-static_assert(AetherReverb::kMaxBloomResonators == 32, "RA-1 row (c) drives the bloom ceiling");
+static_assert(AetherReverb::kMaxBloomResonators == 128, "RA-1 row (c) drives the bloom ceiling");
 // Vorago Phase 10 widened kNumMaterials to 11 by appending; Seraphis measures its
 // own five (ContinuousBody::kNumSeraphisMaterials, ruled 2026-09-18).
 static_assert(ContinuousBody::kNumSeraphisMaterials == 5,
@@ -1805,16 +1805,20 @@ struct WorstCaseSubject {
     };
 }
 
-/// A harmonic series on 110 Hz into one bloom voice - the 32-resonator half of
-/// RA-1 row (c). 32 partials top out at 3520 Hz, well inside the
-/// kBloomMaxFreqFraction clamp, so the bank really does hold 32 distinct
+/// A harmonic series on 110 Hz dealt to all sixteen bloom voices - the full bank
+/// of RA-1 row (c). 128 partials top out at 14080 Hz, inside the
+/// kBloomMaxFreqFraction clamp, so the bank really does hold 128 distinct
 /// resonators (seraphis_perf_test.cpp:718-729).
 void driveBloom(AetherReverb& reverb) noexcept {
     std::array<float, static_cast<std::size_t>(AetherReverb::kMaxBloomResonators)> partials{};
     for (std::size_t i = 0; i < partials.size(); ++i) {
         partials[i] = 110.0f * static_cast<float>(i + 1u);
     }
-    reverb.bloomNoteOn(std::int32_t{0}, partials.data(), partials.size());
+    constexpr std::size_t kShare = AetherReverb::kBloomResonatorsPerVoice;
+    for (std::size_t first = 0; first < partials.size(); first += kShare) {
+        reverb.bloomNoteOn(static_cast<std::int32_t>(first / kShare), partials.data() + first,
+                           kShare);
+    }
 }
 
 struct ChainSubject {
@@ -1867,7 +1871,7 @@ struct ChainSubject {
     // 6. The four direct ENG values.
     applyTableEngValues(*s->engine, *s->reverb);
 
-    // 7. The 32-resonator bloom bank of RA-1 row (c).
+    // 7. The full bloom bank of RA-1 row (c).
     driveBloom(*s->reverb);
 
     // 8. All eight voices sounding, none idle: distinct notes around A3

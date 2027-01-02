@@ -768,6 +768,7 @@
 #include <krate/dsp/systems/sympathetic_resonance_simd.h>  // L3  free-function kernel ONLY
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -1582,10 +1583,15 @@ public:
     /// implicit narrowing in that call expression (MSVC C4267 / -Wconversion)
     /// against the zero-warning gate. It also matches the kernel's own pool
     /// constants (sympathetic_resonance.h:40, :43).
-    static constexpr int kMaxBloomResonators = 32;
-    /// FR-056 voice-pool bound. 8 voices x 4 partials saturates
-    /// kMaxBloomResonators exactly.
-    static constexpr std::size_t kMaxBloomVoices = 8;
+    static constexpr int kMaxBloomResonators = 128;
+    /// FR-056 voice-pool bound: the full polyphony of SeraphisEngine (kMaxVoices).
+    static constexpr std::size_t kMaxBloomVoices = 16;
+    /// The fixed share of one voice. kMaxBloomVoices shares fill the pool exactly,
+    /// so a held note can never find it taken by the others (Seraphis audit
+    /// SER-002: one note with 32 partials used to take all of it).
+    static constexpr std::size_t kBloomResonatorsPerVoice = 8;
+    static_assert(kMaxBloomVoices * kBloomResonatorsPerVoice ==
+                  static_cast<std::size_t>(kMaxBloomResonators));
 
     // --- harmonic bloom (FR-055 - FR-059, Q7, plan S7.10) --------------------
     /// FR-055's pinned injection subset: THE CHANNELS NEITHER SHIMMER PAIR USES.
@@ -2246,6 +2252,9 @@ public:
         bloomGuardScale_ = 1.0f;
         bloomShelfState_ = 0.0f;
         bloomBankLive_ = false;
+        bloomRunCount_ = 0;
+        bloomLoopWeight_ = 0.0f;
+        bloomSetChanged_ = false;
         chunkBloomGain_ = 0.0f;
         chunkBloomEmphasisGain_ = 0.0f;
         lastBloomQ_ = -1.0f;
@@ -2682,7 +2691,7 @@ public:
     ///                 zero are reserved by this class as "no owner" and are
     ///                 rejected.
     /// @param partialHz Partial frequencies in Hz. Nothing is read past @p count.
-    /// @param count    Clamped to kMaxBloomResonators (32).
+    /// @param count    Clamped to kBloomResonatorsPerVoice (8), the first ones kept.
     ///
     /// Edge cases 27, 28, 29, 30, 31 (spec.md:2302-2311):
     ///  - `partialHz == nullptr`, `count == 0` or `!isPrepared()` -> no-op;
@@ -2690,20 +2699,19 @@ public:
     ///    to [kBloomMinFreqHz, kBloomMaxFreqFraction * sampleRate] BEFORE ANY
     ///    COEFFICIENT MATHS, so no non-finite coefficient can reach the kernel;
     ///  - a `voiceId` that is already live REPLACES its own partial set;
-    ///  - a full bank (kMaxBloomVoices = 8) retires its OLDEST voice by
+    ///  - a full bank (kMaxBloomVoices = 16) retires its OLDEST voice by
     ///    bloomVoiceAge_;
     ///  - accepted while frozen, but the return stays muted until the freeze is
     ///    released (FR-033 step 5).
     ///
     /// @note AUDIO-THREAD-CALLABLE. Allocation-free, lock-free, noexcept (FR-008).
-    ///       O(kMaxBloomResonators * count) worst case with count <= 32.
+    ///       O(kMaxBloomResonators * count) worst case with count <= 8.
     void bloomNoteOn(std::int32_t voiceId, const float* partialHz, std::size_t count) noexcept {
         if (!prepared_ || !bloomEnabled_ || (partialHz == nullptr) || (count == 0u) ||
             (voiceId < 0)) {
             return;
         }
-        const std::size_t wanted =
-            std::min(count, static_cast<std::size_t>(kMaxBloomResonators));
+        const std::size_t wanted = std::min(count, kBloomResonatorsPerVoice);
 
         // Find this voice's existing slot, else a free one, else the oldest.
         std::size_t voice = kMaxBloomVoices;
@@ -2761,7 +2769,11 @@ public:
             bloomY2_[k] = 0.0f;
             bloomEnv_[k] = 0.0f;
             computeBloomSlot(k, q);
+            // At least this slot alone, in the very next sample; the next control
+            // step adds the slots that share its frequency.
+            bloomLoopWeight_ = std::max(bloomLoopWeight_, shelfMagnitude(bloomShelfCoeff_, f));
         }
+        bloomSetChanged_ = true;
         // lastBloomQ_ is deliberately NOT written here. It is updateBloom()'s
         // retune sentinel, and suppressing that retune would leave the OTHER
         // live voices' slots on a stale Q if setBloomDecay moved between chunks.
@@ -3131,6 +3143,8 @@ private:
     /// systems/sympathetic_resonance.h:349). Negative voiceIds are therefore
     /// RESERVED and bloomNoteOn/bloomNoteOff reject them.
     static constexpr std::int32_t kBloomNoOwner = -1;
+    /// bloomRunCount_ is a multiple of this, the widest common SIMD lane count.
+    static constexpr int kBloomRunStep = 8;
 
     // -------------------------------------------------------------------------
     // MatrixMorph - the real-Schur geodesic (FR-022, Q4, plan S7.5)
@@ -3772,10 +3786,11 @@ private:
         bloomFreq_[k] = 0.0f;
         bloomOwner_[k] = kBloomNoOwner;
         bloomDriven_[k] = false;
+        bloomSetChanged_ = true;
     }
 
-    /// @brief Acquire a resonator slot: a free one first, else the QUIETEST slot
-    ///        that is already ringing down.
+    /// @brief Acquire a resonator slot: the LOWEST free one first, which keeps
+    ///        bloomRunCount_ small, else the QUIETEST slot already ringing down.
     ///
     /// The three slot states are encoded in the arrays the plan already lists,
     /// with no fourth array: `bloomFreq_ == 0` means free, `bloomDriven_` means
@@ -3828,6 +3843,7 @@ private:
                 bloomDriven_[k] = false;
                 bloomOwner_[k] = kBloomNoOwner;
                 bloomGain_[k] = 0.0f;
+                bloomSetChanged_ = true;
             }
         }
     }
@@ -3877,6 +3893,45 @@ private:
         bloomCoeff_[k] = coeff;
         bloomRSq_[k] = rSq;
         bloomGain_[k] = bloomPeakGainInverse(coeff, rSq);
+        bloomInvHalfBand_[k] = 2.0f * qEff / f;
+    }
+
+    /// @brief max_k |H_shelf(f_k)| * overlap_k, the frequency-dependent half of the
+    ///        FR-058 guard.
+    ///
+    /// overlap_k is how many driven resonators answer at f_k, counted by the
+    /// in-phase part of their response, 1 / (1 + x^2) with x the distance in half
+    /// bandwidths. The bank adds them up, so the loop at f_k closes through all of
+    /// them: eight voices in octaves and fifths share partials, and judged one by
+    /// one they pass the ceiling while the loop grows without bound (measured at a
+    /// decay of 2 s). O(slots^2), so it runs only after the set or the Q changed.
+    [[nodiscard]] float computeBloomLoopWeight() const noexcept {
+        std::array<float, static_cast<std::size_t>(kMaxBloomResonators)> freq{};
+        std::array<float, static_cast<std::size_t>(kMaxBloomResonators)> overlap{};
+        std::size_t count = 0;
+        for (float f : bloomFreq_) {
+            if (f > 0.0f) {
+                freq[count] = f;
+                ++count;
+            }
+        }
+        for (std::size_t j = 0; j < static_cast<std::size_t>(kMaxBloomResonators); ++j) {
+            if (!bloomDriven_[j]) {
+                continue;  // released: gain 0, it closes no loop
+            }
+            const float centre = bloomFreq_[j];
+            const float invHalfBand = bloomInvHalfBand_[j];
+            for (std::size_t k = 0; k < count; ++k) {
+                const float x = (freq[k] - centre) * invHalfBand;
+                overlap[k] += 1.0f / (1.0f + (x * x));
+            }
+        }
+        float worst = 0.0f;
+        for (std::size_t k = 0; k < count; ++k) {
+            worst = std::max(worst, shelfMagnitude(bloomShelfCoeff_, freq[k]) *
+                                        std::max(overlap[k], 1.0f));
+        }
+        return worst;
     }
 
     /// @brief |T_pk|: the RMS magnitude of the FDN's modal peaks, from the bloom's
@@ -3924,14 +3979,18 @@ private:
     void refreshBloomDerived() noexcept {
         std::size_t driven = 0;
         std::size_t allocated = 0;
-        for (std::size_t k = 0; k < static_cast<std::size_t>(kMaxBloomResonators); ++k) {
-            if (bloomDriven_[k]) {
+        int inUse = 0;  // one past the highest allocated slot
+        for (int k = 0; k < kMaxBloomResonators; ++k) {
+            const auto idx = static_cast<std::size_t>(k);
+            if (bloomDriven_[idx]) {
                 ++driven;
             }
-            if (bloomFreq_[k] > 0.0f) {
+            if (bloomFreq_[idx] > 0.0f) {
                 ++allocated;
+                inUse = k + 1;
             }
         }
+        bloomRunCount_ = ((inUse + kBloomRunStep - 1) / kBloomRunStep) * kBloomRunStep;
         bloomActiveCount_ = driven;
         bloomBankLive_ = bloomEnabled_ && (allocated > 0u);
         bloomInvSqrtCount_ =
@@ -3968,23 +4027,18 @@ private:
         //   (b) the same return gain against |T_pk| = sqrt(K)/sum_i(1 - g_i^2).
         //       kTapReadNormalisation and the per-line gain are deliberately NOT
         //       re-applied here: both are already inside |T_pk|'s derivation.
+        //
+        // Both carry the worst shelf gain times the number of resonators that share
+        // a frequency; that product is bloomLoopWeight_, kept between changes.
         float gLine = 0.0f;
         for (std::size_t i = 0; i < numChannels_; ++i) {
             if (bloomInjectMask_[i] > 0.0f) {
                 gLine = std::max(gLine, feedbackGain_[i]);
             }
         }
-        const float fdnGain = fdnRecirculationGain();
-        float worst = 0.0f;
-        for (float freq : bloomFreq_) {
-            if (freq <= 0.0f) {
-                continue;
-            }
-            const float shelf = shelfMagnitude(bloomShelfCoeff_, freq);
-            const float stated = kTapReadNormalisation * base * shelf * gLine;
-            const float recirculating = base * shelf * fdnGain;
-            worst = std::max({worst, stated, recirculating});
-        }
+        const float stated = kTapReadNormalisation * base * bloomLoopWeight_ * gLine;
+        const float recirculating = base * bloomLoopWeight_ * fdnRecirculationGain();
+        const float worst = std::max(stated, recirculating);
         bloomGuardScale_ =
             (worst > kBloomLoopGainCeiling) ? (kBloomLoopGainCeiling / worst) : 1.0f;
         chunkBloomGain_ = base * bloomGuardScale_;
@@ -4019,8 +4073,13 @@ private:
                     computeBloomSlot(k, q);
                 }
             }
+            bloomSetChanged_ = true;
         }
 
+        if (bloomSetChanged_) {
+            bloomSetChanged_ = false;
+            bloomLoopWeight_ = computeBloomLoopWeight();
+        }
         refreshBloomDerived();
     }
 
@@ -4127,6 +4186,8 @@ private:
         }
         bloomAgeCounter_ = 0u;
         lastBloomQ_ = -1.0f;
+        bloomLoopWeight_ = 0.0f;
+        bloomSetChanged_ = false;
         refreshBloomDerived();
     }
 
@@ -4798,10 +4859,10 @@ private:
             // --- 6: the harmonic bloom (FR-055 - FR-059) -------------------
             // The REUSED Layer 3 free-function kernel over Aether-owned plain
             // arrays (systems/sympathetic_resonance_simd.h:39-50), called with
-            // count = kMaxBloomResonators so the vectorised loop never branches
-            // per resonator; unused slots hold coeff = gain = y1 = y2 = 0 and
-            // contribute exactly nothing, which is how
-            // SympatheticResonance::process drives it too (:326-333).
+            // count = bloomRunCount_, the highest slot in use rounded up to 8, so
+            // the vectorised loop never branches per resonator and a small chord
+            // does not pay for the whole pool; unused slots below it hold
+            // coeff = gain = y1 = y2 = 0 and contribute exactly nothing.
             //
             // bloomBankLive_ is a CONTROL-CHUNK-ANCHORED snapshot (it changes
             // only in refreshBloomDerived(), i.e. from the control step or from
@@ -4809,14 +4870,14 @@ private:
             // invariant. It is a pure cost gate, never a behaviour change: with
             // every slot free the kernel writes y = 0 into an already-zero state
             // and env = max(0, 0*release) = 0, so skipping it is bit-identical
-            // and keeps the 32-lane cost off every configuration that holds no
+            // and keeps the kernel's cost off every configuration that holds no
             // chord (SC-006, SC-011 and SC-012 all enable the bloom and never
             // call bloomNoteOn).
             float bloomRet = 0.0f;
             if (bloomBankLive_) {
                 float bloomOut = 0.0f;
                 processSympatheticBankSIMD(bloomY1_, bloomY2_, bloomCoeff_, bloomRSq_, bloomGain_,
-                                           kMaxBloomResonators, tapSum, &bloomOut,
+                                           bloomRunCount_, tapSum, &bloomOut,
                                            bloomReleaseCoeff_, bloomEnv_);
                 // ONE shelf, ONE state, TWO consumers (FR-059): the in-loop
                 // injection below and the out-of-loop emphasis return of banner
@@ -5086,6 +5147,7 @@ private:
     alignas(32) float bloomGain_[kMaxBloomResonators]{};
     alignas(32) float bloomEnv_[kMaxBloomResonators]{};
     float bloomFreq_[kMaxBloomResonators]{};
+    float bloomInvHalfBand_[kMaxBloomResonators]{};   ///< 1/Hz; valid while driven
     std::int32_t bloomOwner_[kMaxBloomResonators]{};  ///< voiceId, -1 = free
     bool bloomDriven_[kMaxBloomResonators]{};         ///< false => released, ringing down
     std::int32_t bloomVoiceId_[kMaxBloomVoices]{};
@@ -5107,6 +5169,9 @@ private:
     std::uint64_t bloomAgeCounter_ = 0;
     float lastBloomQ_ = -1.0f;    ///< FR-057 retune sentinel
     bool bloomBankLive_ = false;  ///< any slot allocated; a control-chunk snapshot
+    int bloomRunCount_ = 0;       ///< slots the kernel runs over; same snapshot
+    float bloomLoopWeight_ = 0.0f;  ///< computeBloomLoopWeight(), cached
+    bool bloomSetChanged_ = false;  ///< the cache is stale
 
     // ---- spectral diffusion ----
     STFT stftL_;

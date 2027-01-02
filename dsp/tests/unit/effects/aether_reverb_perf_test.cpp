@@ -68,7 +68,7 @@
 //     3. Spectral-diffusion FFT size. Configuration (c) runs @4096; the shipped
 //        default is @1024. Halving it halves the analysis/synthesis term and
 //        halves the reported latency (FR-084, RA-2).
-//     4. Active bloom resonator count. kMaxBloomResonators = 32 is the ceiling
+//     4. Active bloom resonator count. kMaxBloomResonators = 128 is the ceiling
 //        configuration (c) measures; the kernel is
 //        processSympatheticBankSIMD (systems/sympathetic_resonance_simd.h:39-50)
 //        and its cost is linear in the count.
@@ -173,8 +173,8 @@ static_assert(kBlockSize % kChunkSamples == 0,
 static_assert(kChunksPerBlock == 8, "SC-008 measures 8 control chunks per 512-sample block");
 static_assert(AetherReverb::kControlChunkSamples == 64,
               "configuration (f)'s 1.33 ms deadline is the 64-sample control chunk");
-static_assert(AetherReverb::kMaxBloomResonators == 32,
-              "SC-008 configuration (c) measures the kMaxBloomResonators = 32 ceiling (Q7)");
+static_assert(AetherReverb::kMaxBloomResonators == 128,
+              "SC-008 configuration (c) measures the kMaxBloomResonators = 128 ceiling");
 
 // =============================================================================
 // BASELINE PROVENANCE (SC-008)
@@ -292,7 +292,8 @@ static_assert(AetherReverb::kMaxBloomResonators == 32,
 //       and driven, spectral diffusion on @1024. This is the figure Phase 7's
 //       tally actually consumes.
 //   (c) N = 16, everything on, spectral @4096, size = 1, density = 1,
-//       maxDelaySeconds = 0.5 (P-2), kMaxBloomResonators = 32 driven. The worst
+//       maxDelaySeconds = 0.5 (P-2), kMaxBloomResonators = 128 driven (32 when
+//       the baselines below were taken; Seraphis audit T1.12). The worst
 //       case AND the ONLY configuration in which the shipped N = 16 order is
 //       gated at all (Q3). Whether N = 16 is ever promoted to the default is
 //       decided from THIS measured figure in compliance.md, not from an
@@ -332,7 +333,7 @@ constexpr double kBaselineCoreNsPerBlock = 69593.0;
 /// ceil(109138 x 1.05)
 constexpr double kBaselineDefaultNsPerBlock = 114595.0;
 
-/// (c) N = 16, everything on, spectral @4096, size = density = 1, 32 resonators.
+/// (c) N = 16, everything on, spectral @4096, size = density = 1, full bloom bank.
 /// ceil(190584 x 1.05)
 constexpr double kBaselineWorstNsPerBlock = 200114.0;
 
@@ -532,9 +533,11 @@ struct ConfigSpec {
 };
 
 /// FR-056's note-informed tuning source (Q1, RA-7). A harmonic series on 110 Hz:
-/// deterministic, and at 32 partials the top is 3520 Hz, comfortably inside the
+/// deterministic, and at 128 partials the top is 14080 Hz, inside the
 /// kBloomMaxFreqFraction * sampleRate = 21.6 kHz clamp so no partial is folded
-/// onto another and the bank really does hold `count` distinct resonators.
+/// onto another and the bank really does hold `count` distinct resonators. One
+/// voice holds kBloomResonatorsPerVoice of them, so the series is dealt to as
+/// many voices as it needs.
 void driveBloom(AetherReverb& r, std::size_t count) noexcept
 {
     std::array<float, static_cast<std::size_t>(AetherReverb::kMaxBloomResonators)> partials{};
@@ -543,7 +546,11 @@ void driveBloom(AetherReverb& r, std::size_t count) noexcept
     for (std::size_t i = 0; i < n; ++i) {
         partials[i] = 110.0f * static_cast<float>(i + 1u);
     }
-    r.bloomNoteOn(0, partials.data(), n);
+    constexpr std::size_t kShare = AetherReverb::kBloomResonatorsPerVoice;
+    for (std::size_t first = 0; first < n; first += kShare) {
+        r.bloomNoteOn(static_cast<std::int32_t>(first / kShare), partials.data() + first,
+                      std::min(kShare, n - first));
+    }
 }
 
 /// prepare() + the control history that defines the configuration. Everything
@@ -600,9 +607,9 @@ void buildEngine(AetherReverb& r, const ConfigSpec& s) noexcept
 
 /// (b) N = 8, the shipped default: Granular shimmer, bloom, spectral @1024.
 ///
-/// Eight bloom partials, not 32: (b) is "the shipped default", and the default
+/// Eight bloom partials, not 128: (b) is "the shipped default", and the default
 /// caller is Phase 7 forwarding ONE voice's low-order partials (RA-7). The
-/// 32-resonator ceiling is configuration (c)'s job.
+/// full bank is configuration (c)'s job.
 [[nodiscard]] ConfigSpec specDefault() noexcept
 {
     ConfigSpec s{};
@@ -623,7 +630,7 @@ void buildEngine(AetherReverb& r, const ConfigSpec& s) noexcept
 }
 
 /// (c) N = 16, everything on, spectral @4096, size = density = 1,
-/// maxDelaySeconds = 0.5 (P-2), kMaxBloomResonators = 32 driven.
+/// maxDelaySeconds = 0.5 (P-2), kMaxBloomResonators = 128 driven.
 ///
 /// @param maxBlockSamples 512 for the block measurement, 64 for configuration
 ///        (f)'s burst measurement - the ONE field that differs between them.
@@ -872,7 +879,7 @@ struct ClearBurstMeasurement {
 /// every slot AND every voice, so without a re-drive only the FIRST of the
 /// kClearTrials clears would run in configuration (c) - the remaining 24 would
 /// measure a bank with zero driven resonators while still being reported under
-/// the "(c), 32 resonators" label. The re-drive is issued AFTER the clear loop
+/// the "(c), full bloom bank" label. The re-drive is issued AFTER the clear loop
 /// rather than before the next silence() because that is the one point where
 /// the bank is known to be entirely FREE: bloomNoteOn on a live voiceId
 /// RELEASES its old slots first (aether_reverb.h:2390-2395) and a released slot
@@ -1043,7 +1050,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
                      shipped.nsPerBlock, kBaselineDefaultNsPerBlock));
 
     // -------------------------------------------------------------------------
-    // (c) N = 16, everything on, spectral @4096, size = density = 1, 32 resonators
+    // (c) N = 16, everything on, spectral @4096, size = density = 1, full bloom bank
     // -------------------------------------------------------------------------
     // The ONLY configuration in which the shipped N = 16 order is gated (Q3).
     // Its measured figure is what a later decision to promote N = 16 to the
@@ -1055,7 +1062,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     REQUIRE(worst.bloomCount == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
     REQUIRE(worst.latencySamples == latency4096);
     WARN(reportBlock("(c) worst case - N=16, everything on, spectral @4096, size=density=1, "
-                     "32 bloom resonators",
+                     "128 bloom resonators",
                      worst.nsPerBlock, kBaselineWorstNsPerBlock));
 
     // -------------------------------------------------------------------------
@@ -1108,7 +1115,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     REQUIRE_FALSE(burst.everCappedOut);
     // ...and every one of them started from the FULL configuration (c) bank.
     // silence() wipes the bloom bank at gate 0, so this is the assertion that a
-    // silently-empty bank cannot pass itself off as the 32-resonator worst case.
+    // silently-empty bank cannot pass itself off as the full-bank worst case.
     REQUIRE(burst.minBloomAtClear == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
     {
         std::ostringstream os;
@@ -1150,7 +1157,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
            << "  stage cost (b) - (a): " << (shipped.nsPerBlock - core.nsPerBlock)
            << "  [shimmer + bloom + spectral @1024]\n"
            << "  N=16 cost (c) - (b) : " << (worst.nsPerBlock - shipped.nsPerBlock)
-           << "  [N 8->16, spectral 1024->4096, 8->32 resonators, size/density 1]\n"
+           << "  [N 8->16, spectral 1024->4096, 8->128 resonators, size/density 1]\n"
            << "  morph cost (e) - (b): " << (morph.nsPerBlock - shipped.nsPerBlock)
            << "  [one O(N^3) geodesic product per 64 samples]\n"
            << "  freeze delta (d)-(b): " << (frozen.nsPerBlock - shipped.nsPerBlock)
