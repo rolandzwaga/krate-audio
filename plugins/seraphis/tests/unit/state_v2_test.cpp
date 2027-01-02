@@ -626,27 +626,27 @@ void renderNote(SeraphisTest::ProcessorFixture& fx, double sampleRate, std::size
 
 /// Index of the first sample whose magnitude exceeds `threshold` on either
 /// channel, or `size()` when the render never gets there.
-[[nodiscard]] std::size_t onsetIndex(const std::vector<float>& l, const std::vector<float>& r,
-                                     double threshold) {
-    for (std::size_t i = 0; i < l.size(); ++i) {
-        if (std::fabs(static_cast<double>(l[i])) > threshold
-            || std::fabs(static_cast<double>(r[i])) > threshold) {
+[[nodiscard]] std::size_t onsetIndex(const std::vector<float>& left,
+                                     const std::vector<float>& right, double threshold) {
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        if (std::fabs(static_cast<double>(left[i])) > threshold
+            || std::fabs(static_cast<double>(right[i])) > threshold) {
             return i;
         }
     }
-    return l.size();
+    return left.size();
 }
 
-[[nodiscard]] double rmsOfRange(const std::vector<float>& l, const std::vector<float>& r,
+[[nodiscard]] double rmsOfRange(const std::vector<float>& left, const std::vector<float>& right,
                                 std::size_t fromIndex, std::size_t toIndex) {
-    const std::size_t hi = (toIndex > l.size()) ? l.size() : toIndex;
+    const std::size_t hi = (toIndex > left.size()) ? left.size() : toIndex;
     if (fromIndex >= hi) {
         return 0.0;
     }
     double sum = 0.0;
     for (std::size_t i = fromIndex; i < hi; ++i) {
-        sum += static_cast<double>(l[i]) * static_cast<double>(l[i]);
-        sum += static_cast<double>(r[i]) * static_cast<double>(r[i]);
+        sum += static_cast<double>(left[i]) * static_cast<double>(left[i]);
+        sum += static_cast<double>(right[i]) * static_cast<double>(right[i]);
     }
     return std::sqrt(sum / static_cast<double>(2 * (hi - fromIndex)));
 }
