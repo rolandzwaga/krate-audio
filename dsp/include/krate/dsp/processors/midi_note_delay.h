@@ -463,8 +463,12 @@ private:
     /// An echo gives way to a sounding arp note, and to a louder echo due on the
     /// same pitch (the older one on a tie). This runs before any of them is
     /// struck: an echo already struck can no longer give way to a louder one.
+    /// @param gaveWay  set when an echo gave way: the caller frees its slot with
+    ///                 removeFinishedEchoes() before the next input is walked, so
+    ///                 that the pool a later NoteOn finds is the same at every
+    ///                 call length
     /// @return true when this echo is the one to strike
-    bool claimPitch(size_t index, int64_t t) noexcept
+    bool claimPitch(size_t index, int64_t t, bool& gaveWay) noexcept
     {
         const auto drop = [](PendingEcho& echo) {
             echo.noteOnEmitted = true;
@@ -473,11 +477,13 @@ private:
         auto& echo = pendingEchoes_[index];
         if (arpSounding_[echo.note]) {
             drop(echo);
+            gaveWay = true;
             return false;
         }
         for (size_t i = index + 1; i < pendingCount_; ++i) {
             auto& other = pendingEchoes_[i];
             if (other.note != echo.note || other.noteOnEmitted || other.noteOnRemaining > t) continue;
+            gaveWay = true;
             if (other.velocity > echo.velocity) {
                 drop(echo);
                 return false;
@@ -502,10 +508,7 @@ private:
             auto& echo = pendingEchoes_[i];
             if (echo.noteOnEmitted || echo.noteOnRemaining > t) continue;
 
-            if (!claimPitch(i, t)) {
-                closedAny = true;
-                continue;
-            }
+            if (!claimPitch(i, t, closedAny)) continue;
             if (endSoundingEchoes(echo.note, static_cast<int32_t>(t), outputEvents, outCount, outputLimit)) {
                 closedAny = true;
             }

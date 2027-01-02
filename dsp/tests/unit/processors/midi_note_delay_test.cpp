@@ -1505,4 +1505,50 @@ TEST_CASE("MidiNoteDelay: one pitch is never struck twice before it ends", "[Mid
     }
 }
 
+TEST_CASE("MidiNoteDelay: an echo that gives way frees its slot at once", "[MidiNoteDelay][overlap][block-rate]")
+{
+    // 100 ms, 16 repeats, 10 % decay. Two strikes of 60 at one sample (127, then 50) and 14 other pitches fill the
+    // 256-slot pool. At 4410 the quiet echo of 60 gives way to the loud one. The strike at 4420 then finds 255 echoes
+    // whatever the call length: its 16 echoes steal the first 15 loud echoes of 60, so the 16th still plays.
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Free;
+    config.delayTimeMs = 100.0f;
+    config.feedbackCount = 16;
+    config.velocityDecay = 0.1f;
+    config.gateScaling = 1.0f;
+
+    constexpr int64_t kTotal = 18 * 4410;
+    std::vector<ArpEvent> input{{ArpEvent::Type::NoteOn, 60, 127, 0, false},
+                                {ArpEvent::Type::NoteOff, 60, 0, 0, false},
+                                {ArpEvent::Type::NoteOn, 60, 50, 0, false},
+                                {ArpEvent::Type::NoteOff, 60, 0, 1, false}};
+    for (int p = 70; p < 84; ++p) {
+        input.push_back(ArpEvent{ArpEvent::Type::NoteOn, static_cast<uint8_t>(p), 100, 2, false});
+    }
+    for (int p = 70; p < 84; ++p) {
+        input.push_back(ArpEvent{ArpEvent::Type::NoteOff, static_cast<uint8_t>(p), 0, 3, false});
+    }
+    input.push_back(ArpEvent{ArpEvent::Type::NoteOn, 100, 100, 4420, false});
+    input.push_back(ArpEvent{ArpEvent::Type::NoteOff, 100, 0, 4421, false});
+
+    const auto reference = renderMidiDelayStream(config, input, kTotal, {Krate::TestSupport::kPartitionReferenceBlock});
+    checkEachPitchAlternates(reference);
+    const auto lastOn60 = std::find_if(reference.rbegin(), reference.rend(), [](const ArpEvent& e) {
+        return e.type == ArpEvent::Type::NoteOn && e.note == 60;
+    });
+    REQUIRE(lastOn60 != reference.rend());
+    CHECK(lastOn60->sampleOffset == 16 * 4410);
+    CHECK(static_cast<int>(lastOn60->velocity) > 20);  // the loud strike's 16th echo (127 x 0.9^16), not the quiet one's (50 x 0.9^16)
+
+    for (const auto& plan : Krate::TestSupport::standardPartitions()) {
+        const auto stream = renderMidiDelayStream(config, input, kTotal, plan.sizes);
+        const auto diff = firstStreamDifference(reference, stream);
+        INFO("plan " << plan.name << ": " << stream.size() << " events vs " << reference.size()
+                     << " at 512; first difference at event " << diff << ": reference "
+                     << describeEvent(reference, diff) << ", plan " << describeEvent(stream, diff));
+        CHECK(diff == -1);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
