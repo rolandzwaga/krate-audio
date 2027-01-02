@@ -10,7 +10,10 @@
 // discontinuity corrections (both sync-induced and slave's natural wraps)
 // go through the MinBLEP residual. This avoids the PolyBLEP/minBLEP
 // double-correction problem that occurs when a sync reset places the slave
-// near its phase wrap boundary.
+// near its phase wrap boundary. That covers the wrap and the pulse edge of Square
+// and Pulse, each with the sign of its direction of travel. The corner that a
+// reversal leaves (no step, only a new slope) gets a 2-point polyBLAMP, which needs
+// the sample before the corner: the output is one sample late, in every mode.
 //
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (process/processBlock: noexcept, no alloc)
@@ -65,7 +68,7 @@ enum class SyncMode : uint8_t {
 ///   position at each master wrap. MinBLEP correction at the discontinuity.
 /// - **Reverse**: Slave direction is reversed at each master wrap. The
 ///   effective increment is lerped between forward and reversed based on
-///   syncAmount (FR-021). MinBLAMP correction at the derivative discontinuity.
+///   syncAmount (FR-021). PolyBLAMP correction at the derivative discontinuity.
 /// - **PhaseAdvance**: Slave phase is nudged toward alignment at each master
 ///   wrap, controlled by syncAmount. MinBLEP correction proportional to the
 ///   phase advance.
@@ -141,6 +144,7 @@ public:
 
         // Initialize residual buffer
         residual_ = MinBlepTable::Residual(*table_);
+        heldSample_ = 0.0f;
 
         // Reset state
         masterFrequency_ = 0.0f;
@@ -159,6 +163,7 @@ public:
         masterPhase_.reset();
         slavePhase_.reset();
         residual_.reset();
+        heldSample_ = 0.0f;
         reversed_ = false;
     }
 
@@ -231,111 +236,59 @@ public:
     ///
     /// Pipeline:
     /// 1. Advance master phase, detect wrap
-    /// 2. Advance slave phase, detect natural wrap
-    /// 3. If slave naturally wrapped: stamp minBLEP for wrap discontinuity
-    /// 4. If master wrapped: sync processing (compare post-advance phases,
-    ///    reset slave if needed, stamp minBLEP for sync discontinuity)
-    /// 5. Evaluate naive waveform at current slave phase
-    /// 6. Output = naive + residual correction
-    /// 7. Sanitize
+    /// 2. Advance slave phase, stamping a minBLEP for every step it crosses. When
+    ///    the master wrapped, the advance is split at the wrap: up to it, the sync
+    ///    event, and on from there.
+    /// 3. Evaluate naive waveform at current slave phase, add the residual
+    /// 4. Output the sample before this one (the polyBLAMP of a reversal corrects
+    ///    the samples on both sides of the corner) and sanitize
     ///
-    /// The slave advances BEFORE sync processing so that at integer ratios
-    /// (e.g., 1:1), the slave naturally reaches the correct phase and the
-    /// sync is a no-op.
+    /// The slave reaches the master wrap BEFORE the sync event, so that at integer
+    /// ratios (e.g., 1:1) it is already at the synced phase and the sync is a no-op.
     [[nodiscard]] float process() noexcept {
         if (!prepared_) {
             return 0.0f;
         }
 
         // Step 1: Advance master phase and detect wrap (FR-013, FR-014)
-        bool masterWrapped = masterPhase_.advance();
+        const bool masterWrapped = masterPhase_.advance();
 
-        // Step 2: Advance slave phase and detect natural wrap
-        // FR-021: In Reverse mode with reversed_ flag set, the effective
-        // increment is lerped between the forward and reversed increments
-        // based on syncAmount: effectiveInc = lerp(+inc, -inc, syncAmount)
-        //   = inc * (1 - 2 * syncAmount)
-        // At syncAmount=0: fully forward. At 0.5: stopped. At 1.0: fully reversed.
-        bool slaveWrapped = false;
-        if (syncMode_ == SyncMode::Reverse && reversed_) {
-            double effInc = slavePhase_.increment
-                * (1.0 - 2.0 * static_cast<double>(syncAmount_));
-            slavePhase_.phase += effInc;
-            if (slavePhase_.phase >= 1.0) {
-                slavePhase_.phase -= 1.0;
-                slaveWrapped = true;
-            } else if (slavePhase_.phase < 0.0) {
-                slavePhase_.phase += 1.0;
-                slaveWrapped = true;
-            }
-        } else {
-            slaveWrapped = slavePhase_.advance();
-        }
-
-        // Step 3: If slave naturally wrapped, stamp minBLEP for wrap
-        if (slaveWrapped) {
-            double ssOff = 0.0;
-            if (syncMode_ == SyncMode::Reverse && reversed_) {
-                double effInc = slavePhase_.increment
-                    * (1.0 - 2.0 * static_cast<double>(syncAmount_));
-                if (effInc > 0.0) {
-                    ssOff = subsamplePhaseWrapOffset(
-                        slavePhase_.phase, effInc);
-                } else if (effInc < 0.0) {
-                    double overshoot = 1.0 - slavePhase_.phase;
-                    ssOff = overshoot / std::abs(effInc);
-                }
-            } else {
-                ssOff = subsamplePhaseWrapOffset(
-                    slavePhase_.phase, slavePhase_.increment);
-            }
-            float wrapOffset = static_cast<float>(ssOff);
-            wrapOffset = std::max(wrapOffset, 0.0f);
-            if (wrapOffset >= 1.0f) wrapOffset = 1.0f - 1e-7f;
-
-            float wrapDiscontinuity = computeWrapDiscontinuity(
-                slaveWaveform_, slavePulseWidth_);
-
-            if (std::abs(wrapDiscontinuity) > 1e-7f) {
-                residual_.addBlep(wrapOffset, wrapDiscontinuity);
-            }
-        }
-
-        // Step 4: Sync event processing if master wrapped
-        // Done AFTER slave advance so that at integer ratios the slave
-        // naturally reaches the correct phase without needing a sync reset.
+        // Step 2: Advance the slave through this sample.
         // Reverse mode always processes sync events (direction toggle is
         // unconditional per FR-019; syncAmount only controls increment
         // blending per FR-021). Hard and PhaseAdvance gate on syncAmount.
-        if (masterWrapped) {
-            double subsampleOffset = subsamplePhaseWrapOffset(
-                masterPhase_.phase, masterPhase_.increment);
+        float cornerCorrection = 0.0f;
+        if (masterWrapped && (syncMode_ == SyncMode::Reverse || syncAmount_ > 0.0f)) {
+            // Fraction of a sample since the master wrapped
+            const double sinceWrap = std::clamp(
+                subsamplePhaseWrapOffset(masterPhase_.phase, masterPhase_.increment),
+                0.0, kMaxOffset);
 
-            float ssOffset = static_cast<float>(subsampleOffset);
-            ssOffset = std::max(ssOffset, 0.0f);
-            if (ssOffset >= 1.0f) ssOffset = 1.0f - 1e-7f;
-
+            advanceSlave(1.0 - sinceWrap, sinceWrap);
             switch (syncMode_) {
                 case SyncMode::Hard:
-                    if (syncAmount_ > 0.0f) processHardSync(ssOffset);
+                    processHardSync(sinceWrap);
                     break;
                 case SyncMode::Reverse:
-                    processReverseSync(ssOffset);
+                    cornerCorrection = processReverseSync(sinceWrap);
                     break;
                 case SyncMode::PhaseAdvance:
-                    if (syncAmount_ > 0.0f) processPhaseAdvanceSync(ssOffset);
+                    processPhaseAdvanceSync(sinceWrap);
                     break;
             }
+            advanceSlave(sinceWrap, 0.0);
+        } else {
+            advanceSlave(1.0, 0.0);
         }
 
-        // Step 5: Evaluate naive waveform at current slave phase
-        float phase = static_cast<float>(slavePhase_.phase);
-        float naiveSample = evaluateWaveform(slaveWaveform_, phase, slavePulseWidth_);
+        // Step 3: Evaluate naive waveform at current slave phase and correct it
+        const float phase = static_cast<float>(slavePhase_.phase);
+        const float current = evaluateWaveform(slaveWaveform_, phase, slavePulseWidth_)
+            + residual_.consume() + cornerCorrection;
 
-        // Step 6: Apply residual correction
-        float output = naiveSample + residual_.consume();
-
-        // Step 7: Sanitize output (FR-036)
+        // Step 4: Output the previous sample, sanitized (FR-036)
+        const float output = heldSample_;
+        heldSample_ = current;
         return sanitize(output);
     }
 
@@ -390,12 +343,87 @@ private:
         }
     }
 
-    /// @brief Compute waveform step discontinuity at the phase wrap point.
+    /// @brief Waveform step at the phase wrap point, in the direction of travel:
+    /// a reversed slave crosses it from 0 to 1, so the step has the other sign.
     [[nodiscard]] static float computeWrapDiscontinuity(
-        OscWaveform wf, float pulseWidth) noexcept {
-        float valueBefore = evaluateWaveform(wf, 1.0f - 1e-6f, pulseWidth);
-        float valueAfter = evaluateWaveform(wf, 0.0f, pulseWidth);
-        return valueAfter - valueBefore;
+        OscWaveform wf, float pulseWidth, bool backwards) noexcept {
+        const float valueAtEnd = evaluateWaveform(wf, 1.0f - 1e-6f, pulseWidth);
+        const float valueAtStart = evaluateWaveform(wf, 0.0f, pulseWidth);
+        return backwards ? valueAtEnd - valueAtStart : valueAtStart - valueAtEnd;
+    }
+
+    /// @brief Slave phase advance per sample in the current direction (FR-021).
+    /// Reversed: lerp(+inc, -inc, syncAmount) = inc * (1 - 2 * syncAmount), i.e.
+    /// forward at syncAmount 0, stopped at 0.5, fully reversed at 1.
+    [[nodiscard]] double effectiveIncrement() const noexcept {
+        if (syncMode_ == SyncMode::Reverse && reversed_) {
+            return slavePhase_.increment * (1.0 - 2.0 * static_cast<double>(syncAmount_));
+        }
+        return slavePhase_.increment;
+    }
+
+    /// @brief Stamp a minBLEP for a step that lies @p sinceStep of a sample back.
+    void stampStep(double sinceStep, float step) noexcept {
+        if (std::abs(step) > 1e-7f) {
+            residual_.addBlep(static_cast<float>(std::clamp(sinceStep, 0.0, kMaxOffset)), step);
+        }
+    }
+
+    /// @brief Advance the slave by a fraction of a sample and stamp every step it
+    /// crosses on the way: the phase wrap and the pulse edge of Square and Pulse.
+    /// @param fraction Part of the sample to advance [0, 1]
+    /// @param remaining Part of the sample that follows this advance [0, 1)
+    void advanceSlave(double fraction, double remaining) noexcept {
+        const double inc = effectiveIncrement();
+        if (inc == 0.0) {
+            return;  // stopped (Reverse at syncAmount 0.5, or 0 Hz): crosses nothing
+        }
+        const double from = slavePhase_.phase;
+        double to = from + inc * fraction;
+
+        if (to >= 1.0 || to < 0.0) {
+            const bool backwards = to < 0.0;
+            const double end = backwards ? 0.0 : 1.0;    // where this period is left
+            const double start = backwards ? 1.0 : 0.0;  // where the next one begins
+            const double sinceWrap = remaining + (to - end) / inc;
+            to += start - end;
+            stampPulseEdge(from, end, inc, sinceWrap);
+            stampStep(sinceWrap, computeWrapDiscontinuity(
+                slaveWaveform_, slavePulseWidth_, backwards));
+            stampPulseEdge(start, to, inc, remaining);
+        } else {
+            stampPulseEdge(from, to, inc, remaining);
+        }
+        slavePhase_.phase = to;
+    }
+
+    /// @brief Stamp the edge of Square (0.5) or Pulse (pulse width) if the way
+    /// from @p from to @p to, within one period, crosses it.
+    /// @param sinceTo Part of the sample that has passed since the slave was at @p to
+    void stampPulseEdge(double from, double to, double inc, double sinceTo) noexcept {
+        if (slaveWaveform_ != OscWaveform::Square && slaveWaveform_ != OscWaveform::Pulse) {
+            return;
+        }
+        // The naive waveform decides, so that stamp and step fall on the same sample.
+        const float step =
+            evaluateWaveform(slaveWaveform_, static_cast<float>(to), slavePulseWidth_)
+            - evaluateWaveform(slaveWaveform_, static_cast<float>(from), slavePulseWidth_);
+        if (step != 0.0f) {
+            const double edge = (slaveWaveform_ == OscWaveform::Square)
+                ? 0.5 : static_cast<double>(slavePulseWidth_);
+            stampStep(sinceTo + (to - edge) / inc, step);
+        }
+    }
+
+    /// @brief Jump to @p newPhase at the master wrap and stamp the step it makes
+    /// (FR-017, FR-018).
+    void jumpSlaveTo(double newPhase, double sinceWrap) noexcept {
+        const float valueBefore = evaluateWaveform(
+            slaveWaveform_, static_cast<float>(slavePhase_.phase), slavePulseWidth_);
+        const float valueAfter = evaluateWaveform(
+            slaveWaveform_, static_cast<float>(newPhase), slavePulseWidth_);
+        stampStep(sinceWrap, valueAfter - valueBefore);
+        slavePhase_.phase = newPhase;
     }
 
     /// @brief Branchless output sanitization (FR-036).
@@ -409,102 +437,63 @@ private:
 
     /// @brief Process hard sync event (FR-015 through FR-018).
     ///
-    /// Uses the slave's POST-ADVANCE phase as the reference point.
-    /// At integer frequency ratios, the slave naturally reaches the correct
-    /// phase, making the sync a no-op. At non-integer ratios, the phase
-    /// difference drives the sync correction.
+    /// Runs at the time of the master wrap, where the synced phase is 0 (FR-015:
+    /// Eli Brandt's formula at a master phase of 0). At integer frequency ratios
+    /// the slave is already there, making the sync a no-op. At non-integer ratios,
+    /// the phase difference drives the sync correction.
     ///
-    /// @param subsampleOffset Fraction of sample elapsed since master wrap [0, 1)
-    void processHardSync(float subsampleOffset) noexcept {
-        double currentSlavePhase = slavePhase_.phase;
-        double slaveInc = slavePhase_.increment;
-        double masterInc = static_cast<double>(masterIncrement_);
-
-        // FR-015: Compute synced phase from the Eli Brandt formula
-        double masterFractionalPhase = masterPhase_.phase;
-        double syncedPhase = 0.0;
-        if (masterInc > 0.0) {
-            syncedPhase = masterFractionalPhase * (slaveInc / masterInc);
-        }
-        syncedPhase = wrapPhase(syncedPhase);
+    /// @param sinceWrap Fraction of sample elapsed since master wrap [0, 1)
+    void processHardSync(double sinceWrap) noexcept {
+        const double currentSlavePhase = slavePhase_.phase;
 
         // FR-016: Compute shortest-path phase difference (wrap-aware)
-        double phaseDiff = syncedPhase - currentSlavePhase;
-        if (phaseDiff > 0.5) phaseDiff -= 1.0;
+        double phaseDiff = -currentSlavePhase;
         if (phaseDiff < -0.5) phaseDiff += 1.0;
 
         // Apply syncAmount interpolation
-        double effectivePhase = wrapPhase(
-            currentSlavePhase + static_cast<double>(syncAmount_) * phaseDiff);
-
-        // FR-017, FR-018: Compute discontinuity and apply minBLEP
-        float valueBefore = evaluateWaveform(
-            slaveWaveform_, static_cast<float>(currentSlavePhase), slavePulseWidth_);
-        float valueAfter = evaluateWaveform(
-            slaveWaveform_, static_cast<float>(effectivePhase), slavePulseWidth_);
-
-        float discontinuity = valueAfter - valueBefore;
-
-        if (std::abs(discontinuity) > 1e-7f) {
-            residual_.addBlep(subsampleOffset, discontinuity);
-        }
-
-        // Reset slave phase
-        slavePhase_.phase = effectivePhase;
+        jumpSlaveTo(wrapPhase(currentSlavePhase + static_cast<double>(syncAmount_) * phaseDiff),
+                    sinceWrap);
     }
 
     /// @brief Process reverse sync event (FR-019 through FR-021a).
-    void processReverseSync(float subsampleOffset) noexcept {
+    ///
+    /// The value is continuous, the slope changes. A 2-point polyBLAMP corrects the
+    /// samples on both sides of the corner: one that is d samples away from it gets
+    /// slopeChange * (1 - d)^3 / 6 (F. Esqueda, V. Valimaki, S. Bilbao, "Rounding
+    /// Corners with BLAMP", DAFx-16, 2016). The sample before the corner is still
+    /// held back and is corrected here.
+    ///
+    /// @return Correction of the sample after the corner, the one being computed
+    [[nodiscard]] float processReverseSync(double sinceWrap) noexcept {
+        const double oldIncrement = effectiveIncrement();
         reversed_ = !reversed_;
+        const float derivative = evaluateWaveformDerivative(
+            slaveWaveform_, static_cast<float>(slavePhase_.phase), slavePulseWidth_);
+        const float slopeChange =
+            derivative * static_cast<float>(effectiveIncrement() - oldIncrement);
 
-        double currentSlavePhase = slavePhase_.phase;
-
-        float derivative = evaluateWaveformDerivative(
-            slaveWaveform_, static_cast<float>(currentSlavePhase), slavePulseWidth_);
-
-        double slaveInc = slavePhase_.increment;
-        float blampAmplitude = syncAmount_ * 2.0f * derivative * static_cast<float>(slaveInc);
-
-        if (std::abs(blampAmplitude) > 1e-7f) {
-            residual_.addBlamp(subsampleOffset, blampAmplitude);
-        }
+        const float after = static_cast<float>(sinceWrap);
+        const float before = 1.0f - after;
+        heldSample_ += slopeChange * after * after * after / 6.0f;
+        return slopeChange * before * before * before / 6.0f;
     }
 
     /// @brief Process phase advance sync event (FR-022 through FR-024).
-    void processPhaseAdvanceSync(float subsampleOffset) noexcept {
-        double currentSlavePhase = slavePhase_.phase;
-        float valueBefore = evaluateWaveform(
-            slaveWaveform_, static_cast<float>(currentSlavePhase), slavePulseWidth_);
-
-        double masterFractionalPhase = masterPhase_.phase;
-        double slaveInc = slavePhase_.increment;
-        double masterInc = static_cast<double>(masterIncrement_);
-
-        double syncedPhase = 0.0;
-        if (masterInc > 0.0) {
-            syncedPhase = masterFractionalPhase * (slaveInc / masterInc);
-        }
-        syncedPhase = wrapPhase(syncedPhase);
-
-        double phaseAdvance = static_cast<double>(syncAmount_) *
-            (syncedPhase - currentSlavePhase);
-        double newPhase = wrapPhase(currentSlavePhase + phaseAdvance);
-
-        float valueAfter = evaluateWaveform(
-            slaveWaveform_, static_cast<float>(newPhase), slavePulseWidth_);
-
-        float discontinuity = valueAfter - valueBefore;
-
-        if (std::abs(discontinuity) > 1e-7f) {
-            residual_.addBlep(subsampleOffset, discontinuity);
-        }
-
-        slavePhase_.phase = newPhase;
+    void processPhaseAdvanceSync(double sinceWrap) noexcept {
+        // The distance to the synced phase is read at the end of the sample, so
+        // that a slave about to wrap is just behind it, not a whole period ahead.
+        const double advance = slavePhase_.increment * sinceWrap;
+        const double phaseDiff = advance - wrapPhase(slavePhase_.phase + advance);
+        jumpSlaveTo(wrapPhase(slavePhase_.phase + static_cast<double>(syncAmount_) * phaseDiff),
+                    sinceWrap);
     }
 
     // =========================================================================
     // Internal State
     // =========================================================================
+
+    /// Largest sub-sample offset the minBLEP table takes [0, 1)
+    static constexpr double kMaxOffset = 1.0 - 1e-7;
 
     const MinBlepTable* table_ = nullptr;
     MinBlepTable::Residual residual_;
@@ -520,6 +509,8 @@ private:
     float slavePulseWidth_ = 0.5f;
     SyncMode syncMode_ = SyncMode::Hard;
     float syncAmount_ = 1.0f;
+
+    float heldSample_ = 0.0f;  ///< newest sample, output by the next process()
 
     bool reversed_ = false;
     bool prepared_ = false;

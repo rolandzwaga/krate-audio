@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The resonant waveforms of the Phase Distortion oscillator (ResSaw, ResTri, ResTrap) sound for the whole period** — The resonance stopped after its first 1.75 cycles and the rest of every period was silent. At full Distortion it reached 19 % of the period. Patches that use them get brighter and louder, by up to 16 dB for that oscillator.
 - **The Chorus is stereo at its default setting** — With 2 voices and a Stereo Spread of 180 degrees (also with 3 voices at 120 and 240, and 4 voices at 90, 180 and 270) the left and right voices were the same ones in another order, so the Chorus was mono. 180 degrees now puts the right voices halfway between the left ones, for every voice count. With one voice nothing changes.
 - **The Chorus no longer gets quieter with more Voices** — The wet signal lost 3 to 6 dB with 2 to 4 voices. Patches that use them get that much more chorus.
+- **The Sync oscillator's Reverse mode no longer adds harsh, inharmonic tones** — Every turn and every wave edge was smoothed the wrong way round, so notes from the middle of the keyboard up carried loud aliasing. Patches that use Reverse sound cleaner.
+- **The Square and Pulse waves of the Sync oscillator are as clean as its Sawtooth** — Only one of the two edges of each wave was smoothed, in all sync modes.
 
 ## [1.3.2] - 2026-12-28
 

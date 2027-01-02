@@ -5155,7 +5155,7 @@ class SyncOscillator {
 | Mode | Behavior | Correction | Sound Character |
 |------|----------|------------|-----------------|
 | Hard | Reset slave phase on master wrap | minBLEP (step) | Bright, vocal, classic sync lead |
-| Reverse | Reverse slave direction on master wrap | minBLAMP (derivative) | Warm, wavefolder-like, analog soft sync |
+| Reverse | Reverse slave direction on master wrap | 2-point polyBLAMP (derivative) | Warm, wavefolder-like, analog soft sync |
 | PhaseAdvance | Nudge slave phase toward alignment | minBLEP (proportional) | Subtle detuning, ensemble, chorusing |
 
 **SyncAmount (0.0 to 1.0):**
@@ -5164,7 +5164,7 @@ class SyncOscillator {
 - Intermediate = Smooth crossfade between free-running and synced behavior
 
 **Architecture Notes:**
-- The slave uses a PhaseAccumulator (not PolyBlepOscillator). The naive waveform is evaluated directly at each sample, and ALL discontinuity corrections (sync-induced and natural wraps) go through the MinBLEP residual. This avoids PolyBLEP/minBLEP double-correction at slave phase wrap boundaries.
+- The slave uses a PhaseAccumulator (not PolyBlepOscillator). The naive waveform is evaluated directly at each sample, and ALL step corrections (sync-induced, natural wraps, and the pulse edge of Square and Pulse; each with the sign of its direction of travel) go through the MinBLEP residual. This avoids PolyBLEP/minBLEP double-correction at slave phase wrap boundaries.
 - Master oscillator is a lightweight PhaseAccumulator (no waveform output). Its sole purpose is providing timing for sync events.
 - At integer frequency ratios (e.g., 1:1, 2:1), the slave naturally reaches the correct phase, making sync a no-op (clean pass-through).
 - Master frequency clamped to sampleRate/2, ensuring at most one sync event per sample.
@@ -5172,6 +5172,7 @@ class SyncOscillator {
 **Gotchas:**
 - Mono-only design. For stereo, use two instances
 - SyncAmount is NOT internally smoothed. Caller must smooth to avoid clicks
+- The output is one sample late in every mode (the polyBLAMP of Reverse corrects the sample before a corner)
 - Reverse sync at 1:1 ratio still toggles direction (not a pass-through)
 - Constructor takes `const MinBlepTable*` (caller owns lifetime). Table must be prepared before `SyncOscillator::prepare()`
 - NaN/Inf inputs sanitized to safe defaults (0.0 for frequencies)
