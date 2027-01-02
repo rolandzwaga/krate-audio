@@ -2071,4 +2071,27 @@ TEST_CASE("MidiNoteDelay: an echo lasts as long as the note it repeats", "[MidiN
     }
 }
 
+TEST_CASE("MidiNoteDelay: two strikes of one pitch at one sample keep the note's length", "[MidiNoteDelay][gate]")
+{
+    // The second strike ended the note of the first one after 0 samples. Of their two echoes, equally loud, the older
+    // one plays: it lasted one sample. The arp strikes a pitch once per step (GRA-041), so the input is made here.
+    const size_t blockSize = GENERATE(size_t{64}, size_t{512}, size_t{4096});
+    INFO("block size " << blockSize);
+    std::vector<ArpEvent> input{makeNoteOn(60, 100, 700), makeNoteOn(64, 100, 700), makeNoteOn(60, 100, 700)};
+    for (auto& strike : input) strike.gateSamples = 4000;
+    input.push_back(makeNoteOff(60, 2200));
+    input.push_back(makeNoteOff(60, 2200));
+    input.push_back(makeNoteOff(64, 3200));
+    const auto stream =
+        renderMidiDelayStream(echoesEvery(kEighthDelay, 1.0f, 0), input, int64_t{2} * 44100, {blockSize});
+    size_t echoes = 0;
+    for (const auto& note : notesOf(stream)) {
+        if (note.on == 700) continue;
+        ++echoes;
+        INFO("echo on " << note.note << " at " << note.on);
+        CHECK(note.length() == (note.note == 60 ? 1500 : 2500));
+    }
+    CHECK(echoes == 6);  // three repeats on each pitch
+}
+
 }} // namespace KRATE_UNITY_ID
