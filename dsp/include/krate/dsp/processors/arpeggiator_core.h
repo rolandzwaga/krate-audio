@@ -331,6 +331,7 @@ public:
         sampleCounter_ = 0;
         currentStepDuration_ = 0;
         stepClock_.reset();
+        swungGridBase_ = 0.0;
         stepEdgeFired_ = false;
         hostSyncedThisBlock_ = false;
         pendingSyncScaledPpq_ = 0.0;
@@ -1336,6 +1337,7 @@ private:
     /// processBlock applies the sync right after that step, in the same call (RULE-1203-ARP-PLAY-EDGE).
     void restartStepClock() noexcept {
         appliedSwing_ = swing_;
+        swungGridBase_ = 0.0;
         stepClock_.reset();
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));
         stepEdgeFired_ = false;
@@ -1353,7 +1355,26 @@ private:
             return;
         }
         // Moves the clock only on a jump, a drift above 2 samples or a new step length (tempo, rate, scale).
-        stepClock_.syncToPpq(clockPpq, quartersPerStep, syncTempoBPM_);
+        MusicalStepClock grid = stepClock_;
+        grid.syncToPpq(clockPpq, quartersPerStep, syncTempoBPM_);
+        // A moved grid is rounded afresh, so its onset may lie a sample or two beside the clock's. An onset between
+        // the two is played once, neither again nor not at all (RUI-027; with swing: syncSwingPair).
+        if (stepClock_.currentStepSamples() > 0 && grid.currentStepSamples() > 0) {
+            constexpr auto kDrift = static_cast<size_t>(MusicalStepClock::kMaxDriftSamples);
+            const size_t gridNext = grid.samplesToNextStep();
+            const size_t clockNext = samplesUntilNextStep();
+            // The grid's next onset is the one the clock fired sampleCounter_ samples ago.
+            if (clockNext > kDrift && sampleCounter_ + gridNext <= kDrift) {
+                if (gridNext == 0) {
+                    stepClock_ = grid;
+                    stepEdgeFired_ = true;
+                }
+                return;  // an onset still ahead: the next sync, past it, takes the grid over
+            }
+            // The grid's last onset was a sample or two ago and the clock fires it next.
+            if (gridNext > kDrift && clockNext + (grid.currentStepSamples() - gridNext) <= kDrift) return;
+        }
+        stepClock_ = grid;
     }
 
     /// @brief Whether the host went elsewhere since the last synced call instead of playing on: a locate, or a loop
@@ -1384,10 +1405,13 @@ private:
     /// @brief The host sync with swing (R-066). The swung grid repeats every PAIR of steps: the step that starts a
     /// pair runs long and the next one short (R-199). The host's grid is built in a MusicalStepClock of its own: the
     /// pair edges at llround(j x 2 x base) from the host's ppq 0, then the half that contains the call start from
-    /// its exact start, as the running clock gives each half its length. The running clock is kept when it agrees
-    /// with that grid within MusicalStepClock::kMaxDriftSamples (the same onset next, or an onset one of them fired
-    /// a sample or two before the other); otherwise the grid replaces it (a jump, a loop, a tempo change), and
-    /// swingStepCounter_ names the half whose onset is next on the grid.
+    /// its exact start, as the running clock gives each half its length. The grid replaces the running clock, and
+    /// swingStepCounter_ names the half whose onset is next on the grid, except:
+    /// - a clock that took over this grid before is kept while its next onset is the grid's and lies within
+    ///   MusicalStepClock::kMaxDriftSamples of it (a host position whose rounding wavers). After a restart or with a
+    ///   new step length the clock is not on the grid yet, and a sample beside it would part the steps from the bar
+    ///   lines of Retrigger Beat (RUI-004);
+    /// - an onset that one of the two fires a sample or two before the other is played once.
     void syncSwingPair(double clockPpq, double quartersPerStep) noexcept {
         MusicalStepClock grid;
         grid.prepare(sampleRate_);
@@ -1412,16 +1436,26 @@ private:
             const size_t clockNext = samplesUntilNextStep();
             const bool clockNextEven = swingStepCounter_ % 2 == 0;
             const size_t apart = clockNext > gridNext ? clockNext - gridNext : gridNext - clockNext;
-            if (clockNextEven == gridNextEven && apart <= kDrift) return;  // the same onset next
+            const bool onGrid = swungGridBase_ == base;
+            // The same onset next
+            if (clockNextEven == gridNextEven && onGrid && apart <= kDrift) return;
             if (clockNextEven != gridNextEven) {
                 // The grid's next onset is the one the clock fired sampleCounter_ samples ago.
-                if (sampleCounter_ + gridNext <= kDrift) return;
+                if (sampleCounter_ + gridNext <= kDrift) {
+                    if (gridNext == 0 && !onGrid) {
+                        stepClock_ = grid;
+                        stepEdgeFired_ = true;
+                        swungGridBase_ = base;
+                    }
+                    return;
+                }
                 // The grid's last onset was a sample or two ago and the clock fires it next.
                 if (gridNext > 0 && (grid.currentStepSamples() - gridNext) + clockNext <= kDrift) return;
             }
         }
 
         stepClock_ = grid;
+        swungGridBase_ = base;
         stepEdgeFired_ = false;
         if ((swingStepCounter_ % 2 == 0) != gridNextEven) ++swingStepCounter_;
         sampleCounter_ = gridNext == 0 ? 0 : grid.currentStepSamples() - gridNext;
@@ -2333,6 +2367,8 @@ private:
     MusicalStepClock stepClock_;
     /// The step on the clock's current edge has fired (cleared when the clock moves on).
     bool stepEdgeFired_ = false;
+    /// The straight step length (samples) of the swung host grid the clock runs on (syncSwingPair); 0 = not on one.
+    double swungGridBase_ = 0.0;
     /// Note value, tempo sync or free rate changed the step length since the last processBlock.
     bool stepLengthDirty_ = false;
     /// Scaled PPQ recorded by syncToMusicalPosition; processBlock syncs the clock to it at its own tempo.

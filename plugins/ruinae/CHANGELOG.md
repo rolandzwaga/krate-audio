@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Turning or modulating the arpeggiator's Swing while the host plays loses or doubles no step** — A note could be missing or come twice, and the pattern then ran one step off the bar. A new swing now starts with the next pair of steps.
 - **A new note value or rate of the arpeggiator acts at once when it runs without the host's position** — It waited for the end of the running step, for seconds after a long note value. A modulated free rate now also moves the running step, not only the next one.
 - **Humanize with ratchets and Tie or Slide steps leaves no arpeggiator note hanging** — The NoteOff of one ratchet hit made the arpeggiator forget a later hit of the same note, and after a Tie or Slide step nothing ended it, not even releasing the keys.
+- **The arpeggiator's Retrigger Beat with Swing plays the first step on every bar line** — At many tempos the first step of about one bar in eleven was missing or came one step late, mostly after a start in the middle of the song, and with triplets after any start.
+- **Modulating the arpeggiator's Rate in Tempo Sync, or automating the tempo, no longer doubles or drops a step** — Now and then a step came twice or not at all, and the pattern then ran one step off.
 - **The arpeggiator's Retrigger Beat restarts the pattern at every bar line of the host** — A bar line that passed while no key was held was missed, and after a time signature change the restarts could fall in the middle of the bars.
 
 ## [1.3.2] - 2026-12-28

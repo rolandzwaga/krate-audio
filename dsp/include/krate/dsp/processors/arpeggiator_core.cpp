@@ -175,6 +175,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             if (needsDisableNoteOff_) {
                 emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
+            sampleCounter_ += ctx.blockSize;  // the last step is no longer "just fired" for the next host sync
             return eventCount;
         }
 
@@ -266,6 +267,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             appliedSwing_ = swing_;  // no step plays: a changed Swing has no pair to wait for
             // Time passes for the clock while idle, so a host sync finds it on the grid.
             stepClock_.advance(ctx.blockSize);
+            sampleCounter_ += ctx.blockSize;
             stepEdgeFired_ = false;
             return eventCount;
         }
@@ -454,6 +456,10 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                     beginStepAtEdge(hostSynced);
                     fireStep(ctx, sampleOffset, outputEvents, eventCount,
                              maxEvents, samplesProcessed, blockSize);
+                } else if (appliedSwing_ > 0.0f &&
+                           static_cast<double>(samplesUntilNextStep()) <= MusicalStepClock::kMaxDriftSamples) {
+                    // The bar's own step, rounded to the sample after the bar line (triplet note values are floats a
+                    // little above 1/3): it starts the bar, so the running step is not stretched over it (RUI-004).
                 } else {
                     // The bar line falls inside the running step: that step
                     // becomes the LONG half (step 0) of the bar's first swing

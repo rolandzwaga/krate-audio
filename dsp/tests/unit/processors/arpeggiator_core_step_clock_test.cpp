@@ -630,7 +630,8 @@ struct BarLineResult {
 };
 
 /// 1/16 with Retrigger Beat; step 0 of the velocity lane is the only loud one. Plays `bars` bars from ppq `startPpq`.
-BarLineResult playBars(double bpm, float swing, double fs, double startPpq, int bars) {
+BarLineResult playBars(double bpm, float swing, double fs, double startPpq, int bars,
+                       NoteModifier modifier = NoteModifier::None) {
     constexpr int kBlock = 256;
     constexpr std::uint8_t kLoud = 100;
     ArpeggiatorCore arp;
@@ -638,7 +639,7 @@ BarLineResult playBars(double bpm, float swing, double fs, double startPpq, int 
     arp.setEnabled(true);
     arp.setMode(ArpMode::Up);
     arp.setTempoSync(true);
-    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+    arp.setNoteValue(NoteValue::Sixteenth, modifier);
     arp.setRetrigger(ArpRetriggerMode::Beat);
     arp.setSwing(swing);
     arp.velocityLane().setLength(5);
@@ -723,6 +724,74 @@ TEST_CASE("ArpeggiatorCore: RetriggerBeat_WithSwing_PlaysStepZeroOnEveryBarLine"
             INFO("128 BPM from ppq 3.99999, swing " << swing << " %: " << r.bad << " of " << r.bars << " bar lines; "
                                                     << r.firstBad);
             CHECK(r.bad == 0);
+        }
+    }
+}
+
+// The triplet note values are floats a little above 1/3, so after some bars the step on the bar line rounds to the sample
+// after it. The running short step was then stretched over the downbeat.
+TEST_CASE("ArpeggiatorCore: Retrigger Beat with swung triplets plays step 0 on every bar line",
+          "[processors][arpeggiator_core][swing][retrigger]") {
+    for (const double bpm : {95.0, 110.0, 128.0, 130.0}) {
+        for (const float swing : {20.0f, 50.0f}) {
+            const BarLineResult r = playBars(bpm, swing, 44100.0, 0.0, 200, NoteModifier::Triplet);
+            INFO(bpm << " BPM, swing " << swing << " %: " << r.bad << " of " << r.bars << " bar lines; " << r.firstBad);
+            CHECK(r.bad == 0);
+        }
+    }
+}
+
+// A host sync that finds a step on the grid where one has just sounded does not play it again (RUI-027). Time that
+// passes while the arp is off or has no key counts, so the next step after such a gap is not taken for that one.
+TEST_CASE("ArpeggiatorCore: a gap that began right after a step loses no step on the host's grid",
+          "[processors][arpeggiator_core][tempo-sync][swing]") {
+    constexpr double kFs = 44100.0;
+    for (const float swing : {0.0f, 50.0f}) {
+        for (const bool switchOff : {true, false}) {
+            ArpeggiatorCore arp;
+            arp.prepare(kFs, 512);
+            arp.setEnabled(true);
+            arp.setMode(ArpMode::Up);
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(swing);
+            std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+            // 120 BPM; the host cuts its calls at every change. Returns the offsets of the NoteOns.
+            const auto play = [&](std::int64_t from, std::int64_t to) {
+                std::vector<std::int64_t> ons;
+                for (std::int64_t at = from; at < to;) {
+                    BlockContext ctx;
+                    ctx.sampleRate = kFs;
+                    ctx.blockSize = static_cast<std::size_t>(std::min<std::int64_t>(512, to - at));
+                    ctx.tempoBPM = 120.0;
+                    ctx.isPlaying = true;
+                    ctx.projectTimeMusic = static_cast<double>(at) / 22050.0;
+                    ctx.projectTimeMusicValid = true;
+                    ctx.transportPositionSamples = at;
+                    arp.syncToMusicalPosition(ctx.projectTimeMusic);
+                    const std::size_t count = arp.processBlock(ctx, events);
+                    for (std::size_t i = 0; i < count; ++i) {
+                        if (events[i].type == ArpEvent::Type::NoteOn) ons.push_back(at + events[i].sampleOffset);
+                    }
+                    at += static_cast<std::int64_t>(ctx.blockSize);
+                }
+                return ons;
+            };
+            INFO("swing " << swing << ", " << (switchOff ? "arp off" : "no key"));
+            arp.noteOn(60, 100);
+            REQUIRE(play(0, 11026).back() == 11025);  // step 2 starts a swing pair
+            if (switchOff) {
+                arp.setEnabled(false);
+            } else {
+                arp.noteOff(60);
+            }
+            CHECK(play(11026, 33075).empty());
+            if (switchOff) {
+                arp.setEnabled(true);
+            } else {
+                arp.noteOn(60, 100);
+            }
+            CHECK(play(33075, 33075 + 1000) == std::vector<std::int64_t>{33075});
         }
     }
 }
