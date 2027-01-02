@@ -2323,6 +2323,55 @@ TEST_CASE("ArpIntegration_ChordSlide_NoStuckVoices", "[arp][integration][stuck-n
     REQUIRE(r.tally.unbalancedPitches() == 0);
 }
 
+// Gradus audit T2.3: chords overlap at a gate above 100 %. Above 200 % the chord before the last still sounds when a
+// Slide step comes. The slide glides the last chord; the older one must end there, in the engine and on the MIDI output.
+TEST_CASE("ArpIntegration_OverlappingChordsThenSlide_NoStuckVoices", "[arp][integration][stuck-notes]") {
+    const auto run = [](double voiceMode) {
+        StuckNoteRig r;
+        {
+            ArpTestParamChanges params;
+            params.addChange(Ruinae::kVoiceModeId, voiceMode);
+            params.addChange(Ruinae::kArpOperatingModeId, 1.0 / 3.0);       // MIDI
+            params.addChange(Ruinae::kArpMidiOutId, 1.0);
+            params.addChange(Ruinae::kArpGateLengthId, 1.0);                // 200 %
+            params.addChange(Ruinae::kArpGateLaneLengthId, 0.0);            // 1 step
+            params.addChange(Ruinae::kArpGateLaneStep0Id, 1.49 / 1.99);     // 150 %: 300 % in all
+            params.addChange(Ruinae::kArpModifierLaneLengthId, 2.0 / 31.0); // 3 steps
+            params.addChange(Ruinae::kArpModifierLaneStep0Id, 1.0 / 255.0); // Active
+            params.addChange(static_cast<Steinberg::Vst::ParamID>(Ruinae::kArpModifierLaneStep0Id + 1),
+                             1.0 / 255.0);                                    // Active
+            params.addChange(static_cast<Steinberg::Vst::ParamID>(Ruinae::kArpModifierLaneStep0Id + 2),
+                             5.0 / 255.0);                                    // Active|Slide
+            params.addChange(Ruinae::kArpChordLaneLengthId, 0.0);           // 1 step
+            params.addChange(Ruinae::kArpChordLaneStep0Id, 2.0 / 4.0);      // Triad
+            r.blockWithParams(params);
+        }
+
+        // Three triads without a common pitch
+        for (const int key : {48, 61, 74}) r.f.events.addNoteOn(static_cast<Steinberg::int16>(key), 0.8f);
+        r.block();
+        r.f.clearEvents();
+        REQUIRE(r.tally.totalOn == 3);
+        REQUIRE(r.runUntilNextStepPlusTwoBlocks()); // the triad on 61 over the one on 48
+        REQUIRE(r.tally.totalOn == 6);
+        REQUIRE(r.tally.pitchesEndingOnNoteOn() == 6);
+
+        REQUIRE(r.runUntilNextStepPlusTwoBlocks()); // Slide to the triad on 74
+        REQUIRE(r.tally.totalOn == 9);
+        CHECK(r.tally.pitchesEndingOnNoteOn() == 3);
+
+        for (const int key : {48, 61, 74}) r.f.events.addNoteOff(static_cast<Steinberg::int16>(key));
+        r.block();
+        r.f.clearEvents();
+        const int ended = r.blocksUntilNoVoice(259); // 3 s
+        INFO("blocks until the last voice ended (-1: a voice hangs): " << ended);
+        CHECK(ended > 0);
+        CHECK(r.tally.unbalancedPitches() == 0);
+    };
+    SECTION("Poly") { run(0.0); }
+    SECTION("Mono") { run(1.0); }
+}
+
 // =============================================================================
 // Phase 8 (073-per-step-mods) US6: Modifier Lane Persistence Integration (T062)
 // =============================================================================
