@@ -1809,6 +1809,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2830: FAILED:\n  CHECK( neighbours >= 0.2 )\nwith expansion:\n  -0.00439484990977344 >= 0.20000000000000001\nwith messages:\n  step of 6000 samples\n  mean delay 4.96634 ms, correlation of neighbouring notes -0.00439485\n\n-------------------------------------------------------------------------------\nArpeggiatorCore: Humanize lets neighbouring notes drift together",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "5423693a2df05bc942a52f329663bce2bd3fb52d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: Humanize lets neighbouring notes drift together\"\nRandomness seeded to: 370382931\n===============================================================================\nAll tests passed (20 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1823,6 +1829,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/speed_curve_data_tests.cpp:352: FAILED:\n  CHECK( worst <= 0.01f )\nwith expansion:\n  0.15777722f <= 0.01f\nwith message:\n  Sine: furthest from its shape at x = 0.917647\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/speed_curve_data_tests.cpp:352: FAILED:\n  CHECK( worst <= 0.01f )\nwith expansion:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "4c25972b60c04690ea98926128b5a671b27127a9"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Speed curve presets have the shapes they are named after\"\nRandomness seeded to: 933047897\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1837,6 +1849,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2936: FAILED:\n  CHECK( distinct >= static_cast<std::ptrdiff_t>(kSteps / 2) )\nwith expansion:\n  1 >= 8\nwith message:\n  velocity/sounding samples/hits of each step: 67/4350/1 67/4350/1 67/4350/1\n  67/4350/1 67/4350/1 67/4350/1 67/4350/1 67/4350/1 67/4350/1 67/4350/1 67/\n  4350/1 67/4350/1 67/4350/1 67/4350/1 67/4350/1 67/4350/1 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2937: FAILED:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "63bf67c96faa05a387c3d035cb3fa7a293403307"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: Spice varies the pattern before the first Dice\"\nRandomness seeded to: 1844063751\n===============================================================================\nAll tests passed (18 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1851,6 +1869,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2234: FAILED:\n  CHECK( lanePace(played, 0, kLast, kLength) == Catch::Approx(set).margin(0.02 * set) )\nwith expansion:\n  0.26751893939393939 == Approx( 0.25 )\nwith message:\n  speed 0.25x, sine at depth 0.85: 0 0 0 1 2 2 3 4 5 6 7 7 8 8 9 9 9 10 10 10\n  10 10 11 11 11 11 11 11 11 11 11 11 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2235: FAILED:\n  CHECK( lanePace(counted, 0, kLast, kLoops2) == Catch::Approx(set).margin(0.02 * set) )",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "4d03f08f1cb2a70cd44ea7ca9b95a25b62ef12bb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a deep speed curve keeps the mean speed at the lowest and highest lane speeds\"\nRandomness seeded to: 218839785\n===============================================================================\nAll tests passed (90 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1865,6 +1889,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:249: FAILED:\n  CHECK( proc->notify(session.message) == kResultOk )\nwith expansion:\n  1 == 0\nwith message:\n  lane MIDI Delay\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:249: FAILED:\n  CHECK( proc->notify(session.message) == kResultOk )\nwith expansion:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "14c7c22ad1d1cd984f0bc7d0616921c54298d9d8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: every visible Speed Curve Depth can change the notes\"\nRandomness seeded to: 1029772587\n===============================================================================\nAll tests passed (281 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1879,6 +1909,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:249: FAILED:\n  CHECK( proc->notify(session.message) == kResultOk )\nwith expansion:\n  1 == 0\nwith message:\n  lane MIDI Delay, speed 0.25x\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:421: FAILED:\n  CHECK( !std::equal(curved.begin(), curved.begin() + kLast, straight.begin()) )\nwith expansion:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "c7e29854527d2cbe5e97ae52e82b82245ab0f649"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: a speed curve on the MIDI Delay or Sequencer Note lane keeps the lane's mean speed\"\nRandomness seeded to: 287824687\n===============================================================================\nAll tests passed (90 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1893,6 +1929,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:249: FAILED:\n  CHECK( proc->notify(session.message) == kResultOk )\nwith expansion:\n  1 == 0\nwith message:\n  lane MIDI Delay\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/speed_curve_depth_test.cpp:447: FAILED:\n  CHECK( edited != straight )\nwith expansion:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "efdcc4a89a7444a708aa2a97546de89fc6bfd752"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the speed curves of the MIDI Delay and Sequencer Note lanes are saved with the project\"\nRandomness seeded to: 379414211\n===============================================================================\nAll tests passed (64 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     },
     {
@@ -1907,10 +1949,39 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/speed_curve_message_test.cpp:244: FAILED:\n  CHECK( lanesOn == allLanes )\nwith expansion:\n  { 0, 1, 2, 3, 4, 5, 6, 7 }\n  ==\n  { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/speed_curve_message_test.cpp:245: FAILED:\n  CHECK( lanesShaped == allLanes )\nwith expansion:",
       "head": "788ed66ba0526cb5aac8a72162c5b977e9c4b580",
       "body": "9e8b265919f1365a9a65c15a8901ea755be33c7c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: every lane with a Speed Curve Depth has a curve in the editor\"\nRandomness seeded to: 37387012\n===============================================================================\nAll tests passed (109 assertions in 1 test case)",
+      "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "c8354ea584b8a05addccd0bca49cd45e45e2ddc3",
+    "done": [
+     "T3.5",
+     "T3.7",
+     "T3.9",
+     "T3.10",
+     "T4.1"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "disrumpo_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "innexus_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "membrum_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "plugin_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "profundum_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "seraphis_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "shared_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "vorago_tests": "green at 64206dd9 in batch9/gate-at-64206dd9.log (failed_cases=0; that run's one red case was in ruinae_tests); the only later code commit, c8354ea5, changes plugins/ruinae/tests/unit/processor/arp_integration_test.cpp (affected-tests.js --base 64206dd9)",
+     "dsp_systems_tests": "run-gate.js finds no case the batch affects",
+     "krate_demo_fixture_tests": "not built on Linux (KRATE_PRESENTATION_API is off); runs on Windows and in CI",
+     "krate_demo_host_tests": "not built on Linux (KRATE_PRESENTATION_API is off); runs on Windows and in CI"
+    }
+   }
   }
  ]
 }
