@@ -16,6 +16,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/primitives/fft.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -1075,6 +1076,87 @@ TEST_CASE("SpectralMorphFilter performance (SC-001)", "[spectral_morph][performa
     // SC-001: < 50ms for two 1-second mono buffers
     INFO("Processing time: " << duration.count() << "ms");
     REQUIRE(duration.count() < 50);
+}
+
+// ==============================================================================
+// RUI-020 / RUI-056: no steps at the frame edges
+// ==============================================================================
+// An edited frame no longer fits its neighbours, and without a synthesis window the
+// misfit is a step at every hop: an 86 Hz buzz at 1024 points and 44.1 kHz. The window
+// fades the error out at the frame's ends (J. O. Smith, "Spectral Audio Signal
+// Processing", Weighted Overlap Add).
+
+namespace {
+
+/// How much rougher the output is at one place of the hop than elsewhere: the mean
+/// |second difference| per sample position modulo the hop, its largest value over its
+/// median. 1 for a tone without frame edges.
+double hopEdgeRoughness(SpectralMorphFilter& filter, double hzA, double hzB) {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr std::size_t kTotal = 4 * 44100;
+    constexpr std::size_t kSkip = 22528;  // 0.5 s in whole hops
+    const std::size_t hop = filter.getFftSize() / 2;
+    std::vector<float> a(kTotal);
+    std::vector<float> b(kTotal);
+    std::vector<float> out(kTotal, 0.0f);
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        a[i] = static_cast<float>(0.5 * std::sin(kTau * hzA * static_cast<double>(i) / kRate));
+        b[i] = static_cast<float>(0.5 * std::sin(kTau * hzB * static_cast<double>(i) / kRate));
+    }
+    filter.processBlock(a.data(), b.data(), out.data(), kTotal);
+
+    const std::size_t hops = (kTotal - 1 - kSkip) / hop;
+    std::vector<double> curvature(hop, 0.0);
+    for (std::size_t i = kSkip; i < kSkip + hops * hop; ++i) {
+        const double second = static_cast<double>(out[i + 1]) - 2.0 * static_cast<double>(out[i])
+                            + static_cast<double>(out[i - 1]);
+        curvature[i % hop] += std::abs(second) / static_cast<double>(hops);
+    }
+    std::sort(curvature.begin(), curvature.end());
+    REQUIRE(curvature[hop / 2] > 1e-6);  // the filter sounds
+    return curvature.back() / curvature[hop / 2];
+}
+
+}  // namespace
+
+TEST_CASE("SpectralMorphFilter has no hop-edge steps with two different tones", "[processors][spectral-morph]") {
+    SpectralMorphFilter filter;
+    filter.prepare(44100.0, 1024);
+    filter.setPhaseSource(PhaseSource::Blend);
+    filter.setMorphAmount(0.5f);
+    filter.reset();  // the morph starts at its target
+    const double roughness = hopEdgeRoughness(filter, 220.0, 329.63);
+    INFO("largest over median curvature in the hop: " << roughness);
+    CHECK(roughness < 2.0);
+}
+
+// Spectral Shift copies bins with their phases, which gives its inharmonic, metallic
+// sound. The user ruled (2027-01-01) that this stays and that the synthesis window is the
+// whole fix, so the steps get smaller and do not vanish. The bar of each case is 1.25
+// times what the sqrt-Hann analysis and synthesis pair measures with the shift untouched;
+// without a synthesis window the same cases read 1657, 837, 162, 1733, 361 and 136.
+TEST_CASE("SpectralMorphFilter spectral shift steps less at the hop edges", "[processors][spectral-morph]") {
+    struct ShiftCase {
+        double hz;
+        float semitones;
+        double windowed;  ///< roughness measured with the sqrt-Hann pair
+    };
+    constexpr std::array<ShiftCase, 6> kCases{{{220.0, -12.0f, 24.8},
+                                               {220.0, -5.0f, 8.49},
+                                               {220.0, 7.0f, 1.86},
+                                               {440.0, -12.0f, 8.49},
+                                               {440.0, -5.0f, 2.17},
+                                               {440.0, 7.0f, 1.17}}};
+    for (const ShiftCase& c : kCases) {
+        SpectralMorphFilter filter;
+        filter.prepare(44100.0, 1024);
+        filter.setSpectralShift(c.semitones);
+        filter.reset();
+        const double roughness = hopEdgeRoughness(filter, c.hz, c.hz);
+        INFO(c.hz << " Hz at " << c.semitones << " st: largest over median curvature in the hop: " << roughness);
+        CHECK(roughness <= 1.25 * c.windowed);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

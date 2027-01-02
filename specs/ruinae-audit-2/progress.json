@@ -205,6 +205,160 @@
     ],
     "checked_with": "validator"
    }
+  },
+  {
+   "n": 2,
+   "tasks": [
+    "T1.8",
+    "T1.10",
+    "T1.11",
+    "T1.12",
+    "T1.13"
+   ],
+   "base": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+   "cases": [
+    {
+     "task": "T1.8",
+     "findings": [
+      "RUI-014"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SyncOscillator: reverse sync is alias-suppressed",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:\n  -31.04085362254753022 <= -40.0\nwith message:\n  sine, ratio 2: strongest alias -31.0409 dBc at 905.74 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "0ccc2f09366e4f6a5b67d91753cfd21c4e9c9fe0"
+     }
+    },
+    {
+     "task": "T1.8",
+     "findings": [
+      "RUI-048"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SyncOscillator: both edges of square and pulse slaves are band-limited",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )\nwith expansion:\n  -46.0843995618322495 <= -80.0\nwith message:\n  square, ratio 1: strongest line under the fundamental -46.0844 dBc at 416.533\n  Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "38a6cbcb1d8f7bb71e45ab30e717c79af454f66e"
+     }
+    },
+    {
+     "task": "T1.10",
+     "findings": [
+      "RUI-017"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine phase vocoder puts the energy at the shifted pitch",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )\nwith expansion:\n  4.03793507053796574 <= 1.5\nwith message:\n  MIDI 45 at -12 st: 99.9991 % of the energy at 55 Hz, strongest line 54.9979\n  Hz, level -4.03794 dB\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "76234de4442fdb8a611cd5d6dbea31b0e6650c58"
+     }
+    },
+    {
+     "task": "T1.10",
+     "findings": [
+      "RUI-057"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Formant preservation keeps the level of the shifted voice",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:\n  6.493901719073774 <= 3.0\nwith message:\n  110 Hz at -7 st: partials below 4 kHz at -6.4939 dB against the envelope\n\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "ee15fa0604fc780acc0e2a565f1fea3d9c12529c"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-018"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync is in tune for every note at an octave and above",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-083"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync splices at the true period, not at whole samples",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the frozen sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-020"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: Spectral Morph at the OSC B end plays OSC B",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3726: FAILED:\n  CHECK( share >= 0.95 )\nwith expansion:\n  0.21071733163505665 >= 0.94999999999999996\nwith message:\n  mix 1: 21.0717 % of the energy on the partials of 329.628 Hz, strongest line\n  353.866 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "fe6189c5ac3b267e145f73a6c85b077c3e6ec5c8"
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-020"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SpectralMorphFilter has no hop-edge steps with two different tones",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1131: FAILED:\n  CHECK( roughness < 2.0 )\nwith expansion:\n  40.40800448915769039 < 2.0\nwith message:\n  largest over median curvature in the hop: 40.408\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 2 | 1 passed | 1 failed",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "22b340c15ec9a0981107a2ebdb4d9feab5d06929"
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-056"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SpectralMorphFilter spectral shift steps less at the hop edges",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:\n  1657.45026184290532001 <= 31.0\nwith message:\n  220 Hz at -12 st: largest over median curvature in the hop: 1657.45\n\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "ead4d785cbe161dcc12f4fed42f603a8e3d8c2c0"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }

@@ -18,6 +18,7 @@
 #include <krate/dsp/core/rate_reference.h>
 #include <allocation_detector.h>
 #include <octave_band_energy.h>
+#include <tone_spectrum.h>
 #include "dsp_partition_check.h"
 
 #include <algorithm>
@@ -4185,5 +4186,82 @@ TEST_CASE("HarmonizerEngine_PhaseVocoderReprepareSequenceIsMemorySafe",
         CHECK(allFinite(outL));
         CHECK(allFinite(outR));
         CHECK(*std::max_element(outL.begin(), outL.end()) > 0.01f);
+    }
+}
+
+// =============================================================================
+// RUI-057: Formant Preserve moves the partials along the envelope, not the level
+// =============================================================================
+
+namespace {
+
+/// Amplitude of a fixed voice-like envelope at `hz`: resonances at 600, 1400 and 2800 Hz.
+double threeResonanceEnvelope(double hz) {
+    struct Resonance {
+        double hz, bandwidth, gain;
+    };
+    constexpr std::array<Resonance, 3> kResonances{{{600.0, 200.0, 1.0}, {1400.0, 300.0, 0.5}, {2800.0, 400.0, 0.3}}};
+    double amplitude = 0.02;
+    for (const Resonance& r : kResonances) {
+        const double x = (hz - r.hz) / r.bandwidth;
+        amplitude += r.gain / (1.0 + x * x);
+    }
+    return 0.1 * amplitude;
+}
+
+}  // namespace
+
+// The envelope is that of the input (A. Roebel, X. Rodet, "Efficient spectral envelope
+// estimation and its application to pitch shifting and envelope preservation", DAFx
+// 2005, section 4): a partial moved to a new frequency takes the envelope's value there.
+TEST_CASE("Formant preservation keeps the level of the shifted voice", "[processors][pitch][formant]") {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr double kTopHz = 4000.0;
+    constexpr std::size_t kPoints = 65536;
+    constexpr std::size_t kTotal = 3 * 44100;
+    for (const double f0 : {110.0, 220.0}) {
+        std::vector<float> in(kTotal);
+        for (std::size_t i = 0; i < kTotal; ++i) {
+            double x = 0.0;
+            for (int h = 1; h * f0 < 8000.0; ++h) {
+                // Quadratic phases (Schroeder) keep the sum of the partials free of peaks.
+                x += threeResonanceEnvelope(h * f0) *
+                     std::sin(kTau * std::fmod(h * f0 * static_cast<double>(i) / kRate, 1.0) + 0.3 * h * h);
+            }
+            in[i] = static_cast<float>(x);
+        }
+        for (const int semitones : {-7, 7, 12}) {
+            PitchShiftProcessor shifter;
+            shifter.prepare(kRate, kTestBlockSize);
+            shifter.setMode(PitchMode::PhaseVocoder);
+            shifter.setFormantPreserve(true);
+            shifter.setSemitones(static_cast<float>(semitones));
+            shifter.reset();
+            std::vector<float> out(kTotal, 0.0f);
+            for (std::size_t pos = 0; pos < kTotal; pos += kTestBlockSize) {
+                shifter.process(in.data() + pos, out.data() + pos, std::min(kTestBlockSize, kTotal - pos));
+            }
+
+            // The same measurement on the wanted tone: the shifted partials at the envelope's amplitudes.
+            const double shiftedF0 = f0 * std::pow(2.0, semitones / 12.0);
+            std::vector<double> partials;
+            double wantedPower = 0.0;
+            for (int h = 1; h * shiftedF0 < kTopHz; ++h) {
+                partials.push_back(h * shiftedF0);
+                wantedPower += 0.5 * std::pow(threeResonanceEnvelope(h * shiftedF0), 2.0);
+            }
+            const auto spectrum = TestUtils::toneSpectrumOfEnd(out, kRate, kPoints);
+            // Power of a line from the bins of its main lobe: 2 sum|X|^2 / (N sum w^2), and the mean
+            // square of the 4-term Blackman-Harris window is a0^2 + (a1^2 + a2^2 + a3^2) / 2.
+            constexpr double kWindowPower =
+                0.35875 * 0.35875 + 0.5 * (0.48829 * 0.48829 + 0.14128 * 0.14128 + 0.01168 * 0.01168);
+            const double power = 2.0 * spectrum.energyNear(partials, 3.5) /
+                                 (static_cast<double>(kPoints) * static_cast<double>(kPoints) * kWindowPower);
+            const double levelDb = 10.0 * std::log10(std::max(power, 1e-30) / wantedPower);
+            INFO(f0 << " Hz at " << semitones << " st: partials below 4 kHz at " << levelDb
+                    << " dB against the envelope");
+            CHECK(std::abs(levelDb) <= 3.0);
+        }
     }
 }

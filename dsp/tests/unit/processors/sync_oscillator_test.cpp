@@ -18,6 +18,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
@@ -1777,6 +1778,109 @@ TEST_CASE("processBlock with 0 samples is a no-op",
     // Should still produce valid output after empty block
     float sample = osc.process();
     REQUIRE_FALSE(detail::isNaN(sample));
+}
+
+// ==============================================================================
+// RUI-014 / RUI-048: every step and every corner of the slave is band-limited
+// ==============================================================================
+// The master runs at 655 periods in 65536 samples (440.8 Hz at 44.1 kHz). 655 is odd,
+// so an alias cannot land on a harmonic, as it does at 300 Hz, which divides 44100 Hz.
+
+namespace {
+
+constexpr double kSyncAliasRate = 44100.0;
+constexpr std::size_t kSyncAliasPoints = 65536;
+constexpr double kSyncAliasMasterBin = 655.0;
+
+/// Power spectrum of the settled oscillator, one bin = 44100 / 65536 Hz.
+std::vector<double> syncedSlavePower(SyncMode mode, OscWaveform waveform, double ratio) {
+    constexpr double masterHz = kSyncAliasMasterBin * kSyncAliasRate / static_cast<double>(kSyncAliasPoints);
+    SyncOscillator osc(&sharedTable());
+    osc.prepare(kSyncAliasRate);
+    osc.setSyncMode(mode);
+    osc.setSyncAmount(1.0f);
+    osc.setSlaveWaveform(waveform);
+    osc.setSlavePulseWidth(0.3f);
+    osc.setMasterFrequency(static_cast<float>(masterHz));
+    osc.setSlaveFrequency(static_cast<float>(masterHz * ratio));
+    std::vector<float> out(16384 + kSyncAliasPoints);
+    osc.processBlock(out.data(), out.size());
+    return TestUtils::toneSpectrumOfEnd(out, kSyncAliasRate, kSyncAliasPoints).power;
+}
+
+struct WorstLine {
+    double dbc = -400.0;  ///< relative to the strongest line of the spectrum
+    std::size_t bin = 0;
+};
+
+/// The strongest bin in [firstBin, lastBin] that is more than 6 bins away from every
+/// multiple of `harmonicBins` (the 4-term Blackman-Harris main lobe is 4 bins wide).
+WorstLine worstInharmonicLine(const std::vector<double>& power, double harmonicBins, std::size_t firstBin,
+                              std::size_t lastBin) {
+    const double strongest = *std::max_element(power.begin() + 1, power.end());
+    WorstLine worst;
+    for (std::size_t k = firstBin; k <= lastBin; ++k) {
+        const double distance = std::abs(std::remainder(static_cast<double>(k), harmonicBins));
+        if (distance <= 6.0) continue;
+        const double dbc = 10.0 * std::log10(std::max(power[k], 1e-30) / strongest);
+        if (dbc > worst.dbc) worst = {.dbc = dbc, .bin = k};
+    }
+    return worst;
+}
+
+}  // namespace
+
+// The slave turns round at every master period, so the wave repeats after two of them
+// and its harmonics are the multiples of half the master frequency. A reversed slave
+// crosses its wrap and its pulse edge the other way round (the step has the other
+// sign), and the turning point lies between two samples and leaves a corner.
+// J. Pekonen et al., "On Minimizing the Look-up Table Size in Quasi-Bandlimited
+// Classical Waveform Oscillators", DAFx-10, 2010, section 2: the BLEP residual belongs
+// to the sign and the time of the actual step.
+TEST_CASE("SyncOscillator: reverse sync is alias-suppressed", "[SyncOscillator][reverse][aliasing]") {
+    struct Wave {
+        OscWaveform waveform;
+        const char* name;
+    };
+    constexpr std::array<Wave, 3> kWaves{{{OscWaveform::Sine, "sine"},
+                                          {OscWaveform::Sawtooth, "sawtooth"},
+                                          {OscWaveform::Square, "square"}}};
+    const auto lastBin = static_cast<std::size_t>(15000.0 * kSyncAliasPoints / kSyncAliasRate);
+    for (const Wave& wave : kWaves) {
+        for (const double ratio : {2.0, 2.7}) {
+            const auto power = syncedSlavePower(SyncMode::Reverse, wave.waveform, ratio);
+            const WorstLine worst = worstInharmonicLine(power, kSyncAliasMasterBin / 2.0, 7, lastBin);
+            INFO(wave.name << ", ratio " << ratio << ": strongest alias " << worst.dbc << " dBc at "
+                           << static_cast<double>(worst.bin) * kSyncAliasRate / kSyncAliasPoints << " Hz");
+            CHECK(worst.dbc <= -40.0);
+        }
+    }
+}
+
+// A rectangle steps twice per period, at the wrap and at its pulse width: both steps
+// need the correction (T. Stilson, J. Smith, "Alias-Free Digital Synthesis of Classic
+// Analog Waveforms", ICMC 1996, rectangle generation). Aliases that fold back below the
+// fundamental have nothing to hide behind, so they are measured there. The sawtooth has
+// one step per period and shows what the oscillator reaches when every step is stamped.
+TEST_CASE("SyncOscillator: both edges of square and pulse slaves are band-limited", "[SyncOscillator][aliasing]") {
+    struct Wave {
+        OscWaveform waveform;
+        const char* name;
+    };
+    constexpr std::array<Wave, 3> kWaves{{{OscWaveform::Sawtooth, "sawtooth (reference)"},
+                                          {OscWaveform::Square, "square"},
+                                          {OscWaveform::Pulse, "pulse 30 %"}}};
+    const auto firstBin = static_cast<std::size_t>(std::ceil(30.0 * kSyncAliasPoints / kSyncAliasRate));
+    for (const Wave& wave : kWaves) {
+        for (const double ratio : {1.0, 2.0, 2.7}) {
+            const auto power = syncedSlavePower(SyncMode::Hard, wave.waveform, ratio);
+            const WorstLine worst = worstInharmonicLine(power, kSyncAliasMasterBin, firstBin,
+                                                        static_cast<std::size_t>(kSyncAliasMasterBin));
+            INFO(wave.name << ", ratio " << ratio << ": strongest line under the fundamental " << worst.dbc
+                           << " dBc at " << static_cast<double>(worst.bin) * kSyncAliasRate / kSyncAliasPoints << " Hz");
+            CHECK(worst.dbc <= -80.0);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

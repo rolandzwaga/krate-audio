@@ -20,6 +20,7 @@
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
@@ -3683,5 +3684,45 @@ TEST_CASE("RuinaeVoice: FFT oscillator latency equal in ms at every rate",
                  << refArrivalMs << " ms at 44.1k");
             CHECK(std::abs(arrivalMs - refArrivalMs) <= 1.0);
         }
+    }
+}
+
+// =============================================================================
+// RUI-020: the OSC B end of a Spectral Morph plays OSC B
+// =============================================================================
+// The frame-to-frame phase advance of a bin sets the frequency it sounds at, so OSC B's
+// bins have to carry OSC B's phases there (J. Laroche, M. Dolson, "New phase-vocoder
+// techniques for pitch-shifting, harmonizing and other exotic effects", IEEE WASPAA 1999,
+// section 3.1). The OSC A end is the same claim for OSC A.
+TEST_CASE("RuinaeVoice: Spectral Morph at the OSC B end plays OSC B", "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr float kNoteHz = 220.0f;  // A3
+    constexpr float kOscBSemitones = 7.0f;
+    for (const float mix : {0.0f, 1.0f}) {
+        auto voice = std::make_unique<RuinaeVoice>();
+        voice->prepare(kRate, 512);
+        voice->setOscAType(OscType::PolyBLEP);
+        voice->setOscBType(OscType::PolyBLEP);
+        voice->setOscAParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBTuneSemitones(kOscBSemitones);
+        voice->setFilterCutoff(20000.0f);
+        voice->setMixMode(MixMode::SpectralMorph);
+        voice->setMixPosition(mix);
+        voice->getAmpEnvelope().setAttack(0.1f);
+        voice->getAmpEnvelope().setSustain(1.0f);
+        voice->noteOn(kNoteHz, 1.0f);
+        const auto out = processNSamples(*voice, static_cast<size_t>(3.0 * kRate));
+
+        const double f0 = static_cast<double>(kNoteHz) *
+                          (mix > 0.5f ? std::pow(2.0, static_cast<double>(kOscBSemitones) / 12.0) : 1.0);
+        std::vector<double> partials;
+        for (int h = 1; h * f0 < 0.5 * kRate; ++h) partials.push_back(h * f0);
+        const auto spectrum = TestUtils::toneSpectrumOfEnd(out, kRate);
+        const double share = spectrum.shareNear(partials, 3.5);
+        INFO("mix " << mix << ": " << 100.0 * share << " % of the energy on the partials of " << f0
+                    << " Hz, strongest line " << spectrum.strongestHz() << " Hz");
+        REQUIRE(computeRMS(out.data() + out.size() - 65536, 65536) > 0.01f);
+        CHECK(share >= 0.95);
     }
 }
