@@ -60,7 +60,7 @@ The second control row holds timing and generative controls:
 - **Note Value** — When synced, selects the step rate from 30 note values (1/64T through 4/1D)
 - **Rate** — When free-running, sets the step rate from 0.5 to 50 Hz
 - **Gate** — Gate length as a percentage of the step duration (1-200%). Values over 100% create overlapping legato notes.
-- **Swing** — Global swing amount (0-75%). Skews the timing of even/odd steps.
+- **Swing** — Global swing amount (0-75%). Makes the first step of each pair longer and the second one shorter; the value shows their ratio. 33% is the triplet feel (2:1), 50% the dotted feel (3:1), 75% the most (7:1).
 
 ### Euclidean
 - **Euclidean** — Toggle Euclidean rhythm generation on/off. It has no effect when **Source** is set to **Sequencer**: there the steps and rests of the piano-roll pattern set the rhythm.
@@ -350,7 +350,7 @@ Gradus includes a lightweight built-in synthesizer for previewing patterns witho
 
 On a Slide step the audition synth glides: each note starts at the pitch of the nearest note that sounded before the step and moves to its own pitch in the time of the host parameter **Arp Slide Time** (0-500 ms, default 60 ms; 0 = no glide). Slide Time changes the audition only. The MIDI output has no slide time: a Slide step overlaps the notes, and the glide is the instrument's own.
 
-The audition synth is monophonic with a simple linear envelope. For polyphonic playback or richer sounds, route Gradus's MIDI output to your preferred instrument plugin.
+The audition synth plays up to 8 notes at once, so chords and echoes sound together, with a simple linear envelope. For richer sounds, route Gradus's MIDI output to your preferred instrument plugin.
 
 ---
 
@@ -416,7 +416,7 @@ On the MIDI Delay lane, set Pitch to +7 semitones and Feedback to 3-4. Each echo
 Set different steps on the MIDI Delay lane to different synced time values (e.g., step 1 = 1/8, step 2 = 1/8D, step 3 = 1/4T). As the delay lane cycles through steps at its own speed, the echo rhythm constantly shifts, creating complex polyrhythmic textures.
 
 ### Fading Canon
-Enable the MIDI Delay lane with Sync on, Time set to 1/4 note, Feedback at 4, and Vel Decay around 20%. The arp pattern plays as a self-chasing round with each voice entering one beat later and progressively softer — a MIDI-generated canon effect.
+With the arp at 1/8 notes, enable the MIDI Delay lane with Sync on, Time set to 1/16 dotted, Feedback at 4, and Vel Decay around 20%. The arp pattern plays as a self-chasing round: each echo enters a dotted 1/16 later and softer, and the first three fall between the played notes — a MIDI-generated canon effect. Avoid an echo time after which the same note is played again, such as 1/4 when every note returns after a beat: the arp note has priority, and most echoes are left out.
 
 ---
 

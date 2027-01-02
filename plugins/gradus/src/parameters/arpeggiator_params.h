@@ -696,10 +696,10 @@ inline void registerArpParams(
         static_cast<double>((80.0f - 1.0f) / 199.0f),
         ParameterInfo::kCanAutomate, kArpGateLengthId);
 
-    // Arp Swing: Continuous 0-1, default maps to 0%
-    // Normalized default: 0.0 / 75.0 = 0.0
-    parameters.addParameter(STR16("Arp Swing"), STR16("%"), 0, 0.0,
-        ParameterInfo::kCanAutomate, kArpSwingId);
+    // Arp Swing: Continuous, 0-75 %. A RangeParameter, so that a typed percentage is read as one (GRA-068).
+    parameters.addParameter(new RangeParameter(STR16("Arp Swing"), kArpSwingId, STR16("%"),
+        Krate::Shared::kArpSwingRange.min, Krate::Shared::kArpSwingRange.max, 0.0, 0,
+        ParameterInfo::kCanAutomate));
 
     // Arp Latch Mode: StringListParameter (3 entries), default 0 (Off)
     parameters.addParameter(createDropdownParameter(
@@ -1081,7 +1081,7 @@ inline void registerArpParams(
     // Normalized default: (0 - (-24)) / 48 = 0.5
     parameters.addParameter(
         new RangeParameter(STR16("Arp Transpose"), kArpTransposeId,
-            STR16("st"), -24.0, 24.0, 0.0,
+            STR16("steps"), -24.0, 24.0, 0.0,
             48, ParameterInfo::kCanAutomate));
 
     // Per-lane Length Jitter: 0-4 steps per lane, default 0
@@ -1507,9 +1507,10 @@ inline Steinberg::tresult formatArpParam(
             return kResultOk;
         }
         case kArpTransposeId: {
+            // Steps of the scale: semitones only in Chromatic (GRA-067)
             char8 text[32];
-            int semi = static_cast<int>(std::round(value * 48.0 - 24.0));
-            snprintf(text, sizeof(text), "%+d st", semi);
+            const int steps = static_cast<int>(std::round(value * 48.0 - 24.0));
+            snprintf(text, sizeof(text), "%+d %s", steps, std::abs(steps) == 1 ? "step" : "steps");
             UString(string, 128).fromAscii(text);
             return kResultOk;
         }
