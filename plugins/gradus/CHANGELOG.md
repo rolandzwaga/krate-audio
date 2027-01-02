@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Markov mode plays every held note** — Of notes with the same scale degree, such as an octave doubling, only the lowest sounded, and the eighth and later keys in Chromatic and the eighth degree of the diminished scales never did.
 - **Quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
 - **Gravity mode plays every held note** — It repeated the lowest key for ever. It now moves to the nearest held note that has not played yet, until all have played, and starts again from there. The presets Key-Locked Wander, Fading Canon, Full Kitchen Sink and Cascading Harp use it and play more notes.
+- **The echoes of the MIDI Delay presets have their intended length** — Dotted Echo, Fading Canon, Fifth Cascade, Scatter Delay and Octave Rain stored a wrong gate scale, so their echoes shrank with every repeat, down to clicks of a few milliseconds.
 
 ## [1.12.2] - 2026-12-28
 
