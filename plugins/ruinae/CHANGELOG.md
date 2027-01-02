@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The harmonizer's Phase Vocoder mode plays the interval you set** — Voices shifted down often sounded at a wrong pitch or hardly at all (A4 an octave down came out at 237 Hz instead of 220 Hz), and voices shifted up by a fifth or more lost up to 8 dB to a rough warble. Every interval is now in tune, clean and at full level. Patches that use this mode sound clearer.
 - **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
 - **The harmonizer's Pitch Sync mode is in tune at an octave and above** — Notes from about C4 to E4 came out up to more than a semitone off with intervals from +11 semitones up. Every other shifted note was up to 6 cents off and is now exact.
+- **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level.
 
 ## [1.3.2] - 2026-12-28
 
