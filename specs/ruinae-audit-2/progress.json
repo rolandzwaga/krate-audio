@@ -1,6 +1,9 @@
 {
  "version": 1,
- "blocked": {},
+ "blocked": {
+  "T1.11": "QUESTION: The fix works (every note within 8 cents at +11 to +24 st, within 0.5 cents at -12 to +7), but Iterum uses the same pitch shifter in Shimmer and in Freeze's Harmonic Drones. In Iterum's nightly block-rate tests 20 rows (sample rate against 44.1 kHz) turn red that were green, and 19 listed rows turn green. May these 20 rows be listed in plugins/iterum/tests/block_rate_baseline.txt? The repository forbids new rows without your word. MEASURED: 18 of the rows are in the Shimmer presets and the Freeze preset Harmonic Bed (Vocal Halo, Dark Shimmer, Fifth Up, Octave Below), 2 are the Freeze drones peak at 88.2 and 96 kHz. Most of them are noise of the measurement: at 44.1 kHz alone, moving the input by an eighth of a sample changes the left/right correlation of Vocal Halo from 0.427 to 0.295 and of Fifth Up from 0.372 to 0.220 (bar 0.05), the peak of Fifth Up from -6.89 to -8.07 dBFS (bar 0.5 dB) and echo_ms[2] of Octave Below from 1858 to 2118 ms (bar 37). Only Octave Below differs steadily: correlation 0.11 to 0.18 at 44.1 kHz against 0.37 to 0.43 above it, release 9.2 against 13.8 ms; five of its rows were listed already, for 48 and 96 kHz. Without the refinement of RUI-083 ten rows fail, mostly other ones. specs/block-rate-audit/measurements/T5.77-shimmer-peak.md found the same instability in December. RECOMMENDED: yes. List the 20 rows with the mark of this ruling, remove the 19 stale ones, and bring the fix back by reverting 42edd0de and 96baea94 and un-parking its two tests. It also puts Iterum's Shimmer in tune. ALTERNATIVE: use the new splice only in Ruinae's harmonizer; Iterum then stays as it is, out of tune included, and the shifter has two behaviours to maintain.",
+  "T1.12": "QUESTION: The fix works (the frozen tone keeps 91 to 100 % of its energy at its own pitch, before 0 to 11 %), but Iterum's Spectral mode uses the same code. For its preset Spectral Freeze 9 rows of the nightly block-rate tests turn red that were green: echo_ms[1], [2] and [3] at 48, 96 and 192 kHz. May these 9 rows be listed in plugins/iterum/tests/block_rate_baseline.txt? The repository forbids new rows without your word. MEASURED: 437.6 / 774.8 / 945.0 ms at all three rates against 463.9 / 742.6 / 974.9 ms at 44.1 kHz, unchanged when the input moves by up to 0.6 of a sample. A held sound has no echoes; the test picks the largest ripple of the hum. The ripple follows the FFT frame, a power of two: 92.9 ms at 44.1 kHz, 85.3 ms at the other rates. That is finding BR-165 / BR-010, under which 11 rows of this preset are listed already (echo_ms[0] among them). No change inside this task can make the frames equally long. RECOMMENDED: yes. List the 9 rows as BR-165 with the mark of this ruling, bring the fix back by reverting a9afe2be and un-parking its test, and make mixFrozenSpectrum const (the clang-tidy warning of the last round). ALTERNATIVE: the new freeze only in Ruinae, behind a switch in the shared class; Iterum and Seraphis keep the buzz."
+ },
  "batches": [
   {
    "n": 1,
@@ -229,6 +232,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:\n  -31.04085362254753022 <= -40.0\nwith message:\n  sine, ratio 2: strongest alias -31.0409 dBc at 905.74 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "0ccc2f09366e4f6a5b67d91753cfd21c4e9c9fe0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SyncOscillator: reverse sync is alias-suppressed\"\nRandomness seeded to: 72973962\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -243,6 +252,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )\nwith expansion:\n  -46.0843995618322495 <= -80.0\nwith message:\n  square, ratio 1: strongest line under the fundamental -46.0844 dBc at 416.533\n  Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "38a6cbcb1d8f7bb71e45ab30e717c79af454f66e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SyncOscillator: both edges of square and pulse slaves are band-limited\"\nRandomness seeded to: 2542963003\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -257,6 +272,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )\nwith expansion:\n  4.03793507053796574 <= 1.5\nwith message:\n  MIDI 45 at -12 st: 99.9991 % of the energy at 55 Hz, strongest line 54.9979\n  Hz, level -4.03794 dB\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "76234de4442fdb8a611cd5d6dbea31b0e6650c58"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine phase vocoder puts the energy at the shifted pitch\"\nRandomness seeded to: 3147553752\n===============================================================================\nAll tests passed (144 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -271,6 +292,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:\n  6.493901719073774 <= 3.0\nwith message:\n  110 Hz at -7 st: partials below 4 kHz at -6.4939 dB against the envelope\n\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "ee15fa0604fc780acc0e2a565f1fea3d9c12529c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Formant preservation keeps the level of the shifted voice\"\nRandomness seeded to: 3372529278\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -285,6 +312,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync is in tune for every note at an octave and above\"\nRandomness seeded to: 3956130370\n===============================================================================\nAll tests passed (290 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
      }
     },
     {
@@ -299,6 +332,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync splices at the true period\\, not at whole samples\"\nRandomness seeded to: 3371231956\n===============================================================================\nAll tests passed (160 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
      }
     },
     {
@@ -313,6 +352,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the frozen sound\"\nRandomness seeded to: 2175847294\n===============================================================================\nAll tests passed (45 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
      }
     },
     {
@@ -327,6 +372,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3726: FAILED:\n  CHECK( share >= 0.95 )\nwith expansion:\n  0.21071733163505665 >= 0.94999999999999996\nwith message:\n  mix 1: 21.0717 % of the energy on the partials of 329.628 Hz, strongest line\n  353.866 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "fe6189c5ac3b267e145f73a6c85b077c3e6ec5c8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RuinaeVoice: Spectral Morph at the OSC B end plays OSC B\"\nRandomness seeded to: 1790820401\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -341,6 +392,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1131: FAILED:\n  CHECK( roughness < 2.0 )\nwith expansion:\n  40.40800448915769039 < 2.0\nwith message:\n  largest over median curvature in the hop: 40.408\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 2 | 1 passed | 1 failed",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "22b340c15ec9a0981107a2ebdb4d9feab5d06929"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralMorphFilter has no hop-edge steps with two different tones\"\nRandomness seeded to: 4253798590\n===============================================================================\nAll tests passed (2 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     },
     {
@@ -355,6 +412,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:\n  1657.45026184290532001 <= 31.0\nwith message:\n  220 Hz at -12 st: largest over median curvature in the hop: 1657.45\n\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:",
       "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
       "body": "ead4d785cbe161dcc12f4fed42f603a8e3d8c2c0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralMorphFilter spectral shift steps less at the hop edges\"\nRandomness seeded to: 3191508204\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
      }
     }
    ],
