@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **With Bloom up, every held note of a chord gets its bloom** — The first one to three notes took all the resonators of the space, so later notes had none, and the whole bloom vanished when the first note ended. Each of the sixteen voices now has its own share, tuned to its eight loudest partials.
+- **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level.
 
 ## [1.1.5] - 2026-12-28
 

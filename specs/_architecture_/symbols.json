@@ -25,7 +25,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 679
+      "line": 707
     },
     {
       "name": "AdditiveOscillator",
@@ -777,7 +777,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1177
+      "line": 1258
     },
     {
       "name": "DelayedSpectrum",
@@ -785,7 +785,7 @@
       "scope": "Krate::DSP::SpectralDelay",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/spectral_delay.h",
-      "line": 1102
+      "line": 1114
     },
     {
       "name": "DelayEngine",
@@ -1289,7 +1289,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 705
+      "line": 733
     },
     {
       "name": "FormantPreserver",
@@ -1913,7 +1913,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/midi_note_delay.h",
-      "line": 36
+      "line": 38
     },
     {
       "name": "MidiNoteDelay",
@@ -1921,7 +1921,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/midi_note_delay.h",
-      "line": 67
+      "line": 82
     },
     {
       "name": "MidSideProcessor",
@@ -2177,7 +2177,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 691
+      "line": 719
     },
     {
       "name": "NoFormantPosition",
@@ -2185,7 +2185,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 710
+      "line": 738
     },
     {
       "name": "NoiseColorFilter",
@@ -2233,7 +2233,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 700
+      "line": 728
     },
     {
       "name": "NoteEntry",
@@ -2353,7 +2353,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 92
+      "line": 93
     },
     {
       "name": "OscillatorResources",
@@ -2361,7 +2361,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 73
+      "line": 74
     },
     {
       "name": "OscillatorSlot",
@@ -2449,7 +2449,7 @@
       "scope": "Krate::DSP::ParticleOscillator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/particle_oscillator.h",
-      "line": 480
+      "line": 502
     },
     {
       "name": "ParticleOscillator",
@@ -2489,7 +2489,7 @@
       "scope": "Krate::DSP::MidiNoteDelay",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/midi_note_delay.h",
-      "line": 239
+      "line": 266
     },
     {
       "name": "PendingNoteOff",
@@ -2497,7 +2497,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1169
+      "line": 1250
     },
     {
       "name": "PeriodLine",
@@ -2577,7 +2577,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 864
+      "line": 866
     },
     {
       "name": "Piece",
@@ -2633,7 +2633,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 1208
+      "line": 1213
     },
     {
       "name": "PitchSyncGranularShifter",
@@ -3641,7 +3641,7 @@
       "scope": "Krate::DSP",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/spectral_delay.h",
-      "line": 129
+      "line": 130
     },
     {
       "name": "SpectralDistortion",
@@ -3665,7 +3665,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 696
+      "line": 724
     },
     {
       "name": "SpectralFreezeOscillator",
@@ -3697,7 +3697,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
-      "line": 68
+      "line": 69
     },
     {
       "name": "SpectralShapeRecipe",
@@ -3913,7 +3913,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/sync_oscillator.h",
-      "line": 100
+      "line": 103
     },
     {
       "name": "SynthVoice",

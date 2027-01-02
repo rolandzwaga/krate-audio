@@ -18,6 +18,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
@@ -42,7 +43,7 @@ using Catch::Approx;
 // Helper: Shared test fixture components
 // ==============================================================================
 
-static MinBlepTable& sharedTable() {
+MinBlepTable& sharedTable() {
     static MinBlepTable table;
     if (!table.isPrepared()) {
         table.prepare(64, 8);
@@ -51,7 +52,7 @@ static MinBlepTable& sharedTable() {
 }
 
 /// Count zero-crossing pairs (full cycles) in a signal
-static int countZeroCrossingPairs(const float* data, size_t numSamples) {
+int countZeroCrossingPairs(const float* data, size_t numSamples) {
     int zeroCrossings = 0;
     for (size_t i = 1; i < numSamples; ++i) {
         if ((data[i - 1] < 0.0f && data[i] >= 0.0f) ||
@@ -64,7 +65,7 @@ static int countZeroCrossingPairs(const float* data, size_t numSamples) {
 }
 
 /// Compute RMS of the difference between two signals
-static float rmsDifference(const float* a, const float* b, size_t numSamples) {
+float rmsDifference(const float* a, const float* b, size_t numSamples) {
     double sumSq = 0.0;
     for (size_t i = 0; i < numSamples; ++i) {
         double diff = static_cast<double>(a[i]) - static_cast<double>(b[i]);
@@ -672,10 +673,11 @@ TEST_CASE("FR-021a: minBLAMP correction applied at reversal",
     REQUIRE(maxAbs > 0.0f); // Should produce non-zero output
 }
 
-TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync points",
+TEST_CASE("SC-005: reverse sync repeats every two master periods, max step <= 0.1 at sync points",
           "[SyncOscillator][reverse][continuity]") {
     // Reverse sync should have:
-    // 1. Fundamental at master frequency
+    // 1. Fundamental at half the master frequency: the slave runs one master
+    //    period forwards and the next one backwards
     // 2. No step discontinuities > 0.1 AT SYNC POINTS specifically
     //    (the slave still has natural sawtooth wraps with ~2.0 step, which
     //    are minBLEP-corrected but not eliminated in the naive waveform)
@@ -715,20 +717,8 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     // For Sine at 660 Hz / 44100 Hz, the max slope per sample is
     // 2*pi*660/44100 ~ 0.094, so max step ~ 0.094 per sample in normal
     // traversal. At reversal, the slope changes sign but the VALUE is
-    // continuous. The minBLAMP correction stamps a derivative correction
-    // which has some overshoot (minimum-phase filter ring ~18% of step
-    // height, concentrated post-transition), causing slightly larger
-    // sample-to-sample steps near the correction point.
-    // The BLAMP amplitude is 2 * derivative * slaveIncrement, which for
-    // sine at its steepest point (2*pi * 660/44100 ≈ 0.094) gives
-    // ~0.188 per sample. With minimum-phase overshoot (up to ~2x),
-    // combined with normal waveform progression, max step ~0.4-0.5.
-    // SC-005 spec target is 0.1; we use 0.6 to account for the
-    // minimum-phase minBLAMP overshoot (measured ~0.52 from the
-    // concentrated post-transition ringing of the minimum-phase
-    // transform). This is still much tighter than the previous 1.0
-    // and properly catches bugs (hard sync steps would be ~2.0).
-    REQUIRE(maxStep < 0.6f);
+    // continuous, and the 2-point polyBLAMP only rounds the corner.
+    REQUIRE(maxStep <= 0.1f);
 
     // Also verify with Sawtooth to check the overall behavior.
     // Sawtooth has natural wraps with ~2.0 discontinuity. Reverse sync
@@ -764,7 +754,11 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     INFO("RMS difference reverse vs hard (saw): " << rms);
     REQUIRE(rms > 0.01f);
 
-    // Verify fundamental is at master frequency via FFT
+    // Verify the fundamental at half the master frequency via FFT. At this exact
+    // ratio of 3 the wave is sin(3wt) times a square wave of half the master
+    // frequency, which has odd harmonics only: every line lies at an odd multiple of
+    // 110 Hz and there is none at the master frequency itself. In theory the line at
+    // 110 Hz is 0.31 of the strongest one (550 Hz).
     std::vector<float> windowed(kFFTSize);
     for (size_t i = 0; i < kFFTSize; ++i) {
         float w = 0.5f * (1.0f - std::cos(kTwoPi * static_cast<float>(i)
@@ -777,15 +771,15 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
     std::vector<Complex> spectrum(fft.numBins());
     fft.forward(windowed.data(), spectrum.data());
 
-    size_t masterBin = static_cast<size_t>(std::round(
-        kMasterFreq * static_cast<float>(kFFTSize) / kSampleRate));
+    size_t fundamentalBin = static_cast<size_t>(std::round(
+        0.5f * kMasterFreq * static_cast<float>(kFFTSize) / kSampleRate));
 
-    float masterMag = 0.0f;
+    float fundamentalMag = 0.0f;
     for (size_t offset = 0; offset <= 2; ++offset) {
-        if (masterBin + offset < spectrum.size())
-            masterMag = std::max(masterMag, spectrum[masterBin + offset].magnitude());
-        if (masterBin >= offset && offset > 0)
-            masterMag = std::max(masterMag, spectrum[masterBin - offset].magnitude());
+        if (fundamentalBin + offset < spectrum.size())
+            fundamentalMag = std::max(fundamentalMag, spectrum[fundamentalBin + offset].magnitude());
+        if (fundamentalBin >= offset && offset > 0)
+            fundamentalMag = std::max(fundamentalMag, spectrum[fundamentalBin - offset].magnitude());
     }
 
     float peakMag = 0.0f;
@@ -793,9 +787,9 @@ TEST_CASE("SC-005: reverse sync fundamental = master, max step <= 0.1 at sync po
         peakMag = std::max(peakMag, spectrum[bin].magnitude());
     }
 
-    INFO("Master bin magnitude: " << masterMag);
+    INFO("Magnitude at half the master frequency: " << fundamentalMag);
     INFO("Peak magnitude: " << peakMag);
-    REQUIRE(masterMag > peakMag * 0.01f);
+    REQUIRE(fundamentalMag > peakMag * 0.1f);
 }
 
 // ==============================================================================
@@ -1777,6 +1771,109 @@ TEST_CASE("processBlock with 0 samples is a no-op",
     // Should still produce valid output after empty block
     float sample = osc.process();
     REQUIRE_FALSE(detail::isNaN(sample));
+}
+
+// ==============================================================================
+// RUI-014 / RUI-048: every step and every corner of the slave is band-limited
+// ==============================================================================
+// The master runs at 655 periods in 65536 samples (440.8 Hz at 44.1 kHz). 655 is odd,
+// so an alias cannot land on a harmonic, as it does at 300 Hz, which divides 44100 Hz.
+
+namespace {
+
+constexpr double kSyncAliasRate = 44100.0;
+constexpr std::size_t kSyncAliasPoints = 65536;
+constexpr double kSyncAliasMasterBin = 655.0;
+
+/// Power spectrum of the settled oscillator, one bin = 44100 / 65536 Hz.
+std::vector<double> syncedSlavePower(SyncMode mode, OscWaveform waveform, double ratio) {
+    constexpr double masterHz = kSyncAliasMasterBin * kSyncAliasRate / static_cast<double>(kSyncAliasPoints);
+    SyncOscillator osc(&sharedTable());
+    osc.prepare(kSyncAliasRate);
+    osc.setSyncMode(mode);
+    osc.setSyncAmount(1.0f);
+    osc.setSlaveWaveform(waveform);
+    osc.setSlavePulseWidth(0.3f);
+    osc.setMasterFrequency(static_cast<float>(masterHz));
+    osc.setSlaveFrequency(static_cast<float>(masterHz * ratio));
+    std::vector<float> out(16384 + kSyncAliasPoints);
+    osc.processBlock(out.data(), out.size());
+    return TestUtils::toneSpectrumOfEnd(out, kSyncAliasRate, kSyncAliasPoints).power;
+}
+
+struct WorstLine {
+    double dbc = -400.0;  ///< relative to the strongest line of the spectrum
+    std::size_t bin = 0;
+};
+
+/// The strongest bin in [firstBin, lastBin] that is more than 6 bins away from every
+/// multiple of `harmonicBins` (the 4-term Blackman-Harris main lobe is 4 bins wide).
+WorstLine worstInharmonicLine(const std::vector<double>& power, double harmonicBins, std::size_t firstBin,
+                              std::size_t lastBin) {
+    const double strongest = *std::max_element(power.begin() + 1, power.end());
+    WorstLine worst;
+    for (std::size_t k = firstBin; k <= lastBin; ++k) {
+        const double distance = std::abs(std::remainder(static_cast<double>(k), harmonicBins));
+        if (distance <= 6.0) continue;
+        const double dbc = 10.0 * std::log10(std::max(power[k], 1e-30) / strongest);
+        if (dbc > worst.dbc) worst = {.dbc = dbc, .bin = k};
+    }
+    return worst;
+}
+
+}  // namespace
+
+// The slave turns round at every master period, so the wave repeats after two of them
+// and its harmonics are the multiples of half the master frequency. A reversed slave
+// crosses its wrap and its pulse edge the other way round (the step has the other
+// sign), and the turning point lies between two samples and leaves a corner.
+// J. Pekonen et al., "On Minimizing the Look-up Table Size in Quasi-Bandlimited
+// Classical Waveform Oscillators", DAFx-10, 2010, section 2: the BLEP residual belongs
+// to the sign and the time of the actual step.
+TEST_CASE("SyncOscillator: reverse sync is alias-suppressed", "[SyncOscillator][reverse][aliasing]") {
+    struct Wave {
+        OscWaveform waveform;
+        const char* name;
+    };
+    constexpr std::array<Wave, 3> kWaves{{{OscWaveform::Sine, "sine"},
+                                          {OscWaveform::Sawtooth, "sawtooth"},
+                                          {OscWaveform::Square, "square"}}};
+    const auto lastBin = static_cast<std::size_t>(15000.0 * kSyncAliasPoints / kSyncAliasRate);
+    for (const Wave& wave : kWaves) {
+        for (const double ratio : {2.0, 2.7}) {
+            const auto power = syncedSlavePower(SyncMode::Reverse, wave.waveform, ratio);
+            const WorstLine worst = worstInharmonicLine(power, kSyncAliasMasterBin / 2.0, 7, lastBin);
+            INFO(wave.name << ", ratio " << ratio << ": strongest alias " << worst.dbc << " dBc at "
+                           << static_cast<double>(worst.bin) * kSyncAliasRate / kSyncAliasPoints << " Hz");
+            CHECK(worst.dbc <= -40.0);
+        }
+    }
+}
+
+// A rectangle steps twice per period, at the wrap and at its pulse width: both steps
+// need the correction (T. Stilson, J. Smith, "Alias-Free Digital Synthesis of Classic
+// Analog Waveforms", ICMC 1996, rectangle generation). Aliases that fold back below the
+// fundamental have nothing to hide behind, so they are measured there. The sawtooth has
+// one step per period and shows what the oscillator reaches when every step is stamped.
+TEST_CASE("SyncOscillator: both edges of square and pulse slaves are band-limited", "[SyncOscillator][aliasing]") {
+    struct Wave {
+        OscWaveform waveform;
+        const char* name;
+    };
+    constexpr std::array<Wave, 3> kWaves{{{OscWaveform::Sawtooth, "sawtooth (reference)"},
+                                          {OscWaveform::Square, "square"},
+                                          {OscWaveform::Pulse, "pulse 30 %"}}};
+    const auto firstBin = static_cast<std::size_t>(std::ceil(30.0 * kSyncAliasPoints / kSyncAliasRate));
+    for (const Wave& wave : kWaves) {
+        for (const double ratio : {1.0, 2.0, 2.7}) {
+            const auto power = syncedSlavePower(SyncMode::Hard, wave.waveform, ratio);
+            const WorstLine worst = worstInharmonicLine(power, kSyncAliasMasterBin, firstBin,
+                                                        static_cast<std::size_t>(kSyncAliasMasterBin));
+            INFO(wave.name << ", ratio " << ratio << ": strongest line under the fundamental " << worst.dbc
+                           << " dBc at " << static_cast<double>(worst.bin) * kSyncAliasRate / kSyncAliasPoints << " Hz");
+            CHECK(worst.dbc <= -80.0);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

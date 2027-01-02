@@ -107,6 +107,9 @@ public:
     /// @brief Reset position to step 0.
     void reset() noexcept { position_ = 0; }
 
+    /// @brief Go to a step counted from step 0 over any number of cycles.
+    void setPosition(size_t position) noexcept { position_ = position % length_; }
+
     /// @brief Get current step position index (for UI playhead).
     [[nodiscard]] size_t currentStep() const noexcept { return position_; }
 

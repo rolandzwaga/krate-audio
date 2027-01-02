@@ -301,24 +301,37 @@ public:
     }
 
     /// @brief Apply a NoteExpression value to the voice with the given noteId.
+    /// A note that waits for a Hard-steal fade gets it when it starts: the voice
+    /// still sounds the note it replaces (RUI-F102).
     void setNoteExpression(int32_t noteId, uint32_t typeId, double value) noexcept {
-        RuinaeVoice* voice = findVoiceByNoteId(noteId);
-        if (!voice) return;
+        const int fading = voiceFadingForNoteId(noteId);
+        HardStealFade* queued = fading >= 0 ? &hardSteals_[static_cast<size_t>(fading)] : nullptr;
+        RuinaeVoice* voice = queued ? nullptr : findVoiceByNoteId(noteId);
+        if (!queued && !voice) return;
 
         // NoteExpressionTypeIDs: kVolumeTypeID=0, kPanTypeID=1,
         // kTuningTypeID=2, kBrightnessTypeID=5
         switch (typeId) {
-            case 2: // kTuningTypeID
+            case 2: { // kTuningTypeID
                 // VST3 tuning: 0.5 = center, range ±120 semitones
-                voice->setExpressionTuning(240.0f * (static_cast<float>(value) - 0.5f));
+                const float semitones = 240.0f * (static_cast<float>(value) - 0.5f);
+                if (queued) queued->tuning = semitones;
+                else voice->setExpressionTuning(semitones);
                 break;
-            case 0: // kVolumeTypeID
+            }
+            case 0: { // kVolumeTypeID
                 // VST3 volume: 0-1, mapped to 0-4x gain
-                voice->setExpressionVolume(static_cast<float>(value) * 4.0f);
+                const float gain = static_cast<float>(value) * 4.0f;
+                if (queued) queued->volume = gain;
+                else voice->setExpressionVolume(gain);
                 break;
-            case 5: // kBrightnessTypeID
-                voice->setExpressionBrightness(static_cast<float>(value));
+            }
+            case 5: { // kBrightnessTypeID
+                const auto brightness = static_cast<float>(value);
+                if (queued) queued->brightness = brightness;
+                else voice->setExpressionBrightness(brightness);
                 break;
+            }
             default:
                 break;
         }
@@ -870,12 +883,12 @@ public:
             const auto renderPiece = [&]() noexcept {
                 if (mode_ == VoiceMode::Poly) {
                     processBlockPoly(start, len, phase, heldMod_.voiceCutoff,
-                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceMorph,
                                      heldMod_.voiceTilt, heldMod_.voiceResonance,
                                      heldMod_.voiceFilterEnvAmt);
                 } else {
                     processBlockMono(start, len, phase, heldMod_.voiceCutoff,
-                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceMorph,
                                      heldMod_.voiceTilt, heldMod_.voiceResonance,
                                      heldMod_.voiceFilterEnvAmt);
                 }
@@ -958,8 +971,9 @@ public:
         for (auto& voice : voices_) { voice.setOscALevel(level); }
     }
 
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscAPhaseMode(mode); }
+    void setOscAStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscAStartPhase(cycles); }
     }
 
     void setOscBTuneSemitones(float semitones) noexcept {
@@ -977,8 +991,9 @@ public:
         for (auto& voice : voices_) { voice.setOscBLevel(level); }
     }
 
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscBPhaseMode(mode); }
+    void setOscBStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscBStartPhase(cycles); }
     }
 
     // --- Mixer ---
@@ -1248,13 +1263,17 @@ public:
         // every sounding voice, so the free-run rate must land in the base too.
         if (detail::isFinite(params.rateHz))
             baseTranceGateRateHz_ = std::clamp(params.rateHz, 0.1f, 100.0f);
-        for (auto& voice : voices_) { voice.setTranceGateParams(params); }
+        // The voices get the rate with that offset at once: a gate slowed by it would jump over steps in the time
+        // until the block loop puts it back (RUI-038).
+        TranceGateParams voiceParams = params;
+        voiceParams.rateHz = modulatedGateRate();
+        for (auto& voice : voices_) { voice.setTranceGateParams(voiceParams); }
     }
 
     void setTranceGateRate(float hz) noexcept {
         if (detail::isNaN(hz) || detail::isInf(hz)) return;
         baseTranceGateRateHz_ = std::clamp(hz, 0.1f, 100.0f);
-        for (auto& voice : voices_) { voice.setTranceGateRate(baseTranceGateRateHz_); }
+        for (auto& voice : voices_) { voice.setTranceGateRate(modulatedGateRate()); }
     }
 
     void setTranceGateStep(int index, float level) noexcept {
@@ -1749,17 +1768,32 @@ private:
     // Poly Mode Note Dispatch
     // =========================================================================
 
+    /// The sounding voice whose trance gate a note on voice @p target follows,
+    /// or -1 when no other voice sounds (RUI-F101). A voice in a Hard-steal fade
+    /// restarts its gate when the fade ends, so it is taken only when every
+    /// other voice fades too: a whole chord stolen at once stays together.
+    [[nodiscard]] int gateSyncSourceFor(size_t target) const noexcept {
+        int fading = -1;
+        for (size_t i = 0; i < polyphonyCount_; ++i) {
+            if (i == target || !voices_[i].isActive()) continue;
+            if (hardSteals_[i].remaining == 0) return static_cast<int>(i);
+            if (fading < 0) fading = static_cast<int>(i);
+        }
+        return fading;
+    }
+
+    /// The voice in a Hard-steal fade that the note with @p noteId waits for, or
+    /// -1. That voice already holds the id of its queued note.
+    [[nodiscard]] int voiceFadingForNoteId(int32_t noteId) const noexcept {
+        if (noteId < 0) return -1;
+        for (size_t i = 0; i < polyphonyCount_; ++i) {
+            if (hardSteals_[i].remaining > 0 && voices_[i].noteId() == noteId) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
     /// @return The voice the allocator started for @p note, or -1.
     int dispatchPolyNoteOn(uint8_t note, uint8_t velocity) noexcept {
-        // Find an active voice to sync trance gate from (before allocation changes state)
-        int syncSourceVoice = -1;
-        for (size_t i = 0; i < polyphonyCount_; ++i) {
-            if (voices_[i].isActive()) {
-                syncSourceVoice = static_cast<int>(i);
-                break;
-            }
-        }
-
         auto events = allocator_.noteOn(note, velocity);
         int started = -1;
 
@@ -1768,6 +1802,7 @@ private:
                 case VoiceEvent::Type::NoteOn: {
                     float vel = noteProcessor_.mapVelocity(
                         static_cast<int>(event.velocity)).amplitude;
+                    const int syncSourceVoice = gateSyncSourceFor(event.voiceIndex);
                     auto& steal = hardSteals_[event.voiceIndex];
                     if (steal.remaining > 0) {
                         // Hard steal: the note starts when the victim's fade ends
@@ -1775,12 +1810,15 @@ private:
                         steal.velocity = vel;
                         steal.syncSource = syncSourceVoice;
                         steal.released = false;
+                        // No expression of a note that waited before this one
+                        steal.tuning = 0.0f;
+                        steal.volume = 1.0f;
+                        steal.brightness = 0.5f;
                     } else {
                         float freq = noteProcessor_.getFrequency(event.note);
                         voices_[event.voiceIndex].noteOn(freq, vel);
                         // Sync new voice's trance gate to existing active voice
-                        if (syncSourceVoice >= 0 &&
-                            std::cmp_not_equal(syncSourceVoice, event.voiceIndex)) {
+                        if (syncSourceVoice >= 0) {
                             voices_[event.voiceIndex].syncTranceGateTo(
                                 voices_[static_cast<size_t>(syncSourceVoice)]);
                         }
@@ -1837,7 +1875,10 @@ private:
         voices_[i].noteOn(noteProcessor_.getFrequency(note), steal.velocity);
         voices_[i].setNoteId(noteId);
         voices_[i].setMidiNote(midiNote);
-        if (steal.syncSource >= 0 && std::cmp_not_equal(steal.syncSource, i) &&
+        voices_[i].setExpressionTuning(steal.tuning);
+        voices_[i].setExpressionVolume(steal.volume);
+        voices_[i].setExpressionBrightness(steal.brightness);
+        if (steal.syncSource >= 0 &&
             voices_[static_cast<size_t>(steal.syncSource)].isActive()) {
             voices_[i].syncTranceGateTo(voices_[static_cast<size_t>(steal.syncSource)]);
         }
@@ -2258,32 +2299,36 @@ private:
                 : from + offsetStep * static_cast<float>(cellPos);
             const float effectiveGain = std::clamp(
                 masterGainSmoother_.process() + offset * 2.0f, kMinMasterGain, kMaxMasterGain);
-            float l = mixL[s] * effectiveGain;
-            float r = mixR[s] * effectiveGain;
+            float sampleL = mixL[s] * effectiveGain;
+            float sampleR = mixR[s] * effectiveGain;
 
             // Step 12: Soft limiter (FR-030)
             // Uses threshold-based soft limiting: linear below 0.85,
             // tanh saturation above. Transparent for normal signals,
             // only compresses peaks that would otherwise clip.
             if (softLimitEnabled_) {
-                l = Sigmoid::softLimit(l);
-                r = Sigmoid::softLimit(r);
+                sampleL = Sigmoid::softLimit(sampleL);
+                sampleR = Sigmoid::softLimit(sampleR);
             }
 
             // Step 13: NaN/Inf flush (FR-031)
-            if (detail::isNaN(l) || detail::isInf(l)) l = 0.0f;
-            if (detail::isNaN(r) || detail::isInf(r)) r = 0.0f;
+            if (detail::isNaN(sampleL) || detail::isInf(sampleL)) sampleL = 0.0f;
+            if (detail::isNaN(sampleR) || detail::isInf(sampleR)) sampleR = 0.0f;
 
             // Step 14: Write to output
-            left[start + s] = l;
-            right[start + s] = r;
+            left[start + s] = sampleL;
+            right[start + s] = sampleR;
         }
+    }
+
+    /// @brief The free-run Trance Gate rate the voices play: the base plus the AllVoice offset of the running cell.
+    [[nodiscard]] float modulatedGateRate() const noexcept {
+        return std::clamp(baseTranceGateRateHz_ + heldMod_.voiceTranceGate * 50.0f, 0.1f, 100.0f);
     }
 
     void processBlockPoly(size_t start, size_t numSamples, size_t cellPhase,
                           float allVoiceFilterCutoffOffset,
                           float allVoiceMorphOffset,
-                          float allVoiceTranceGateOffset,
                           float allVoiceTiltOffset,
                           float allVoiceResonanceOffset,
                           float allVoiceFilterEnvAmtOffset) noexcept {
@@ -2321,9 +2366,7 @@ private:
             }
         }
         {
-            float modRate = std::clamp(
-                baseTranceGateRateHz_ + allVoiceTranceGateOffset * 50.0f,
-                0.1f, 100.0f);
+            const float modRate = modulatedGateRate();
             for (size_t i = 0; i < kMaxPolyphony; ++i) {
                 if (voices_[i].isActive()) voices_[i].setTranceGateRate(modRate);
             }
@@ -2446,7 +2489,6 @@ private:
     void processBlockMono(size_t blockStart, size_t numSamples, size_t gridPhase,
                           float allVoiceFilterCutoffOffset,
                           float allVoiceMorphOffset,
-                          float allVoiceTranceGateOffset,
                           float allVoiceTiltOffset,
                           float allVoiceResonanceOffset,
                           float allVoiceFilterEnvAmtOffset) noexcept {
@@ -2462,12 +2504,7 @@ private:
         }
         // The voice adds the offset to its smoothed base (BR-032).
         voices_[0].setMixPositionModOffset(allVoiceMorphOffset);
-        {
-            float modRate = std::clamp(
-                baseTranceGateRateHz_ + allVoiceTranceGateOffset * 50.0f,
-                0.1f, 100.0f);
-            voices_[0].setTranceGateRate(modRate);
-        }
+        voices_[0].setTranceGateRate(modulatedGateRate());
         {
             float modTilt = std::clamp(
                 voiceMixTilt_ + allVoiceTiltOffset * 24.0f,
@@ -2685,6 +2722,9 @@ private:
         float velocity{0.0f};     ///< queued note's mapped velocity
         int syncSource{-1};       ///< voice to sync the trance gate to, or -1
         bool released{false};     ///< the queued note was released during the fade
+        float tuning{0.0f};       ///< the queued note's expression, in the voice's units
+        float volume{1.0f};
+        float brightness{0.5f};
     };
     std::array<HardStealFade, kMaxPolyphony> hardSteals_{};
     size_t hardStealFadeSamples_{88};  ///< 2 ms; set in prepare()

@@ -21,7 +21,9 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 
@@ -40,8 +42,10 @@ static constexpr int kAuditionWaveformCount = 3;
 static constexpr size_t kAuditionVoiceCount = 8;
 /// The audition volume is the monitor's output gain: smoothed over 20 ms (block-rate ruling R3, BR-197).
 static constexpr float kAuditionVolumeSmoothMs = 20.0f;
-/// The polyphony gain rises over 5 ms when a voice ends (ruling R3's time for levels); it falls at once.
+/// The polyphony gain rises over 5 ms when a voice ends (ruling R3's time for levels); it falls over the attack of the
+/// new voice, so the sounding ones do not jump (GRA-042).
 static constexpr float kAuditionPolyRiseMs = 5.0f;
+static constexpr float kAuditionPolyFallMs = AuditionVoice::kAttackMs;
 
 class Processor : public Steinberg::Vst::AudioEffect
 {
@@ -88,6 +92,14 @@ public:
     void onNoteOff(Steinberg::int16 pitch) noexcept;
     /// The arp, the echoes, the MIDI output and the audition for the samples [offset, offset + n).
     void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+    /// The slicer's cut source: the host's loop wrap inside this call (HostTransport::wrapOffset, GRA-013).
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept
+    {
+        const std::size_t wrap = slicer_->transport().wrapOffset();
+        return (wrap > 0 && wrap >= from) ? wrap : SIZE_MAX;
+    }
+    /// The pattern restarts at the wrap: the slice that starts there begins at the loop start.
+    void onCut(std::size_t /*offset*/) noexcept { arpCore_.notifyTransportLoop(); }
     /// The first slice after activation (design 2.4): the audition volume smoother starts at the delivered volume.
     void snapToParameters() noexcept;
 
@@ -128,6 +140,10 @@ private:
     // emit a panic note-off for any sounding programmed note.
     int prevSourceMode_{0};  // 0 = Live (matches ArpeggiatorParams::sourceMode default)
 
+    /// NoteOffs the host's full event list refused, per pitch: the arp and the echoes count them as sent, so render()
+    /// sends them ahead of every new event. They outlive a setActive(): the host still waits for them (GRA-F202).
+    std::bitset<128> owedNoteOffs_{};
+
     // Set on setActive(false) when note-off obligations were recorded for the
     // first process() after reactivation to discharge; see setActive().
     bool pendingDeactivateFlush_{false};
@@ -160,9 +176,11 @@ private:
         std::span<const Krate::DSP::VoiceEvent> events) noexcept;
     /// Silence every audition voice and return the allocator to all-idle.
     void resetAuditionVoices() noexcept;
+    /// Release every audition voice that is not releasing yet.
+    void releaseAuditionVoices() noexcept;
     [[nodiscard]] bool anyAuditionVoiceActive() const noexcept;
     /// The audition gain, per sample (T3.24, BR-197): the user volume on a one-pole smoother and the 1/N polyphony
-    /// gain on a linear ramp that falls at once and rises over kAuditionPolyRiseMs.
+    /// gain on a linear ramp that falls over kAuditionPolyFallMs and rises over kAuditionPolyRiseMs.
     Krate::DSP::OnePoleSmoother volumeSmoother_{0.7f};
     Krate::DSP::LinearRamp polyRamp_{1.0f};
     /// Per segment: the sample at which each voice that ended inside it stopped (fixed capacity, the pool size).

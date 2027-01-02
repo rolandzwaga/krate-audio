@@ -727,9 +727,7 @@ Ruinae_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|centro
 Ruinae_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|onset_ms[19]  # unassigned
 Ruinae_BlockRate_Rate_dense-events_176k|dense-events|rate|176.4k vs 44.1k|peak_db  # BR-181 ruled 2026-12-02
 Ruinae_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|centroid_pct  # unassigned
-Ruinae_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|onset_ms[19]  # unassigned
 Ruinae_BlockRate_Rate_dense-events_192k|dense-events|rate|192k vs 44.1k|peak_db  # BR-181 ruled 2026-12-02
-Ruinae_BlockRate_Rate_dense-events_48k|dense-events|rate|48k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Rate_dense-events_88k|dense-events|rate|88.2k vs 44.1k|release_ms  # unassigned
@@ -762,10 +760,6 @@ Ruinae_BlockRate_Rate_fx-delay_192k|fx-delay-spectral|rate|192k vs 44.1k|release
 Ruinae_BlockRate_Rate_fx-delay_48k|fx-delay-spectral|rate|48k vs 44.1k|release_ms  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|band_distance_db  # BR-010, BR-048
 Ruinae_BlockRate_Rate_fx-delay_96k|fx-delay-spectral|rate|96k vs 44.1k|release_ms  # BR-010, BR-048
-Ruinae_BlockRate_Rate_fx-harmonizer_192k|fx-harmonizer-phasevocoder|rate|192k vs 44.1k|release_ms  # BR-045
-Ruinae_BlockRate_Rate_fx-harmonizer_192k|fx-harmonizer-pitchsync|rate|192k vs 44.1k|band_distance_db  # BR-045
-Ruinae_BlockRate_Rate_fx-harmonizer_48k|fx-harmonizer-phasevocoder|rate|48k vs 44.1k|release_ms  # BR-045 ruled 2026-12-02
-Ruinae_BlockRate_Rate_fx-harmonizer_96k|fx-harmonizer-phasevocoder|rate|96k vs 44.1k|release_ms  # BR-045
 Ruinae_BlockRate_Rate_misc_192k|voice-steal-soft|rate|192k vs 44.1k|peak_db  # unassigned
 Ruinae_BlockRate_Rate_modmatrix-chaos_176k|modmatrix-chaos|rate|176.4k vs 44.1k|band_distance_db  # BR-025, BR-047
 Ruinae_BlockRate_Rate_modmatrix-chaos_192k|modmatrix-chaos|rate|192k vs 44.1k|band_distance_db  # BR-025, BR-047

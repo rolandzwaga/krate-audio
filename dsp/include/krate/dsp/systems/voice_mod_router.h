@@ -96,6 +96,14 @@ public:
     /// @brief Clear the route smoothers (every route restarts from 0).
     void resetSmoothing() noexcept {
         smoothed_.fill(0.0f);
+        snapSmoothing_ = false;
+    }
+
+    /// @brief Let the next computeOffsets() put every route smoother on its
+    /// contribution, without a glide: for a note that starts from silence, so
+    /// it does not glide from the last note's values.
+    void snapSmoothingOnNextCompute() noexcept {
+        snapSmoothing_ = true;
     }
 
     // =========================================================================
@@ -161,6 +169,14 @@ public:
         smoothed_.fill(0.0f);
         coefficients_.fill(0.0f);
         routeCount_ = 0;
+    }
+
+    /// @brief Whether an active route with a non-zero amount targets @p dest.
+    [[nodiscard]] bool hasRouteTo(VoiceModDest dest) const noexcept {
+        for (size_t i = 0; i < kMaxRoutes; ++i) {
+            if (active_[i] && routes_[i].destination == dest && routes_[i].amount != 0.0f) return true;
+        }
+        return false;
     }
 
     /// @brief Get the number of active routes.
@@ -237,11 +253,13 @@ public:
             // One-pole smoothing; coefficient 0 (smoothMs 0) passes the
             // contribution through and keeps the state on it.
             float& state = smoothed_[i];
+            if (snapSmoothing_) state = contribution;
             state = detail::flushDenormal(
                 contribution + coefficients_[i] * (state - contribution));
 
             offsets_[destIdx] += state;
         }
+        snapSmoothing_ = false;
 
         // Sanitize all offsets: replace NaN/Inf with 0.0, flush denormals (FR-024)
         for (auto& offset : offsets_) {
@@ -323,6 +341,8 @@ private:
     /// Per-route smoother state (the smoothed contribution) and coefficient
     std::array<float, kMaxRoutes> smoothed_{};
     std::array<float, kMaxRoutes> coefficients_{};
+    /// The next computeOffsets() snaps the smoothers (snapSmoothingOnNextCompute())
+    bool snapSmoothing_{false};
 
     /// Sample rate the smoothers run at (set by prepare())
     double sampleRate_{44100.0};

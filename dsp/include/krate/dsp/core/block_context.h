@@ -78,6 +78,8 @@ struct BlockContext {
     int64_t transportPositionSamples = 0;  ///< Position in samples from song start
     double projectTimeMusic = 0.0;   ///< Musical position in quarter notes (PPQ)
     bool projectTimeMusicValid = false; ///< Whether projectTimeMusic is valid
+    double barPositionMusic = 0.0;   ///< Start of the host's current bar in quarter notes (PPQ)
+    bool barPositionMusicValid = false; ///< Whether barPositionMusic is valid (only with projectTimeMusicValid)
 
     // =========================================================================
     // Methods (FR-008)

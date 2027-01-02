@@ -25,7 +25,8 @@ const LOG_ROOT = A.logs || (CLOUD ? '/tmp/gradus-fix' : 'f:/tmp/gradus-fix')
 const CMAKE = CLOUD ? 'cmake' : '"C:/Program Files/CMake/bin/cmake.exe"'
 const BUILD_DIR = CLOUD ? 'build/linux-release' : 'build/windows-x64-release'
 const BUILD_ARGS = CLOUD ? '-j4' : '-m:4 /nr:false'
-const TIDY = CLOUD ? './tools/run-clang-tidy.sh --target <target> --build-dir build/linux-tidy --base' : 'pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base'
+const TIDY_SCOPE = "The user's rule: every line of our own code in the files it analyzes is clean, lines older than the batch included. Third-party code (the VST3 SDK in extern/) does not count and the script leaves it out. Repair old findings in a commit of their own, \"test(gradus): clang-tidy findings ...\" or \"style(gradus): ...\", without changing an assertion or the behaviour. A finding that is wrong gets a NOLINT with its reason: readability-redundant-inline-specifier on a function that is defaulted outside its class is one, and removing that inline breaks the link."
+const TIDY = CLOUD ? 'bash tools/run-clang-tidy.sh --target <target> --build-dir build/linux-tidy --base' : 'pwsh -NoProfile -File ./tools/run-clang-tidy.ps1 -Target <target> -BuildDir build/windows-ninja -Base'
 const GATE_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 const PROGRESS = `cd "${WT}" && node tools/audit-fix-progress.js`
 // The rounds of fixes, review and closing one batch may take.
@@ -90,11 +91,12 @@ const FIX_SCHEMA = {
 
 const REVIEW_SCHEMA = {
   type: 'object',
-  required: ['all_done', 'open', 'problems', 'summary'],
+  required: ['all_done', 'open', 'problems', 'decisions', 'summary'],
   properties: {
     all_done: { type: 'boolean', description: 'the all_done field the status command printed' },
     open: texts('"<task>: <missing>" for every task the status command calls open, verbatim; empty when none'),
     problems: texts('"<task>: <file:line> <problem>"; empty when every commit holds up'),
+    decisions: texts('"<task>: <file:line> <question>, recommended: <answer>"; empty when there is none'),
     summary: text('one line per task'),
   },
 }
@@ -124,7 +126,7 @@ The Gradus audit wrote a fix plan (${AUDIT}/fix-plan.md) and one brief per task 
 ${CLOUD ? `WHERE: a Linux cloud container (4 cores, GCC). Everything happens in ${WT}, on the branch ${BRANCH}. Start every command with  cd "${WT}" && . The briefs and the repository's notes name Windows paths and tools: use the commands given here instead. There is no WSL (GCC is the local compiler), no PowerShell, no pluginval and no Serena here. What only Windows or macOS can show is left out and named in your report.` : `WHERE: everything happens in ${WT}, a git worktree on the branch ${BRANCH} with its own build tree. Use ${WT.replace(/\//g, '\\')}\\ paths for Read / Edit / Write / Grep / Glob. The shell does not stay there: start every command with  cd "${WT}" &&  (or use  git -C "${WT}" ). Never edit, stage or build anything under ${MAIN}.`}`
 
 const RULES = `RULES:
-- One heavy job at a time. Every long command runs in the FOREGROUND (Bash timeout 600000), output redirected to a log under ${LOG_ROOT}/, then read the end of that log. A build that hits the timeout is run again with the same command: it carries on where it stopped. Never run_in_background, never sleep or poll, never a disk-wide search. Never anything that stops or restarts WSL: the user works in it.
+- One heavy job at a time. Every long command runs in the FOREGROUND (Bash timeout 600000), output redirected to a log under ${LOG_ROOT}/, then read the end of that log. A build that hits the timeout is run again with the same command: it carries on where it stopped. Never run_in_background, never sleep or poll, never a disk-wide search. When the tool itself moves a command to the background at its time limit, wait for it with  timeout 590 tail --pid=<its pid> -f /dev/null  and never start it a second time. Never anything that stops or restarts WSL: the user works in it.
 - New files with the Write tool, no heredocs. Helper scripts in Node.js. One git operation per command. Commit messages through a file and  git -C "${WT}" commit -F <file> . Never amend, never push, never git add -A, never reset a commit away. When a commit hook blocks, fix what it names; never work around it. Before a commit run  node tools/gen-symbols.js ,  node tools/gen-repo-map.js  and  node tools/gen-specs-index.js  when you added, renamed or removed a type or a file, and commit what changed with it.
 - Thresholds in a brief are final. Never relax one, weaken an assertion, shrink a workload or hide a test to get green. Nothing is removed (control, parameter, preset, feature) unless the brief says so and the user ruled on it. A recorded ruling is final.
 - Zero compiler warnings. An incremental build prints a file's warnings only once: fix them the moment you see them.
@@ -169,7 +171,7 @@ YOU WRITE THE FAILING TESTS OF THE NEXT BATCH. You do not fix anything.
 
 ${RULES}${NOTE}${feedback ? `\n\nAN EARLIER AGENT DID NOT FINISH THIS STEP: ${feedback}` : ''}`
 
-const gateCommand = (t, dir) => `cd "${WT}" && node tools/run-gate.js ${CLOUD ? `--bin ${BUILD_DIR}/bin/Release ` : ""}--base ${t.base} --filter ${GATE_FILTER} --out ${LOG_ROOT}/batch${t.batch}/${dir} <test programs>`
+const gateCommand = (t, dir) => `cd "${WT}" && node tools/run-gate.js ${CLOUD ? `--bin ${BUILD_DIR}/bin/Release --workers 4 --wallclock-workers 1 ` : ""}--base ${t.base} --filter ${GATE_FILTER} --out ${LOG_ROOT}/batch${t.batch}/${dir} <test programs>`
 
 const fixPrompt = (t, round, feedback) => `${CONTEXT}
 
@@ -181,7 +183,7 @@ ${round ? `2. THIS IS ROUND ${round + 1}. The batch came back with these problem
 4. NO BUILD BETWEEN TWO FIXES. Check for compile errors instead, in seconds:  cd "${WT}" && node tools/check-portability.js <changed .cpp> <one .cpp that includes each changed header> . Then commit this task alone: "fix(gradus): audit <task>, <title, shortened to fit 72 characters>", with one body line per finding id. One commit holds one task, and only its files. The separate commits are what makes a failure traceable.
    Exceptions: a task that changes tools/gradus_preset_generator.cpp builds and runs the generator ( ${CMAKE} --build ${BUILD_DIR} --config Release --target generate_gradus_presets -- ${BUILD_ARGS} ) so that its presets are in its commit; never edit a .vstpreset by hand. If a fix cannot be judged without running it, build and say why in deviations.
    A test is changed only when it is wrong, never to fit the code, in a commit of its own "test(gradus): <why>"; the reviewer sees every test that changed after it was red.
-5. After the last fix:  ${PROGRESS} green ${AUDIT} --out ${LOG_ROOT}/build  . It builds the test programs and runs every test of the batch. Then the other Gradus and engine tests:  ${gateCommand(t, 'gate')}  with the test programs gradus_tests and every dsp_..._tests that  ${PROGRESS} status ${AUDIT}  lists under "suites" (build those first). Leave ruinae_tests, other plugins, pluginval and clang-tidy to the closing agent.
+5. After the last fix:  ${PROGRESS} green ${AUDIT} --out ${LOG_ROOT}/build  . It builds the test programs and runs every test of the batch. Then the other Gradus and engine tests:  ${gateCommand(t, 'gate')}  with the test programs gradus_tests and every dsp_..._tests that  ${PROGRESS} status ${AUDIT}  lists under "suites" (build those first). Leave ruinae_tests, other plugins and pluginval to the closing agent. Then clang-tidy, now and not at the end, because a repair after the slow tests makes them run again: per target the batch touches (gradus, ruinae, dsp, shared, generators)  cd "${WT}" && ${TIDY} ${t.base}  .${CLOUD ? ' Run  cmake build/linux-tidy  first when the batch added files.' : ''}  Its suggested spelling must also compile with MSVC and Apple clang: a std::array or std::vector iterator is a pointer in none or only some of them, so never "auto *const" for one. ${TIDY_SCOPE}
 6. FAILURES: read the failing assertion against the commits of this batch and repair. If the cause is unclear, take out one fix at a time, newest first, without committing:  git -C "${WT}" revert --no-commit <sha> , build, run the failing case by name, then put everything back with  git -C "${WT}" restore --source=HEAD --staged --worktree -- . ":(exclude)${AUDIT}/progress.json"  (your checkout is clean before you start this). Repairs are commits "fix(gradus): audit <task>, follow-up: <what>". Collect several repairs before you build again.
 7. Finish with green on a clean checkout, exit 0: only a run on committed code counts.
 A TASK THAT CANNOT BE FINISHED (a threshold that cannot be met, a question only the user can answer): git revert its commit, tag its test cases [.][parked] in a commit "test(gradus): park <task>", then  ${PROGRESS} block ${AUDIT} --task <task> --reason "<the question or the measured numbers, and your recommended answer>"  ; do the same for tasks of this batch the command says need it. This is the only case in which a test may be hidden. The rest of the batch goes on.
@@ -202,7 +204,7 @@ You REVIEW batch ${t.batch} (${t.tasks.join(', ')}; base ${t.base}). You change 
    e. a changed shared function whose callers are not covered (quick check: grep -rlw <name> over dsp/ and plugins/); Ruinae behaviour that changes without a ruling;
    f. an allocation, lock, exception or I/O on the audio thread; a macOS fast-math trap (std::isnan, infinity constants, a truncating cast of musical time); a saved state that older versions or older presets cannot load;
    g. an obligation of a flag that was not met (PRESET-IMPACT is measured later, by the closing agent); a missing CHANGELOG line.
-   Report what is wrong, not what you would have written differently.
+   Report what is wrong, not what you would have written differently. What the briefs leave outside this batch and only the user can decide is no problem of the batch: it goes into decisions, never into problems, because every problem costs a repair round.
 
 The implementer reported, round by round:
 ${JSON.stringify(fixes, null, 1)}`
@@ -214,12 +216,12 @@ You CLOSE batch ${t.batch} (${t.tasks.join(', ')}; base ${t.base}): the slow che
 1.  ${PROGRESS} status ${AUDIT}  prints "suites": the test programs this batch can reach.
 ${t.preset_impact ? `2. PRESET PROBE, prepared before the build so that one build serves both: copy ${AUDIT}/probes/audit_audibility.cpp.txt and audit_accuracy.cpp.txt to plugins/gradus/tests/audit/audit_audibility.cpp and audit_accuracy.cpp, and add both to the gradus_tests sources in plugins/gradus/tests/CMakeLists.txt. They are hidden cases and are never committed. A call in them that this batch's fixes changed is adapted in the copy.` : '2. (No preset probe: no task of this batch changes a preset.)'}
 3. BUILD:  cd "${WT}" && ${CMAKE} --build ${BUILD_DIR} --config Release --target <suites> Gradus Ruinae -- ${BUILD_ARGS}  > ${LOG_ROOT}/batch${t.batch}/close-build.log 2>&1  (without Ruinae when neither dsp/ nor plugins/shared/ changed since the base). Then  node tools/check-build-warnings.js <that log>  : zero warnings.
-4. GATE, in one run with every suite:  ${gateCommand(t, 'close')}  > ${LOG_ROOT}/batch${t.batch}/gate.log 2>&1 . When dsp_systems_tests ran:  git -C "${WT}" checkout -- <changed files under specs/profundum-*/evidence/> .
+4. GATE, in one run with every suite. A GREEN RESULT IS FINAL: when this folder already holds a green gate log of this batch, run again only the suites that a commit after that log can reach ( node tools/affected-tests.js --base <newest commit that log tested>  shows them; a change in tools/*.sh, tools/*.js or .claude/ reaches no suite), and give every other suite to step 9 as  --skip-suite "<suite>=green at <commit> in <log>; later commits change only <files>" . Never do that for a suite that was not green or that a later commit reaches. The command:  ${gateCommand(t, 'close')}  > ${LOG_ROOT}/batch${t.batch}/gate.log 2>&1 . When dsp_systems_tests ran:  git -C "${WT}" checkout -- <changed files under specs/profundum-*/evidence/> .
 ${CLOUD ? `5. VALIDATOR (pluginval does not exist here):  ${BUILD_DIR}/bin/Release/validator ${BUILD_DIR}/VST3/Release/Gradus.vst3  > ${LOG_ROOT}/batch${t.batch}/validator.log 2>&1 ; the same for Ruinae.vst3 into validator-ruinae.log when it was built. The result line must say 0 tests failed. Report it in the field pluginval, as the validator's.` : `5. PLUGINVAL:  ${MAIN}/tools/pluginval.exe --strictness-level 5 --validate "${WT}/${BUILD_DIR}/VST3/Release/Gradus.vst3"  > ${LOG_ROOT}/batch${t.batch}/pluginval.log 2>&1 ; the same for Ruinae.vst3 into pluginval-ruinae.log when it was built. The exit code is the verdict.`}
-6. CLANG-TIDY, per target the batch touches (gradus, dsp, shared, generators):  cd "${WT}" && ${TIDY} ${t.base}  . It analyzes what the batch changed. ${CLOUD ? 'When new files are missing from its database:  cmake build/linux-tidy  once.' : 'Reconfigure the ninja preset once when new files are missing from its database.'} Zero errors, zero warnings (findings in the two probe files do not count).
+6. CLANG-TIDY, per target the batch touches (gradus, ruinae, dsp, shared, generators):  cd "${WT}" && ${TIDY} ${t.base}  . It analyzes what the batch changed. ${CLOUD ? 'When new files are missing from its database:  cmake build/linux-tidy  once.' : 'Reconfigure the ninja preset once when new files are missing from its database.'} Zero errors, zero warnings (findings in the two probe files do not count). ${TIDY_SCOPE}
 7. GENERATED FILES:  node tools/gen-repo-map.js --check ,  node tools/gen-symbols.js --check ,  node tools/gen-specs-index.js --check  (run them after the probe files are gone).
-${t.preset_impact ? `8. PRESET TABLE. Create ${LOG_ROOT}/presets/batch${t.batch}/ and run with the environment variable KRATE_PROBE_OUT set to it, each in its own process:  ${BUILD_DIR}/bin/Release/gradus_tests${CLOUD ? '' : '.exe'} "audit_audibility presets 0"  to  "... presets 4" , and  "audit_accuracy B3 factory presets" . BEFORE = the newest earlier folder ${LOG_ROOT}/presets/batch<M>/ ; when there is none, the audit's own ${AUDIT}/probes/audit_audibility-presets.csv and audit_accuracy-B3-factory-presets.csv. Compare per preset, with a small Node script in ${LOG_ROOT}/ : notes, pitches, minPitch, maxPitch, velMean, lenMeanMs, maxPoly, hang, and pitches_for_ever. List every preset that changed, before -> after, and the task of this batch that explains it. A change no task explains is a problem. Then remove plugins/gradus/tests/audit/ and restore the file with  git -C "${WT}" checkout -- plugins/gradus/tests/CMakeLists.txt .` : '8. preset_table: "not measured: no PRESET-IMPACT task".'}
-9. When everything is green and  git -C "${WT}" status --porcelain  shows nothing but ${AUDIT}/progress.json:  ${PROGRESS} close ${AUDIT} --gate ${LOG_ROOT}/batch${t.batch}/gate.log ${CLOUD ? '--validator' : '--pluginval'} ${LOG_ROOT}/batch${t.batch}/${CLOUD ? 'validator' : 'pluginval'}.log  . It checks the logs itself and refuses when a task is open or a suite is not covered: then return closed=false with its problems. Only for a suite that does not exist on this machine, add  --skip-suite "<suite>=<reason>"  and report it. After it exits 0, commit ${AUDIT}/progress.json : "chore(gradus): audit batch ${t.batch} closed".
+${t.preset_impact ? `8. PRESET TABLE. Create ${LOG_ROOT}/presets/batch${t.batch}/ and run with the environment variable KRATE_PROBE_OUT set to it, each in its own process:  ${BUILD_DIR}/bin/Release/gradus_tests${CLOUD ? '' : '.exe'} "audit_audibility presets 0"  to  "... presets 4" , and  "audit_accuracy B3 factory presets" . BEFORE = the newest earlier folder ${LOG_ROOT}/presets/batch<M>/ ; when there is none, the audit's own ${AUDIT}/probes/audit_audibility-presets.csv and audit_accuracy-B3-factory-presets.csv. Compare per preset, with a small Node script in ${LOG_ROOT}/ : notes, pitches, minPitch, maxPitch, velMean, lenMeanMs, maxPoly, hang, and pitches_for_ever. List every preset that changed, before -> after, and the task of this batch that explains it. A change no task explains is a problem. Then remove plugins/gradus/tests/audit/ and restore the file with  git -C "${WT}" checkout -- plugins/gradus/tests/CMakeLists.txt . After the probe files are gone, build gradus_tests once more and check that log for warnings too: the probe files change how test files are grouped for the compiler.` : '8. preset_table: "not measured: no PRESET-IMPACT task".'}
+9. When everything is green and  git -C "${WT}" status --porcelain  shows nothing but ${AUDIT}/progress.json:  ${PROGRESS} close ${AUDIT} --gate ${LOG_ROOT}/batch${t.batch}/gate.log ${CLOUD ? '--validator' : '--pluginval'} ${LOG_ROOT}/batch${t.batch}/${CLOUD ? 'validator' : 'pluginval'}.log  . It checks the logs itself and refuses when a task is open or a suite is not covered: then return closed=false with its problems. For a suite that does not exist on this machine, too, add  --skip-suite "<suite>=<reason>"  and report it. After it exits 0, commit ${AUDIT}/progress.json : "chore(gradus): audit batch ${t.batch} closed".
 
 ${RULES}`
 
@@ -255,6 +257,7 @@ async function finishBatch(t) {
   const fixes = []
   let problems = []
   let reviewed = false
+  let decisions = []
   const listed = () => (problems.length ? `- ${problems.join('\n- ')}` : '')
   for (const [round, { model, phase: phaseName }] of ROUNDS.entries()) {
     const tag = `b${t.batch}:r${round + 1}`
@@ -272,14 +275,15 @@ async function finishBatch(t) {
       continue
     }
     reviewed = true
+    decisions = [...new Set([...decisions, ...(review.decisions || [])])]
     problems = [...review.open, ...review.problems]
     if (!problems.length && !review.all_done) problems = ['the status command does not call every task done']
     if (problems.length) continue
     const close = await ask(closePrompt(t), `close:${tag}`, 'Close', 'sonnet', CLOSE_SCHEMA)
-    if (close && close.closed) return { closed: true, rounds: round + 1, fixes, close }
+    if (close && close.closed) return { closed: true, rounds: round + 1, fixes, close, decisions }
     problems = close && close.problems.length ? close.problems : ['the closing agent did not close the batch: see what it left uncommitted']
   }
-  return { closed: false, problems, fixes }
+  return { closed: false, problems, fixes, decisions }
 }
 
 for (let i = 0; i < BATCHES; i++) {
@@ -291,7 +295,7 @@ for (let i = 0; i < BATCHES; i++) {
   if (closed.some(c => c.batch === t.batch)) return report(`batch ${t.batch} was reported as closed, but the script still calls it open`)
   log(`Batch ${t.batch}: ${t.tasks.join(', ')}`)
   const r = await finishBatch(t)
-  if (!r.closed) return report(`batch ${t.batch} (${t.tasks.join(', ')}) is not finished after ${ROUNDS.length} rounds`, { open_batch: t.batch, problems: r.problems, blocked: r.fixes.flatMap(f => f.blocked) })
+  if (!r.closed) return report(`batch ${t.batch} (${t.tasks.join(', ')}) is not finished after ${ROUNDS.length} rounds`, { open_batch: t.batch, problems: r.problems, decisions: r.decisions, blocked: r.fixes.flatMap(f => f.blocked) })
   closed.push({
     batch: t.batch,
     tasks: t.tasks,
@@ -300,6 +304,7 @@ for (let i = 0; i < BATCHES; i++) {
     passes_before: t.passes_before,
     commits: r.fixes.flatMap(f => f.commits),
     rounds: r.rounds,
+    decisions: r.decisions,
     deviations: r.fixes.map(f => f.deviations),
     outside_record: r.fixes.map(f => f.outside_record),
     gate_line: r.close.gate_line,

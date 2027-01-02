@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 #include <numeric>
 #include <utility>
 #include <vector>
@@ -51,7 +52,7 @@ void fillSine(float* buffer, size_t numSamples, float frequency, double sampleRa
               float amplitude = 1.0f) {
     for (size_t i = 0; i < numSamples; ++i) {
         buffer[i] = amplitude * std::sin(
-            2.0f * 3.14159265358979323846f * frequency * static_cast<float>(i)
+            2.0f * std::numbers::pi_v<float> * frequency * static_cast<float>(i)
             / static_cast<float>(sampleRate));
     }
 }
@@ -256,13 +257,13 @@ TEST_CASE("RuinaeEffectsChain FR-005: fixed processing order (delay -> reverb)",
 
     chain.processBlock(left.data(), right.data(), kLen);
 
-    const size_t latency = chain.getLatencySamples();  // 1024
+    const size_t latency = RuinaeEffectsChain::getLatencySamples();  // 1024
     const size_t delayOffset = static_cast<size_t>(200.0 * kSampleRate / 1000.0);
 
     // Measure energy in early region (latency to latency+4000)
     // This is BEFORE the delay time of 8820 samples
     float earlyEnergy = 0.0f;
-    for (size_t i = latency; i < latency + 4000 && i < kLen; ++i) {
+    for (size_t i = latency; i < latency + 4000; ++i) {
         earlyEnergy += left[i] * left[i];
     }
 
@@ -541,8 +542,10 @@ TEST_CASE("RuinaeEffectsChain FR-022: reverb processes delay output not dry inpu
     // Process same impulse through both. Need buffer larger than the
     // delay time (100ms = 4410) to capture the delayed output.
     constexpr size_t kLen = 16384;
-    std::vector<float> left1(kLen, 0.0f), right1(kLen, 0.0f);
-    std::vector<float> left2(kLen, 0.0f), right2(kLen, 0.0f);
+    std::vector<float> left1(kLen, 0.0f);
+    std::vector<float> right1(kLen, 0.0f);
+    std::vector<float> left2(kLen, 0.0f);
+    std::vector<float> right2(kLen, 0.0f);
     left1[0] = 1.0f; right1[0] = 1.0f;
     left2[0] = 1.0f; right2[0] = 1.0f;
 
@@ -845,7 +848,7 @@ TEST_CASE("RuinaeEffectsChain SC-002: crossfade produces no discontinuities",
         std::vector<float> outputR(kTotalSamples);
         for (size_t i = 0; i < kTotalSamples; ++i) {
             float sample = 0.5f * std::sin(
-                2.0f * 3.14159265358979323846f * 440.0f
+                2.0f * std::numbers::pi_v<float> * 440.0f
                 * static_cast<float>(i) / static_cast<float>(kSampleRate));
             outputL[i] = sample;
             outputR[i] = sample;
@@ -970,7 +973,7 @@ TEST_CASE("RuinaeEffectsChain SC-008: 10 consecutive type switches click-free",
     std::vector<float> outputR(kTotalSamples);
     for (size_t i = 0; i < kTotalSamples; ++i) {
         float sample = 0.5f * std::sin(
-            2.0f * 3.14159265358979323846f * 440.0f
+            2.0f * std::numbers::pi_v<float> * 440.0f
             * static_cast<float>(i) / static_cast<float>(kSampleRate));
         outputL[i] = sample;
         outputR[i] = sample;
@@ -1158,7 +1161,7 @@ size_t echoOnsetSample(RuinaeDelayType type, double sampleRate, float timeMs) {
     if (type == RuinaeDelayType::Spectral) {
         const auto burstLen = static_cast<size_t>(0.025 * sampleRate);
         for (size_t i = 0; i < burstLen; ++i) {
-            const float v = 0.5f * std::sin(2.0f * 3.14159265358979323846f * 880.0f
+            const float v = 0.5f * std::sin(2.0f * std::numbers::pi_v<float> * 880.0f
                                              * static_cast<float>(i) / static_cast<float>(sampleRate));
             left[i] = v;
             right[i] = v;
@@ -1207,7 +1210,7 @@ TEST_CASE("RuinaeEffectsChain_Echo_ArrivesAtSetDelayTime", "[ruinae-fx][delay][t
         // set time), so its first echo arrives one FFT size late: 250 ms + fftSize, +/- 1 hop
         // at the default FFT size (1024 -> hop 512). T5.2, ruling R14 (c): the lateness is the
         // 44.1 kHz one (fftSize samples there) in ms at every rate.
-        check(RuinaeDelayType::Spectral, static_cast<double>(SpectralDelay::kDefaultFFTSize / 2),
+        check(RuinaeDelayType::Spectral, static_cast<double>(SpectralDelay::kDefaultFFTSize) / 2.0,
               static_cast<double>(referenceScaledSamples(
                   static_cast<double>(SpectralDelay::kDefaultFFTSize), sampleRate)));
     }
@@ -1317,7 +1320,7 @@ namespace {
 void addBlip(std::vector<float>& buffer, size_t startSample) {
     const auto len = static_cast<size_t>(0.02 * kSampleRate);
     for (size_t i = 0; i < len && startSample + i < buffer.size(); ++i) {
-        buffer[startSample + i] += 0.5f * std::sin(2.0f * 3.14159265358979323846f * 880.0f
+        buffer[startSample + i] += 0.5f * std::sin(2.0f * std::numbers::pi_v<float> * 880.0f
                                                    * static_cast<float>(i) / static_cast<float>(kSampleRate));
     }
 }
@@ -1655,7 +1658,7 @@ TEST_CASE("RuinaeEffectsChain FR-028: all runtime methods are noexcept",
     static_assert(noexcept(chain.setDelayMix(0.0f)));
     static_assert(noexcept(chain.setDelayTempo(120.0)));
     static_assert(noexcept(chain.getActiveDelayType()));
-    static_assert(noexcept(chain.getLatencySamples()));
+    static_assert(noexcept(RuinaeEffectsChain::getLatencySamples()));
     REQUIRE(true);
 }
 
@@ -1746,14 +1749,16 @@ TEST_CASE("RuinaeEffectsChain phaser modifies signal after prepare+reset",
     // Generate a harmonically rich signal (sum of harmonics = pseudo-sawtooth)
     // Buffer must be large enough for settling + analysis window
     constexpr size_t kLen = 16384;
-    std::vector<float> left(kLen), right(kLen);
-    std::vector<float> origLeft(kLen), origRight(kLen);
+    std::vector<float> left(kLen);
+    std::vector<float> right(kLen);
+    std::vector<float> origLeft(kLen);
+    std::vector<float> origRight(kLen);
     // Sum first 10 harmonics of 220 Hz for rich spectral content
     for (int h = 1; h <= 10; ++h) {
         float amp = 1.0f / static_cast<float>(h);
         for (size_t i = 0; i < kLen; ++i) {
             float val = amp * std::sin(
-                2.0f * 3.14159265358979323846f * 220.0f * static_cast<float>(h)
+                2.0f * std::numbers::pi_v<float> * 220.0f * static_cast<float>(h)
                 * static_cast<float>(i) / static_cast<float>(kSampleRate));
             left[i] += val;
             right[i] += val;
@@ -1766,7 +1771,7 @@ TEST_CASE("RuinaeEffectsChain phaser modifies signal after prepare+reset",
     chain.processBlock(left.data(), right.data(), kLen);
 
     // Skip first samples (settling; the chain reports latency 0)
-    size_t latency = chain.getLatencySamples();
+    size_t latency = RuinaeEffectsChain::getLatencySamples();
     size_t start = latency + 1024;
     REQUIRE(start < kLen);
 
@@ -1832,7 +1837,7 @@ TEST_CASE("RuinaeEffectsChain: enabled delay and reverb still process after rese
     chain.processBlock(left.data(), right.data(), kLen);
 
     if (measureDelay) {
-        const size_t echoAt = chain.getLatencySamples()
+        const size_t echoAt = RuinaeEffectsChain::getLatencySamples()
             + static_cast<size_t>(kDelayMs * kSampleRate / 1000.0);
         REQUIRE(echoAt + 256 < kLen);
         const float wetPeak = peakAbsolute(left.data() + echoAt - 256, 512);
@@ -1947,9 +1952,10 @@ TEST_CASE("Effects chain: harmonizer enable produces no click artifact",
     constexpr size_t kTotalSamples = kTotalBlocks * kBlock;
     constexpr float kFreq = 440.0f;
     constexpr float kSR = static_cast<float>(kSampleRate);
-    const float phaseInc = 2.0f * 3.14159265358979323846f * kFreq / kSR;
+    const float phaseInc = 2.0f * std::numbers::pi_v<float> * kFreq / kSR;
 
-    std::vector<float> inputL(kTotalSamples), inputR(kTotalSamples);
+    std::vector<float> inputL(kTotalSamples);
+    std::vector<float> inputR(kTotalSamples);
     for (size_t i = 0; i < kTotalSamples; ++i) {
         float phase = phaseInc * static_cast<float>(i);
         inputL[i] = 0.5f * std::sin(phase);
@@ -1957,7 +1963,8 @@ TEST_CASE("Effects chain: harmonizer enable produces no click artifact",
     }
 
     // Process settle blocks (harmonizer disabled, continuous input)
-    std::vector<float> outL(kTotalSamples), outR(kTotalSamples);
+    std::vector<float> outL(kTotalSamples);
+    std::vector<float> outR(kTotalSamples);
     size_t pos = 0;
     for (size_t b = 0; b < kSettleBlocks; ++b) {
         std::copy(inputL.begin() + static_cast<std::ptrdiff_t>(pos),
@@ -2042,9 +2049,10 @@ TEST_CASE("Effects chain: harmonizer disable produces no click artifact",
     constexpr size_t kTotalSamples = kTotalBlocks * kBlock;
     constexpr float kFreq = 440.0f;
     constexpr float kSR = static_cast<float>(kSampleRate);
-    const float phaseInc = 2.0f * 3.14159265358979323846f * kFreq / kSR;
+    const float phaseInc = 2.0f * std::numbers::pi_v<float> * kFreq / kSR;
 
-    std::vector<float> inputL(kTotalSamples), inputR(kTotalSamples);
+    std::vector<float> inputL(kTotalSamples);
+    std::vector<float> inputR(kTotalSamples);
     for (size_t i = 0; i < kTotalSamples; ++i) {
         float phase = phaseInc * static_cast<float>(i);
         inputL[i] = 0.5f * std::sin(phase);
@@ -2052,7 +2060,8 @@ TEST_CASE("Effects chain: harmonizer disable produces no click artifact",
     }
 
     // Process settle blocks (harmonizer enabled, continuous input)
-    std::vector<float> outL(kTotalSamples), outR(kTotalSamples);
+    std::vector<float> outL(kTotalSamples);
+    std::vector<float> outR(kTotalSamples);
     size_t pos = 0;
     for (size_t b = 0; b < kSettleBlocks; ++b) {
         std::copy(inputL.begin() + static_cast<std::ptrdiff_t>(pos),
@@ -2132,7 +2141,8 @@ TEST_CASE("Effects chain: harmonizer wet output level diagnostic",
 
     // Generate a continuous 440Hz sine at 0.5 amplitude as the test signal
     const size_t totalSamples = kTotalBlocks * kBlock;
-    std::vector<float> sineL(totalSamples), sineR(totalSamples);
+    std::vector<float> sineL(totalSamples);
+    std::vector<float> sineR(totalSamples);
     fillSine(sineL.data(), totalSamples, 440.0f, kSR, 0.5f);
     fillSine(sineR.data(), totalSamples, 440.0f, kSR, 0.5f);
 
@@ -2918,7 +2928,7 @@ std::pair<size_t, size_t> firstEchoSample(RuinaeDelayType type, float timeMs) {
             break;
         }
     }
-    return {onset, chain.getLatencySamples()};
+    return {onset, RuinaeEffectsChain::getLatencySamples()};
 }
 
 } // anonymous namespace
@@ -2954,7 +2964,7 @@ TEST_CASE("Delay time 3000 ms is honoured by every delay type", "[ruinae-fx][del
         const double expected = timeSamples - 1000.0 * kSampleRate / 1000.0;
         INFO("Spectral: echo at 3000 ms set at sample " << onset << ", at 1000 ms set at sample "
              << onset1000 << ": " << spacing * 1000.0 / kSampleRate << " ms apart, expected 2000 ms +/- 1 hop");
-        REQUIRE(std::abs(spacing - expected) <= static_cast<double>(SpectralDelay::kDefaultFFTSize / 2));
+        REQUIRE(std::abs(spacing - expected) <= static_cast<double>(SpectralDelay::kDefaultFFTSize) / 2.0);
     }
 }
 
@@ -3234,7 +3244,7 @@ std::vector<float> renderBr179(RuinaeEffectsChain& chain, const Br179Scenario& s
         const size_t n = std::min(blockSize, total - start);
         for (size_t i = 0; i < n; ++i) {
             const size_t k = start + i;
-            const float x = k < burst ? 0.5f * std::sin(2.0f * 3.14159265358979323846f * 440.0f *
+            const float x = k < burst ? 0.5f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f *
                                                         static_cast<float>(static_cast<double>(k) / sampleRate))
                                       : 0.0f;
             left[i] = x;
@@ -3306,6 +3316,98 @@ TEST_CASE("RuinaeEffectsChain: prepare after use renders like a fresh chain (BR-
     }
     SECTION("Digital with the reverb on") {
         check({.type = RuinaeDelayType::Digital, .reverb = true}, 120.0);
+    }
+}
+
+// RUI-006: every enabled tape head fed the full Feedback back into the one delay line, so the loop gain was the
+// sum of the heads (3 x Feedback at the default heads): the delay built up to a drone at the default 40 %. Feedback
+// is the loop gain of all heads together, as in the other delay types, and above 100 % it still self-oscillates.
+TEST_CASE("RuinaeEffectsChain_TapeFeedback_DecaysAtDefault", "[ruinae-fx][delay][tape]") {
+    constexpr double kRate = 48000.0;
+    constexpr size_t kBlock = 64;
+
+    struct Level {
+        float earlyDb = 0.0f;  // RMS over 1-2 s
+        float lateDb = 0.0f;   // RMS over 10-11 s
+    };
+    // A 0.3 s noise burst, then silence, through the 250 ms tape delay at mix 1.
+    const auto render = [&](const auto& configure) {
+        RuinaeEffectsChain chain;
+        chain.prepare(kRate, kBlock);
+        chain.setDelayTypeDirect(RuinaeDelayType::Tape);
+        chain.setDelayEnabled(true);
+        chain.setDelayTime(250.0f);
+        chain.setDelayMix(1.0f);
+        for (size_t head = 0; head < 3; ++head) {
+            chain.setDelayTapeHeadEnabled(head, true);
+            chain.setDelayTapeHeadLevel(head, 0.0f);
+        }
+        configure(chain);
+
+        const auto total = static_cast<size_t>(11.0 * kRate);
+        const auto burst = static_cast<size_t>(0.3 * kRate);
+        std::vector<float> left(total, 0.0f);
+        Xorshift32 rng(20270101u);
+        for (size_t i = 0; i < burst; ++i) left[i] = 0.25f * rng.nextFloat();
+        std::vector<float> right = left;
+        for (size_t pos = 0; pos < total; pos += kBlock)
+            chain.processBlock(left.data() + pos, right.data() + pos, std::min(kBlock, total - pos));
+        REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Tape);
+
+        const auto second = static_cast<size_t>(kRate);
+        Level level;
+        level.earlyDb = linearToDbFS(calculateRMS(left.data() + second, second));
+        level.lateDb = linearToDbFS(calculateRMS(left.data() + 10 * second, second));
+        return level;
+    };
+
+    SECTION("below 100 % the echoes decay") {
+        for (const float feedback : {0.4f, 0.5f, 0.8f}) {
+            const Level level = render([feedback](RuinaeEffectsChain& c) { c.setDelayFeedback(feedback); });
+            INFO("feedback " << feedback << ": " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                             << " dBFS at 10-11 s");
+            CHECK(level.earlyDb > -60.0f);  // there are echoes to decay
+            CHECK(level.lateDb <= level.earlyDb - 6.0f);
+        }
+    }
+
+    SECTION("head levels set after the feedback count into the loop gain") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayFeedback(0.8f);
+            for (size_t head = 0; head < 3; ++head) c.setDelayTapeHeadLevel(head, 6.0f);
+        });
+        INFO("heads at +6 dB, feedback 0.8: " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                                              << " dBFS at 10-11 s");
+        CHECK(level.lateDb <= level.earlyDb - 6.0f);
+    }
+
+    SECTION("a head switched on after the feedback counts into the loop gain") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayTapeHeadEnabled(1, false);
+            c.setDelayTapeHeadEnabled(2, false);
+            c.setDelayFeedback(0.8f);
+            c.setDelayTapeHeadEnabled(1, true);
+            c.setDelayTapeHeadEnabled(2, true);
+        });
+        INFO("heads 2 and 3 switched on, feedback 0.8: " << level.earlyDb << " dBFS at 1-2 s, " << level.lateDb
+                                                         << " dBFS at 10-11 s");
+        CHECK(level.lateDb <= level.earlyDb - 6.0f);
+    }
+
+    SECTION("at 120 % it still self-oscillates") {
+        const Level level = render([](RuinaeEffectsChain& c) { c.setDelayFeedback(1.2f); });
+        INFO("feedback 1.2: " << level.lateDb << " dBFS at 10-11 s");
+        CHECK(level.lateDb > -40.0f);
+    }
+
+    SECTION("a single head at 120 % still self-oscillates") {
+        const Level level = render([](RuinaeEffectsChain& c) {
+            c.setDelayFeedback(1.2f);
+            c.setDelayTapeHeadEnabled(1, false);
+            c.setDelayTapeHeadEnabled(2, false);
+        });
+        INFO("one head, feedback 1.2: " << level.lateDb << " dBFS at 10-11 s");
+        CHECK(level.lateDb > -40.0f);
     }
 }
 

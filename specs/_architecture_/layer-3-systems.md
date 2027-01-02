@@ -1614,6 +1614,7 @@ class SelectableOscillator {
 
     // Parameters
     void setFrequency(float hz) noexcept;
+    void setStartPhase(double cycles) noexcept;  // start a note at a phase; only while silent
 
     // Processing
     void processBlock(float* output, size_t numSamples) noexcept;
@@ -1625,6 +1626,7 @@ class SelectableOscillator {
 - Lazy initialization: starts with std::monostate, constructs active type on setType()
 - Type switch same-type is no-op (allocation-free)
 - Phase mode: Reset (default) or Continuous across type switches
+- Start phase (`OscillatorSlot::setStartPhase`, an empty default): PolyBLEP, Wavetable, Phase Distortion, Sync, Additive
 - processBlock before prepare produces silence
 - NaN/Inf frequency inputs silently ignored
 - All 10 types produce non-zero output at 440 Hz (RMS > -60 dBFS)

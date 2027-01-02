@@ -7,6 +7,7 @@
 #include "pluginterfaces/base/ustring.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
+#include <krate/dsp/core/db_utils.h>
 #include "base/source/fstreamer.h"
 #include <algorithm>
 #include <atomic>
@@ -770,6 +771,20 @@ inline constexpr LoadedFloat kPingPongWidth{.lo = 0.0f, .hi = 200.0f, .def = 100
 inline constexpr LoadedFloat kPingPongModDepth{.lo = 0.0f, .hi = 1.0f, .def = 0.0f};
 inline constexpr LoadedFloat kPingPongModRateHz{.lo = 0.1f, .hi = 10.0f, .def = 1.0f};
 } // namespace DelayLoad
+
+/// Gives a Tape state saved before v10 the Feedback that keeps its tail (RUI-006, ruling of 2027-01-01). Before
+/// v10 every enabled head fed the whole Feedback back, so the loop gain was Feedback x the sum of the head gains;
+/// since v10 Feedback is the loop gain (RuinaeEffectsChain::updateTapeFeedback divides by max(1, that sum)).
+/// Clamped to the parameter's 1.2, so a loop that ran away harder than that still runs away, more gently.
+inline void migratePreV10TapeFeedback(RuinaeDelayParams& params) noexcept {
+    constexpr auto relaxed = std::memory_order_relaxed;
+    if (params.type.load(relaxed) != 1) return; // RuinaeDelayType::Tape
+    float headGains = 0.0f;
+    if (params.tapeHead1Enabled.load(relaxed)) headGains += Krate::DSP::dbToGain(params.tapeHead1Level.load(relaxed));
+    if (params.tapeHead2Enabled.load(relaxed)) headGains += Krate::DSP::dbToGain(params.tapeHead2Level.load(relaxed));
+    if (params.tapeHead3Enabled.load(relaxed)) headGains += Krate::DSP::dbToGain(params.tapeHead3Level.load(relaxed));
+    params.feedback.store(std::min(params.feedback.load(relaxed) * std::max(1.0f, headGains), 1.2f), relaxed);
+}
 
 inline bool loadDelayParams(RuinaeDelayParams& params, Steinberg::IBStreamer& streamer) {
     Steinberg::int32 iv = 0; float fv = 0.0f;

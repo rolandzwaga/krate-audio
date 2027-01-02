@@ -181,13 +181,17 @@ public:
 
     /// @brief Set the filter mode for process() output.
     ///
-    /// Does not affect processMulti() which always returns all four basic outputs.
+    /// Does not affect processMulti() which always returns all four basic outputs
+    /// (but in the gain modes, Peak and the shelves, the gain moves its cutoff or Q).
     ///
     /// @param mode Filter response type
     /// @see SVFMode for available modes
     void setMode(SVFMode mode) noexcept {
+        const bool gainMode = isGainMode(mode_) || isGainMode(mode);
         mode_ = mode;
-        if (smoothingEnabled_) {
+        if (gainMode) {
+            refreshGainMode();
+        } else if (smoothingEnabled_) {
             computeMixTargets();
         } else {
             updateMixCoefficients();
@@ -204,7 +208,7 @@ public:
     void setCutoff(float hz) noexcept {
         cutoffHz_ = clampCutoff(hz);
         if (smoothingEnabled_) {
-            gTarget_ = computeG(cutoffHz_);
+            gTarget_ = modeG();
         } else {
             updateCoefficients();
             gTarget_ = g_;
@@ -221,7 +225,7 @@ public:
     void setResonance(float q) noexcept {
         q_ = clampQ(q);
         if (smoothingEnabled_) {
-            kTarget_ = 1.0f / q_;
+            kTarget_ = modeK();
             computeMixTargets();  // the mix follows the target resonance
         } else {
             updateCoefficients();
@@ -263,8 +267,10 @@ public:
         gainDb_ = clampGainDb(dB);
         // FR-008: Calculate A immediately
         A_ = detail::constexprPow10(gainDb_ / 40.0f);
-        if (smoothingEnabled_) {
-            computeMixTargets();  // Smooth transition for shelf/peak modes
+        if (isGainMode(mode_)) {
+            refreshGainMode();  // Smooth transition when smoothing is enabled
+        } else if (smoothingEnabled_) {
+            computeMixTargets();
         } else {
             updateMixCoefficients();
         }
@@ -468,11 +474,11 @@ private:
 
     /// @brief Update all filter coefficients based on current parameters.
     void updateCoefficients() noexcept {
-        // FR-013: g = tan(pi * cutoff / sampleRate)
-        g_ = computeG(cutoffHz_);
+        // FR-013: g = tan(pi * cutoff / sampleRate), scaled in the shelf modes
+        g_ = modeG();
 
-        // FR-013: k = 1/Q
-        k_ = 1.0f / q_;
+        // FR-013: k = 1/Q, 1/(Q*A) in Peak mode
+        k_ = modeK();
 
         // FR-014: Derived coefficients
         updateDerivedCoefficients();
@@ -489,6 +495,42 @@ private:
     /// @brief Compute the g coefficient from a cutoff frequency.
     [[nodiscard]] float computeG(float hz) const noexcept {
         return std::tan(kPi * hz / static_cast<float>(sampleRate_));
+    }
+
+    /// The modes whose g or k depends on the gain.
+    [[nodiscard]] static constexpr bool isGainMode(SVFMode mode) noexcept {
+        return mode == SVFMode::Peak || mode == SVFMode::LowShelf || mode == SVFMode::HighShelf;
+    }
+
+    /// @brief g of the current mode, cutoff and gain.
+    ///
+    /// A shelf's corner is scaled by the gain so that its half-gain point stays at the cutoff:
+    /// Julius O. Smith III, "Digital State-Variable Filters", CCRMA, Stanford
+    /// (https://ccrma.stanford.edu/~jos/svf/svf.pdf), Table 1: low shelf g / sqrt(A), high shelf g * sqrt(A).
+    [[nodiscard]] float modeG() const noexcept {
+        const float g = computeG(cutoffHz_);
+        if (mode_ == SVFMode::LowShelf) return g / std::sqrt(A_);
+        if (mode_ == SVFMode::HighShelf) return g * std::sqrt(A_);
+        return g;
+    }
+
+    /// @brief k of the current mode, Q and gain: 1/Q, and 1/(Q*A) for the bell (same source and table), which
+    /// makes a cut the mirror image of the boost.
+    [[nodiscard]] float modeK() const noexcept {
+        return (mode_ == SVFMode::Peak) ? 1.0f / (q_ * A_) : 1.0f / q_;
+    }
+
+    /// @brief Apply a change of the gain, or a change into or out of a gain mode: g, k and the mix all depend on it.
+    void refreshGainMode() noexcept {
+        if (smoothingEnabled_) {
+            gTarget_ = modeG();
+            kTarget_ = modeK();
+            computeMixTargets();
+        } else {
+            updateCoefficients();
+            gTarget_ = g_;
+            kTarget_ = k_;
+        }
     }
 
     /// @brief Advance the one-pole smoother for g, k, and mix coefficients.
@@ -545,9 +587,9 @@ private:
     /// - Bandpass (constant peak gain): m0=0, m1=k, m2=0 (normalized by 1/Q)
     /// - Notch:     m0=1, m1=0, m2=1 (low + high)
     /// - Allpass:   m0=1, m1=-2*k, m2=1 (phase shift only)
-    /// - Peak (boost): m0=1, m1=k*(A^2-1), m2=1
-    /// - LowShelf:  m0=1, m1=k*(A-1), m2=A^2 - 1 + 1 = A^2
-    /// - HighShelf: m0=A^2, m1=k*(A-1), m2=1
+    /// - Peak:      m0=1, m1=k*A^2, m2=1 (k = 1/(Q*A), see modeK())
+    /// - LowShelf:  m0=1, m1=k*A, m2=A^2 (g scaled, see modeG())
+    /// - HighShelf: m0=A^2, m1=k*A, m2=1 (g scaled, see modeG())
     void updateMixCoefficients() noexcept {
         // FR-017: Mode mixing coefficients
         switch (mode_) {
@@ -625,26 +667,12 @@ private:
                 m2_ = A_ * A_;
                 break;
             case SVFMode::HighShelf:
-                // HighShelf from Cytomic: shelf = input*A*A + k*(A-1)*band + (1-A*A)*low
-                //                              = input*A*A + k*(A-1)*band - (A*A-1)*low
+                // HighShelf (Table 1 of the source at modeG()): shelf = A*A*input + k*(1-A)*A*band + (1-A*A)*low
                 // input = high + k*band + low
-                // shelf = (high + k*band + low)*A*A + k*(A-1)*band - (A*A-1)*low
-                //       = high*A*A + k*A*A*band + low*A*A + k*(A-1)*band - A*A*low + low
-                //       = A*A*high + k*band*(A*A + A - 1) + low
-                // Hmm, this is getting complex. Let me use the simpler Cytomic formula:
-                // HighShelf: m0 = A*A, m1 = k*(A-1), m2 = 1
-                // But we need to add the base signal too...
-                // Actually from Cytomic Table:
-                // HSH (high shelf): A*A*v0 + k*(A-1)*v1 + (1-A*A)*v2
-                // = A*A*(high + k*band + low) + k*(A-1)*band + (1-A*A)*low
-                // = A*A*high + A*A*k*band + A*A*low + k*(A-1)*band + low - A*A*low
-                // = A*A*high + k*band*(A*A + A - 1) + low
-                // So m0 = A*A, m1 = k*(A*A + A - 1), m2 = 1
-                // At A=1 (0dB): m0=1, m1=k*(1+1-1)=k, m2=1, which gives notch + k*band = input (unity)
-                // Let me verify with A = 2 (6dB): m0=4, m1=k*5, m2=1
-                // Simplified: just use Cytomic's direct form
+                // shelf = A*A*high + k*(A*A + A - A*A)*band + (A*A + 1 - A*A)*low
+                //       = A*A*high + k*A*band + low
                 m0_ = A_ * A_;
-                m1_ = k_ * (A_ * A_ + A_ - 1.0f);
+                m1_ = k_ * A_;
                 m2_ = 1.0f;
                 break;
         }
@@ -693,7 +721,7 @@ private:
                 break;
             case SVFMode::HighShelf:
                 m0Target_ = A_ * A_;
-                m1Target_ = kTarget_ * (A_ * A_ + A_ - 1.0f);
+                m1Target_ = kTarget_ * A_;
                 m2Target_ = 1.0f;
                 break;
         }
@@ -734,8 +762,8 @@ private:
     bool prepared_ = false;
 
     // Coefficients (see data-model.md for derivation)
-    float g_ = 0.0f;   // tan(pi * fc / fs)
-    float k_ = 1.0f;   // 1/Q
+    float g_ = 0.0f;   // tan(pi * fc / fs), see modeG()
+    float k_ = 1.0f;   // 1/Q, see modeK()
     float a1_ = 0.0f;  // 1 / (1 + g*(g+k))
     float a2_ = 0.0f;  // g * a1
     float a3_ = 0.0f;  // g * a2

@@ -572,8 +572,7 @@ void Processor::applyVoiceAndOscParams() {
     engine_.setOscATuneSemitones(oscAParams_.tuneSemitones.load(std::memory_order_relaxed));
     engine_.setOscAFineCents(oscAParams_.fineCents.load(std::memory_order_relaxed));
     engine_.setOscALevel(oscAParams_.level.load(std::memory_order_relaxed));
-    engine_.setOscAPhaseMode(oscAParams_.phase.load(std::memory_order_relaxed) >= 0.5f
-        ? PhaseMode::Continuous : PhaseMode::Reset);
+    engine_.setOscAStartPhase(oscAParams_.phase.load(std::memory_order_relaxed));
 
     // --- OSC B ---
     engine_.setOscBType(static_cast<OscType>(
@@ -581,8 +580,7 @@ void Processor::applyVoiceAndOscParams() {
     engine_.setOscBTuneSemitones(oscBParams_.tuneSemitones.load(std::memory_order_relaxed));
     engine_.setOscBFineCents(oscBParams_.fineCents.load(std::memory_order_relaxed));
     engine_.setOscBLevel(oscBParams_.level.load(std::memory_order_relaxed));
-    engine_.setOscBPhaseMode(oscBParams_.phase.load(std::memory_order_relaxed) >= 0.5f
-        ? PhaseMode::Continuous : PhaseMode::Reset);
+    engine_.setOscBStartPhase(oscBParams_.phase.load(std::memory_order_relaxed));
 
     // --- OSC A / OSC B Type-Specific Parameters (068-osc-type-params) ---
     applyOscTypeParams(oscAParams_, [this](Krate::DSP::OscParam param, float value) {
@@ -802,6 +800,12 @@ void Processor::applyModRoutingParams() {
         // controller tick (onControlTick, BR-175).
         arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice);
 
+    }
+    // A route that left the arp leaves its last offset until the engine's next modulation cell, which starts every
+    // destination at exactly 0: the ticks go on so that the arp reads that 0 (RUI-007).
+    for (const auto dest : {RuinaeModDest::ArpRate, RuinaeModDest::ArpGateLength, RuinaeModDest::ArpOctaveRange,
+                            RuinaeModDest::ArpSwing, RuinaeModDest::ArpSpice}) {
+        arpRouted = arpRouted || engine_.getGlobalModOffset(dest) != 0.0f;
     }
     arpModRouted_ = arpRouted;
 

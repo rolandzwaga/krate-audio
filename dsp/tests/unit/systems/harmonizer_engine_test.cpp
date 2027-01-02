@@ -6,8 +6,10 @@
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -3519,6 +3521,8 @@ TEST_CASE("HarmonizerEngine SC-008 orchestration overhead benchmark",
 // only 1 voice active (0 dB level, center pan, no delay, no detune).
 // The output is saved to a binary file at:
 //   dsp/tests/unit/systems/fixtures/harmonizer_engine_pv_golden.bin
+// Captured again on 2027-01-02, when the phase vocoder began to shift whole peak
+// regions (Ruinae audit 2, T1.10): the first capture held the faulty voices.
 //
 // Binary format:
 //   Header: 4 x uint32_t = { numVoices, numSamples, sampleRate, blockSize }
@@ -6133,4 +6137,119 @@ TEST_CASE("HarmonizerEngine_OnsetDelayGlideLandsAt192k", "[systems][harmonizer][
     INFO("peak tap " << peak << " = " << mainTap << ", largest neighbour " << sideTap);
     REQUIRE(mainTap > 0.5f);
     REQUIRE(sideTap <= 1.0e-3f * mainTap);
+}
+
+// =============================================================================
+// RUI-017 / RUI-018 / RUI-083: a harmony voice sounds at its interval
+// =============================================================================
+
+namespace {
+
+struct HarmonyTone {
+    Krate::DSP::TestUtils::ToneSpectrum spectrum;
+    double levelDb = 0.0;  ///< total level against the input, both channels (a centred voice: 0 dB)
+};
+
+/// The settled end of 4 s of one chromatic harmony voice on a 0.3 sine.
+HarmonyTone renderHarmonyTone(Krate::DSP::PitchMode mode, double sampleRate, double inputHz, int semitones) {
+    constexpr std::size_t kBlock = 512;
+    constexpr std::size_t kPoints = 65536;
+    constexpr double kAmplitude = 0.3;
+    Krate::DSP::HarmonizerEngine engine;
+    engine.prepare(sampleRate, kBlock);
+    engine.setHarmonyMode(Krate::DSP::HarmonyMode::Chromatic);
+    engine.setPitchShiftMode(mode);
+    engine.setNumVoices(1);
+    engine.setVoiceInterval(0, semitones);
+    engine.setVoiceLevel(0, 0.0f);
+    engine.setVoicePan(0, 0.0f);
+    engine.setWetLevel(0.0f);
+    engine.snapParameters();
+
+    const auto total = static_cast<std::size_t>(4.0 * sampleRate);
+    std::vector<float> in(total);
+    const double step = 2.0 * 3.14159265358979323846 * inputHz / sampleRate;
+    for (std::size_t i = 0; i < total; ++i)
+        in[i] = static_cast<float>(kAmplitude * std::sin(step * static_cast<double>(i)));
+    std::vector<float> outL(total, 0.0f);
+    std::vector<float> outR(total, 0.0f);
+    std::vector<float> dryGain(kBlock, 0.0f);
+    for (std::size_t pos = 0; pos < total; pos += kBlock) {
+        const std::size_t len = std::min(kBlock, total - pos);
+        engine.processWetOnly(in.data() + pos, outL.data() + pos, outR.data() + pos, dryGain.data(), len);
+    }
+
+    HarmonyTone tone;
+    tone.spectrum = Krate::DSP::TestUtils::toneSpectrumOfEnd(outL, sampleRate, kPoints);
+    double power = 0.0;
+    for (std::size_t i = total - kPoints; i < total; ++i) {
+        power += static_cast<double>(outL[i]) * outL[i] + static_cast<double>(outR[i]) * outR[i];
+    }
+    // The pan law is constant power: both channels together carry the voice's power.
+    power /= static_cast<double>(kPoints);
+    tone.levelDb = 10.0 * std::log10(std::max(power, 1e-30) / (0.5 * kAmplitude * kAmplitude));
+    return tone;
+}
+
+double harmonyNoteHz(double midiNote) {
+    return 440.0 * std::pow(2.0, (midiNote - 69.0) / 12.0);
+}
+
+}  // namespace
+
+// J. Laroche, M. Dolson, "New phase-vocoder techniques for pitch-shifting, harmonizing
+// and other exotic effects", IEEE WASPAA 1999, sections 3.1 to 3.5: a peak's region moves
+// as a whole and turns by the accumulated frequency shift times the hop, so a sine stays
+// one sine, at the shifted frequency and at its level.
+TEST_CASE("HarmonizerEngine phase vocoder puts the energy at the shifted pitch",
+          "[systems][harmonizer][pitch]") {
+    for (const int note : {45, 52, 57, 60, 64, 69, 76, 84}) {
+        for (const int semitones : {-12, -7, -5, -3, 3, 4, 7, 12, 24}) {
+            const double target = harmonyNoteHz(note + semitones);
+            const auto tone = renderHarmonyTone(Krate::DSP::PitchMode::PhaseVocoder, 44100.0,
+                                                harmonyNoteHz(note), semitones);
+            const double share = tone.spectrum.shareNear(std::array{target}, 3.5);
+            INFO("MIDI " << note << " at " << semitones << " st: " << 100.0 * share << " % of the energy at "
+                         << target << " Hz, strongest line " << tone.spectrum.strongestHz() << " Hz, level "
+                         << tone.levelDb << " dB");
+            CHECK(share >= 0.95);
+            CHECK(std::abs(tone.levelDb) <= 1.5);
+        }
+    }
+}
+
+// A splice keeps a tone in phase only when it jumps a whole number of periods. The
+// offsets a splice may choose from have to hold a multiple of every period.
+TEST_CASE("HarmonizerEngine PitchSync is in tune for every note at an octave and above",
+          "[systems][harmonizer][pitch-sync]") {
+    for (const double sampleRate : {44100.0, 48000.0}) {
+        for (const int semitones : {11, 12, 16, 19, 24}) {
+            for (int note = 50; note <= 78; ++note) {
+                const double target = harmonyNoteHz(note + semitones);
+                const auto tone = renderHarmonyTone(Krate::DSP::PitchMode::PitchSync, sampleRate,
+                                                    harmonyNoteHz(note), semitones);
+                const double cents = 1200.0 * std::log2(tone.spectrum.strongestHz() / target);
+                INFO(sampleRate << " Hz, MIDI " << note << " at +" << semitones << " st: " << cents << " cents");
+                CHECK(std::abs(cents) <= 8.0);
+            }
+        }
+    }
+}
+
+// Each splice jumps by the best whole number of samples, up to half a sample away from
+// the period. The same error returns at every splice, so it bends the average pitch, by
+// 2 cents at a fifth and by 6 at an octave down. At these intervals the search always
+// holds a multiple of the period, so the rounding is all that is left.
+TEST_CASE("HarmonizerEngine PitchSync splices at the true period, not at whole samples",
+          "[systems][harmonizer][pitch-sync]") {
+    for (const int semitones : {-12, -7, 5, 7}) {
+        for (int note = 45; note <= 84; ++note) {
+            const double target = harmonyNoteHz(note + semitones);
+            const auto tone = renderHarmonyTone(Krate::DSP::PitchMode::PitchSync, 44100.0,
+                                                harmonyNoteHz(note), semitones);
+            const double cents = 1200.0 * std::log2(tone.spectrum.strongestHz() / target);
+            INFO("MIDI " << note << " at " << semitones << " st: " << cents << " cents");
+            CHECK(std::abs(cents) <= 0.5);
+        }
+    }
 }

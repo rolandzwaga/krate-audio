@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -59,7 +60,7 @@ constexpr double kRenderSeconds = 6.0;
 // a preset could use intentionally.
 constexpr float kAudibleThreshold = 0.001f;
 
-class TestEventList : public IEventList {
+class TestEventList final : public IEventList {
 public:
     tresult PLUGIN_API queryInterface(const TUID, void**) override { return kNoInterface; }
     uint32 PLUGIN_API addRef() override { return 1; }
@@ -134,6 +135,7 @@ public:
     /// As load(), from a component state saved by savedState().
     bool loadState(const std::vector<char>& bytes) {
         activate();
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
         MemoryStream in(const_cast<char*>(bytes.data()), static_cast<TSize>(bytes.size()));
         if (proc_->setState(&in) != kResultTrue) return false;
         return finishLoad();
@@ -143,7 +145,7 @@ public:
     [[nodiscard]] std::vector<char> savedState() {
         MemoryStream out;
         proc_->getState(&out);
-        return std::vector<char>(out.getData(), out.getData() + out.getSize());
+        return {out.getData(), out.getData() + out.getSize()};
     }
 
     void activate() {
@@ -272,14 +274,14 @@ PresetLevels renderPresetLevels(const std::filesystem::path& presetPath) {
         render.renderBlock();
 
         for (int32 i = 0; i < kBlockSize; ++i) {
-            const float l = render.left()[static_cast<size_t>(i)];
-            const float r = render.right()[static_cast<size_t>(i)];
-            peak = std::max(peak, std::abs(l));
-            peak = std::max(peak, std::abs(r));
+            const float sampleL = render.left()[static_cast<size_t>(i)];
+            const float sampleR = render.right()[static_cast<size_t>(i)];
+            peak = std::max(peak, std::abs(sampleL));
+            peak = std::max(peak, std::abs(sampleR));
 
             if (block >= sustainStartBlock) {
-                sumSquares += static_cast<double>(l) * l
-                            + static_cast<double>(r) * r;
+                sumSquares += static_cast<double>(sampleL) * sampleL
+                            + static_cast<double>(sampleR) * sampleR;
                 sustainSamples += 2;
             }
         }
@@ -332,8 +334,13 @@ ReleaseLevels renderReleaseLevels(const std::filesystem::path& presetPath,
         static_cast<int>((kSustainStartSeconds * kSampleRate) / kBlockSize);
     const int tailStartBlock = numBlocks - static_cast<int>(kSampleRate / kBlockSize);
 
-    double sustainSum = 0.0, sustainSq = 0.0, tailSq = 0.0;
-    size_t sustainN = 0, tailN = 0, total = 0, above = 0;
+    double sustainSum = 0.0;
+    double sustainSq = 0.0;
+    double tailSq = 0.0;
+    size_t sustainN = 0;
+    size_t tailN = 0;
+    size_t total = 0;
+    size_t above = 0;
     for (int block = 0; block < numBlocks; ++block) {
         if (block == noteOffBlock) render.releaseNote();
         render.renderBlock();
@@ -419,7 +426,7 @@ TEST_CASE("Every Ruinae factory preset produces audible output for a held note",
 // it. A listed check that still fails is skipped; a listed check that PASSES fails the
 // test as stale, so the list only shrinks. Since T5.3d it is empty: presets meant to
 // ring on live in kRingOn below, each with a numeric reason.
-enum class Check { Peak, Above085, Mean, Tail };
+enum class Check : std::uint8_t { Peak, Above085, Mean, Tail };
 
 struct KnownFailure {
     const char* preset;
@@ -450,7 +457,7 @@ const KnownFailure* findKnownFailure(const std::string& stem, Check check) {
 // the Feedback value g, so the loop falls by -20 log10(y) dB per d, where y solves
 // g (y + y^1.5 + y^2) = 1. A synced delay at 120 BPM: 1/8 = 250 ms, 1/8D = 375 ms,
 // 1/4D = 750 ms. Tails are the RMS of the last second, 9-10 s after release.
-enum class RingCause { Latch, DelayFeedback, TapeNoise };
+enum class RingCause : std::uint8_t { Latch, DelayFeedback, TapeNoise };
 
 struct RingOn {
     const char* preset;
@@ -484,11 +491,12 @@ const RingOn kRingOn[] = {
      "Tape 400 ms, Feedback 0.28 on 3 heads: loop gain 0.891, -1.00 dB per pass = -2.5 dB/s "
      "(measured -2.5 dB/s), into a size 0.8 Plate: last second -65.6 dBFS; -121 with "
      "Feedback 0 (T5.3d)"},
-    {"Tape_Shuffle", RingCause::DelayFeedback,
-     "Tape 1/8D (375 ms), Feedback 0.22 on 3 heads: loop gain 0.761, -2.37 dB per pass = "
-     "-6.3 dB/s (measured -6.3 dB/s): -22.7 dBFS 1 s after release reaches -80 at ~10.1 s "
-     "(last second -78.0 with the tape noise off); Wear 0.5 / Age 0.4 hiss (-56 dB) holds "
-     "it at -73.7; -176 with Feedback 0 (T5.3d)"},
+    {"Tape_Shuffle", RingCause::TapeNoise,
+     "Wear 0.5 / Age 0.4 hiss (-56 dB) after the tape loop: with Feedback 0 the output holds "
+     "-75.9 dBFS; the echoes (1/8D = 375 ms, loop gain 0.761 on 3 heads = -6.3 dB/s) fall to "
+     "-80.8 with the tape noise off. Both oscillators start at their set phase since T1.15; "
+     "other Osc B phases move that reading from -82.8 to -78.5, and the former free phases "
+     "read -78.0"},
     {"Spectral_Drift", RingCause::DelayFeedback,
      "Spectral delay 600 ms + Spread 400 ms High-to-Low, Feedback 0.4 with Tilt -0.3: the "
      "C4/C5 bins feed back 0.52 every ~995 ms = -5.7 dB/s (measured -6.0 dB/s): last second "
@@ -561,28 +569,28 @@ TEST_CASE("Every Ruinae factory preset releases cleanly and stays within level a
     for (const auto& p : presets) {
         const std::string stem = p.stem().string();
         DYNAMIC_SECTION("preset " << stem) {
-            const auto l = renderReleaseLevels(p);
-            REQUIRE(l.loaded);
-            INFO("preset: " << stem << " peak " << l.peak << " above0.85 " << l.fractionAbove085
-                 << " mean " << l.sustainMean << " sustainRms " << l.sustainedRms
-                 << " (" << toDbfs(l.sustainedRms) << " dBFS) tailRms " << l.tailRms
-                 << " (" << toDbfs(l.tailRms) << " dBFS) nonFinite " << l.nonFinite);
-            CHECK(l.nonFinite == size_t{0});
-            CHECK(l.sustainedRms > kAudibleThreshold);
-            applyBar(stem, Check::Peak, "peak", l.peak < 0.99f, l.peak);
-            applyBar(stem, Check::Above085, "share above 0.85", l.fractionAbove085 < 0.01,
-                     l.fractionAbove085);
-            applyBar(stem, Check::Mean, "|sustain mean|", std::abs(l.sustainMean) < 0.01,
-                     std::abs(l.sustainMean));
+            const auto levels = renderReleaseLevels(p);
+            REQUIRE(levels.loaded);
+            INFO("preset: " << stem << " peak " << levels.peak << " above0.85 " << levels.fractionAbove085
+                 << " mean " << levels.sustainMean << " sustainRms " << levels.sustainedRms
+                 << " (" << toDbfs(levels.sustainedRms) << " dBFS) tailRms " << levels.tailRms
+                 << " (" << toDbfs(levels.tailRms) << " dBFS) nonFinite " << levels.nonFinite);
+            CHECK(levels.nonFinite == size_t{0});
+            CHECK(levels.sustainedRms > kAudibleThreshold);
+            applyBar(stem, Check::Peak, "peak", levels.peak < 0.99f, levels.peak);
+            applyBar(stem, Check::Above085, "share above 0.85", levels.fractionAbove085 < 0.01,
+                     levels.fractionAbove085);
+            applyBar(stem, Check::Mean, "|sustain mean|", std::abs(levels.sustainMean) < 0.01,
+                     std::abs(levels.sustainMean));
             const RingOn* ring = findRingOn(stem);
             if (ring == nullptr) {
-                applyBar(stem, Check::Tail, "tail dBFS", toDbfs(l.tailRms) < -80.0f,
-                         toDbfs(l.tailRms));
+                applyBar(stem, Check::Tail, "tail dBFS", toDbfs(levels.tailRms) < -80.0f,
+                         toDbfs(levels.tailRms));
             } else {
                 INFO("ring-on entry: " << ring->reason);
-                INFO("tail " << toDbfs(l.tailRms)
+                INFO("tail " << toDbfs(levels.tailRms)
                      << " dBFS: a ring-on preset that falls silent is a stale entry");
-                CHECK_FALSE(toDbfs(l.tailRms) < -80.0f);
+                CHECK_FALSE(toDbfs(levels.tailRms) < -80.0f);
                 // Tape noise off: Wear 0, Age 0, Splice off.
                 const std::vector<ParamOverride> noiseOff = {
                     {Ruinae::kDelayTapeWearId, 0.0}, {Ruinae::kDelayTapeAgeId, 0.0},
@@ -798,7 +806,7 @@ TEST_CASE("Ruinae factory presets use real Q values for filter resonance",
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
         REQUIRE(loadPresetFileIntoProcessor(p, *proc));
 
         {
@@ -823,7 +831,7 @@ TEST_CASE("Ruinae factory presets use real Q values for filter resonance",
         INFO("resonance Q: " << q);
         CHECK(q >= kMinUsefulQ);
 
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
         controller.terminate();
     }
@@ -960,7 +968,7 @@ TEST_CASE("Ruinae Formant factory presets play their re-authored vowel position"
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
         REQUIRE(loadPresetFileIntoProcessor(p, *proc));
         {
             ProcessData drainData{};
@@ -971,7 +979,7 @@ TEST_CASE("Ruinae Formant factory presets play their re-authored vowel position"
         REQUIRE(proc->getState(&saved) == kResultTrue);
         saved.seek(0, IBStream::kIBSeekSet, nullptr);
         const auto fromProcessor = positionsAfter(&saved);
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
 
         // Controller load path: the preset's own component state.

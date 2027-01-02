@@ -22,7 +22,9 @@ namespace Ruinae {
 // v9: same layout as v8; Spectral Shift reaches the audio, so older states load it at 0.5 (no shift);
 //     Formant Morph is an offset from the Formant Vowel, so older states load Vowel A (their sound);
 //     Voice LFO Rate and Shape are appended after the arp pack, older states load 1 Hz Sine (their sound).
-constexpr Steinberg::int32 kCurrentStateVersion = 9;
+// v10: same layout as v9; the Tape delay's Feedback is the loop gain of all its heads together, so older Tape
+//      states load it multiplied by the sum of the head gains (their sound).
+constexpr Steinberg::int32 kCurrentStateVersion = 10;
 
 // Processor Component ID
 // The audio processing component (runs on audio thread)
@@ -141,7 +143,7 @@ enum ParameterIDs : Steinberg::Vst::ParamID {
     kOscATuneId = 101,         // -24 to +24 semitones
     kOscAFineId = 102,         // -100 to +100 cents
     kOscALevelId = 103,        // 0-1
-    kOscAPhaseId = 104,        // 0-1
+    kOscAPhaseId = 104,        // 0-1: start phase of a note, 0-360 degrees
 
     // Type-specific params (110-139) -- 068-osc-type-params
     kOscAWaveformId = 110,     // PolyBLEP waveform (5 values: Sine/Saw/Square/Pulse/Triangle)
@@ -185,7 +187,7 @@ enum ParameterIDs : Steinberg::Vst::ParamID {
     kOscBTuneId = 201,         // -24 to +24 semitones
     kOscBFineId = 202,         // -100 to +100 cents
     kOscBLevelId = 203,        // 0-1
-    kOscBPhaseId = 204,        // 0-1
+    kOscBPhaseId = 204,        // 0-1: start phase of a note, 0-360 degrees
 
     // Type-specific params (210-239) -- 068-osc-type-params (mirrors OSC A +100)
     kOscBWaveformId = 210,

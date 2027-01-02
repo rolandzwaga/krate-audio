@@ -4,6 +4,8 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <string>
+
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
 #define KRATE_UNITY_ID
@@ -2134,6 +2136,84 @@ TEST_CASE("GMF-011: ratchet sub-step NoteOns always carry velocity >= 1",
             CHECK(on.velocity >= 1);
         }
     }
+}
+
+// =============================================================================
+// Ratchet hits end with the step that owns them (Gradus audit GRA-063)
+// =============================================================================
+
+TEST_CASE("ArpeggiatorCore: a silent step plays no ratchet hits left over from a shortened step",
+          "[processors][arpeggiator_core][ratchet]") {
+    // Ratchet 4 on a 1/16 step at 120 BPM and 48 kHz, on the grid of a playing host: hits at 0, 1500, 3000, 4500.
+    // At sample 1920 the rate goes to 1/32, whose grid ends the step at 3000. The next step, a silent one, runs from
+    // 3000 to 6000, so the hits at 3000 and 4500 have lost their step.
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 480);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setTempoSync(true);
+    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+    arp.ratchetLane().setLength(2);
+    arp.ratchetLane().setStep(0, static_cast<uint8_t>(4));
+    arp.ratchetLane().setStep(1, static_cast<uint8_t>(1));
+
+    SECTION("modifier rest") {
+        arp.modifierLane().setLength(2);
+        arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive));
+        arp.modifierLane().setStep(1, static_cast<uint8_t>(0));
+    }
+    SECTION("Euclidean rest") {
+        arp.setEuclideanSteps(2);
+        arp.setEuclideanHits(1);
+        arp.setEuclideanRotation(0);
+        arp.setEuclideanEnabled(true);
+    }
+    SECTION("failed condition") {
+        arp.conditionLane().setLength(2);
+        arp.conditionLane().setStep(0, static_cast<uint8_t>(TrigCondition::Always));
+        arp.conditionLane().setStep(1, static_cast<uint8_t>(TrigCondition::Fill));  // Fill is off
+    }
+    SECTION("tie") {
+        arp.modifierLane().setLength(2);
+        arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive));
+        arp.modifierLane().setStep(1, static_cast<uint8_t>(kStepActive | kStepTie));
+    }
+
+    arp.noteOn(60, 100);
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 480;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    ctx.projectTimeMusicValid = true;
+    std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+    std::vector<int32_t> onsets;
+    for (int32_t start = 0; start < 6720; start += 480) {
+        if (start == 1920) arp.setNoteValue(NoteValue::ThirtySecond, NoteModifier::None);
+        ctx.transportPositionSamples = start;
+        ctx.projectTimeMusic = static_cast<double>(start) / 24000.0;
+        arp.syncToMusicalPosition(ctx.projectTimeMusic);
+        const size_t count = arp.processBlock(ctx, events);
+        for (size_t i = 0; i < count; ++i) {
+            if (events[i].type == ArpEvent::Type::NoteOn) onsets.push_back(start + events[i].sampleOffset);
+        }
+    }
+
+    std::string list;
+    size_t inRatchetStep = 0;
+    size_t inSilentStep = 0;
+    size_t atNextStep = 0;
+    for (const int32_t at : onsets) {
+        list += std::to_string(at);
+        list += ' ';
+        if (at < 2999) ++inRatchetStep;
+        if (at >= 2999 && at < 5999) ++inSilentStep;
+        if (std::abs(at - 6000) <= 1) ++atNextStep;
+    }
+    INFO("NoteOns at samples " << list << "(the silent step runs from 3000 to 6000)");
+    CHECK(atNextStep == 1);  // the ratchet step plays again: the silent step did begin at 3000
+    CHECK(inRatchetStep == 2);
+    CHECK(inSilentStep == 0);
 }
 
 }} // namespace KRATE_UNITY_ID

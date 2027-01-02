@@ -84,7 +84,7 @@ void sendVoiceModRoute(Ruinae::Processor& proc, int slotIndex,
 // Helpers
 // =============================================================================
 
-static float computeRMS(const float* buffer, size_t numSamples) {
+float computeRMS(const float* buffer, size_t numSamples) {
     if (numSamples == 0) return 0.0f;
     double sumSq = 0.0;
     for (size_t i = 0; i < numSamples; ++i) {
@@ -93,7 +93,7 @@ static float computeRMS(const float* buffer, size_t numSamples) {
     return static_cast<float>(std::sqrt(sumSq / static_cast<double>(numSamples)));
 }
 
-static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
+bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (buffer[i] != 0.0f) return true;
     }
@@ -102,7 +102,7 @@ static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
 
 /// Process multiple blocks, accumulating output into a single buffer.
 /// Returns the concatenated left-channel output.
-static std::vector<float> processBlocks(
+std::vector<float> processBlocks(
     Ruinae::Processor& processor,
     MockEventList& events,
     Steinberg::Vst::IParameterChanges* paramChanges,
@@ -173,7 +173,7 @@ TEST_CASE("Voice mod route ENV3 -> FilterCutoff affects audio output",
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = 512;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
         return proc;
     };
 
@@ -277,7 +277,7 @@ TEST_CASE("Voice mod route ENV3 -> FilterCutoff with negative amount darkens sou
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = 512;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
         return proc;
     };
 
@@ -366,7 +366,7 @@ TEST_CASE("Voice mod route ENV3 -> OscAPitch affects audio through processor",
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = 512;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
         return proc;
     };
 
@@ -436,7 +436,7 @@ std::unique_ptr<VoiceRouteTestProcessor> makeRouteProcessor() {
     setup.sampleRate = kRouteSampleRate;
     setup.maxSamplesPerBlock = 512;
     proc->setupProcessing(setup);
-    proc->setActive(true);
+    proc->setActive(static_cast<Steinberg::TBool>(true));
     return proc;
 }
 
@@ -452,9 +452,10 @@ const Krate::DSP::RuinaeVoice& soundingVoice(const VoiceRouteTestProcessor& proc
 
 /// Plays `pitch` at `velocity` with `params` in the first block, renders `numBlocks`
 /// blocks of `blockSize` samples and calls `afterBlock(blockIndex)` after each block.
+/// What `afterBlock` puts into `params` reaches the next block.
 template <typename AfterBlock>
 void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData& params,
-              int numBlocks, size_t blockSize, AfterBlock&& afterBlock) {
+              int numBlocks, size_t blockSize, const AfterBlock& afterBlock) {
     MockEventList events;
     events.addNoteOn(60, velocity);
     std::vector<float> outL(blockSize, 0.0f);
@@ -463,7 +464,6 @@ void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData&
     Steinberg::Vst::AudioBusBuffers outputBus{};
     outputBus.numChannels = 2;
     outputBus.channelBuffers32 = channelBuffers;
-    MockParameterChanges emptyParams;
     Steinberg::Vst::ProcessData data{};
     data.processMode = Steinberg::Vst::kRealtime;
     data.symbolicSampleSize = Steinberg::Vst::kSample32;
@@ -474,9 +474,9 @@ void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData&
     data.inputEvents = &events;
     for (int b = 0; b < numBlocks; ++b) {
         proc.process(data);
+        params.clear();
         afterBlock(b);
         events.clear();
-        data.inputParameterChanges = &emptyParams;
     }
 }
 
@@ -508,7 +508,7 @@ float globalResonanceRoute(float macro, double amount, double scaleNorm) {
     params.addChange(Ruinae::kMacro1ValueId, static_cast<double>(macro));
     playNote(*proc, 1.0f, params, 20, 512, [](int) {});
     const float q = soundingVoice(*proc).getFilterResonance();
-    proc->setActive(false);
+    proc->setActive(static_cast<Steinberg::TBool>(false));
     proc->terminate();
     return q;
 }
@@ -526,7 +526,7 @@ TEST_CASE("Voice route curve and smoothing are applied",
         const float offset = settledVoiceRouteOffset(*proc, 0.5f, VoiceModDest::FilterCutoff);
         INFO("cutoff offset " << offset << " st (linear would be ~24)");
         CHECK(offset == Approx(0.25f * 48.0f).margin(0.5f));
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 
@@ -535,23 +535,34 @@ TEST_CASE("Voice route curve and smoothing are applied",
         sendVoiceModRoute(*proc, 0, /*GateOutput*/ 4, /*FilterCutoff*/ 0, 1.0,
                           /*curve*/ 0, /*smoothMs*/ 50.0);
         constexpr size_t kBlock = 32;
-        constexpr int kBlocks = 600;  // ~0.44 s
+        constexpr int kBlocks = 800;  // ~0.58 s
+        constexpr int kOpenAfter = 300;  // ~0.22 s
         std::vector<float> offsets;
         offsets.reserve(kBlocks);
+        // The step comes while the note sounds: every step of the trance gate is
+        // closed, then the gate is switched off, which reads as open. A note on a
+        // silent voice starts on its route's value, without a rise (RUI-F103).
         MockParamChangesWithData params;
-        playNote(*proc, 1.0f, params, kBlocks, kBlock, [&](int) {
+        params.addChange(Ruinae::kTranceGateEnabledId, 1.0);
+        for (Steinberg::Vst::ParamID i = 0; i < 16; ++i) {
+            params.addChange(Ruinae::kTranceGateStepLevel0Id + i, 0.0);
+        }
+        playNote(*proc, 1.0f, params, kBlocks, kBlock, [&](int block) {
             offsets.push_back(soundingVoice(*proc).getModRouteOffset(VoiceModDest::FilterCutoff));
+            if (block == kOpenAfter) params.addChange(Ruinae::kTranceGateEnabledId, 0.0);
         });
+        const float closedValue = offsets[kOpenAfter];
         const float finalValue = offsets.back();
-        INFO("settled offset " << finalValue << " st");
+        INFO("offset " << closedValue << " st with the gate closed, settled " << finalValue << " st");
+        REQUIRE(closedValue == Approx(0.0f).margin(0.5f));
         REQUIRE(finalValue == Approx(48.0f).margin(0.5f));
 
         // First crossing of `level` (fraction of the settled value), interpolated
         // between block ends, in ms after the note-on.
         auto crossingMs = [&](float level) {
             const float threshold = level * finalValue;
-            float prev = 0.0f;
-            for (size_t b = 0; b < offsets.size(); ++b) {
+            float prev = closedValue;
+            for (size_t b = kOpenAfter; b < offsets.size(); ++b) {
                 if (offsets[b] >= threshold) {
                     const float frac = (offsets[b] > prev)
                         ? (threshold - prev) / (offsets[b] - prev) : 1.0f;
@@ -566,7 +577,7 @@ TEST_CASE("Voice route curve and smoothing are applied",
         INFO("10-90 % rise " << riseMs << " ms");
         CHECK(riseMs >= 40.0);
         CHECK(riseMs <= 60.0);
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 }
@@ -578,7 +589,7 @@ TEST_CASE("Voice and global resonance routes have the same full scale",
     sendVoiceModRoute(*proc, 0, /*Velocity*/ 5, /*FilterResonance*/ 1, 1.0);
     const float voiceQ = settledVoiceRouteOffset(
         *proc, 1.0f, Krate::DSP::VoiceModDest::FilterResonance);
-    proc->setActive(false);
+    proc->setActive(static_cast<Steinberg::TBool>(false));
     proc->terminate();
 
     // Global route: Macro 1 (1.0) -> All-Voice Resonance at amount 1.
@@ -597,7 +608,7 @@ TEST_CASE("Scale x4 keeps amount resolution", "[modmatrix]") {
                               0, 0.0, kScaleX4);
             const float offset = settledVoiceRouteOffset(
                 *proc, 0.2f, Krate::DSP::VoiceModDest::FilterCutoff);
-            proc->setActive(false);
+            proc->setActive(static_cast<Steinberg::TBool>(false));
             proc->terminate();
             return offset;
         };
@@ -645,7 +656,7 @@ TEST_CASE("Voice LFO rate and shape parameters reach every voice",
             CHECK(lfo.waveform() == Waveform::Square);
         }
     }
-    proc->setActive(false);
+    proc->setActive(static_cast<Steinberg::TBool>(false));
     proc->terminate();
 }
 

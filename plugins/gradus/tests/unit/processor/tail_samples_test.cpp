@@ -22,6 +22,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -71,7 +72,7 @@ struct TailHarness {
     }
     ~TailHarness()
     {
-        proc->setActive(false);
+        proc->setActive(static_cast<TBool>(false));
         proc->terminate();
     }
     TailHarness(const TailHarness&) = delete;
@@ -198,6 +199,142 @@ TEST_CASE("Gradus_TailSamples", "[gradus][processor][tail][BR-136]")
         h.apply(changes);
         CHECK(h.proc->getTailSamples() == kInfiniteTail);
     }
+}
+
+// =============================================================================
+// The reported tail and the echoes that sound (Gradus audit T2.10, T2.11: GRA-078, GRA-059, GRA-004)
+// =============================================================================
+
+namespace {
+
+struct TailNotes {
+    int64_t firstNoteOn = -1;  ///< absolute samples, as the other one
+    int64_t lastEvent = -1;
+    size_t noteOns = 0;
+    size_t noteOffs = 0;
+};
+
+/// Processes `blocks` calls and adds their note events to `notes`.
+void renderNotes(TailHarness& h, int blocks, TailNotes& notes)
+{
+    for (int b = 0; b < blocks; ++b) {
+        const int64_t start = h.ctx.projectTimeSamples;
+        h.process(nullptr);
+        h.inEvents.clear();
+        for (int32 i = 0; i < h.outEvents.getEventCount(); ++i) {
+            Event e{};
+            if (h.outEvents.getEvent(i, e) != kResultOk) continue;
+            notes.lastEvent = start + e.sampleOffset;
+            if (e.type == Event::kNoteOnEvent) {
+                ++notes.noteOns;
+                if (notes.firstNoteOn < 0) notes.firstNoteOn = notes.lastEvent;
+            } else if (e.type == Event::kNoteOffEvent) {
+                ++notes.noteOffs;
+            }
+        }
+    }
+}
+
+/// One step of the arp at velocity 127: the key is down for one call.
+void strikeOneStep(TailHarness& h, TailNotes& notes)
+{
+    h.inEvents.addNoteOn(60, 1.0f);
+    renderNotes(h, 1, notes);
+    h.inEvents.addNoteOff(60);
+    renderNotes(h, 1, notes);
+}
+
+/// The tail is the source step's last echo: it ends where the last NoteOff comes, plus the audition release.
+void checkTailEndsWithTheLastEcho(TailHarness& h, size_t repeats, double chainMs)
+{
+    const uint32 tail = h.proc->getTailSamples();
+    CHECK(std::abs(sampleDiff(tail, h.expected(chainMs / 1000.0 + kAuditionReleaseSeconds))) <= 1);
+
+    TailNotes notes;
+    strikeOneStep(h, notes);
+    renderNotes(h, static_cast<int>((chainMs / 1000.0 + 1.0) * h.rate / kBlock), notes);
+    CHECK(notes.noteOns == 1 + repeats);
+    CHECK(notes.noteOffs == notes.noteOns);
+    if (repeats > 0) {
+        const auto release = static_cast<int64_t>(h.expected(kAuditionReleaseSeconds));
+        INFO("the last echo ends " << notes.lastEvent - notes.firstNoteOn << " samples after the step, the tail is "
+                                   << tail << " samples with the release of " << release);
+        CHECK(std::abs(static_cast<int64_t>(tail) - release - (notes.lastEvent - notes.firstNoteOn)) <= 2);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Gradus: the reported tail holds every echo after the tempo goes up", "[gradus][processor][tail][tempo]")
+{
+    // The tail follows the present tempo, so the waiting echoes have to do so too.
+    TailHarness h(44100.0);
+    h.ctx.tempo = 60.0;
+    Krate::Test::ParameterChanges changes;
+    activateStep0(changes);
+    changes.add(Gradus::kArpMidiDelayFeedbackStep0Id, 4.0 / 16.0);
+    changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.0);
+    changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 1.0);      // Synced
+    changes.add(Gradus::kArpMidiDelayTimeStep0Id, 13.0 / 29.0);  // 1/4
+    h.apply(changes);
+
+    TailNotes before;
+    strikeOneStep(h, before);
+    renderNotes(h, 20, before);  // a quarter of a second: the first echo waits
+    REQUIRE(before.noteOns == 1);
+
+    h.ctx.tempo = 240.0;
+    TailNotes after;
+    renderNotes(h, 1, after);
+    const int64_t now = h.ctx.projectTimeSamples;
+    const auto tail = static_cast<int64_t>(h.proc->getTailSamples());
+    renderNotes(h, static_cast<int>(6.0 * h.rate / kBlock), after);
+    CHECK(after.noteOns == 4);
+    INFO("the last note event comes " << after.lastEvent - now << " samples from now, the reported tail is " << tail);
+    CHECK(after.lastEvent - now <= tail);
+}
+
+TEST_CASE("Gradus: the reported tail counts only the echoes that are loud enough to sound", "[gradus][processor][tail]")
+{
+    const double rate = GENERATE(44100.0, 192000.0);
+    INFO("sample rate " << rate);
+    TailHarness h(rate);
+    Krate::Test::ParameterChanges changes;
+    activateStep0(changes);
+    changes.add(Gradus::kArpMidiDelayFeedbackStep0Id, 1.0);                  // 16 repeats
+    changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 0.0);                  // Free
+    changes.add(Gradus::kArpMidiDelayTimeStep0Id, (500.0 - 10.0) / 1990.0);  // 500 ms
+
+    SECTION("decay 50 %: 64 32 16 8 4 2 1, then silence") {
+        changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.5);
+        h.apply(changes);
+        checkTailEndsWithTheLastEcho(h, 7, echoChainMs(500.0, 7, 1.0));
+    }
+    SECTION("decay 100 %: no echo, only the audition release") {
+        changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 1.0);
+        h.apply(changes);
+        checkTailEndsWithTheLastEcho(h, 0, 0.0);
+    }
+    SECTION("no decay: all 16") {
+        changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.0);
+        h.apply(changes);
+        checkTailEndsWithTheLastEcho(h, 16, echoChainMs(500.0, 16, 1.0));
+    }
+}
+
+TEST_CASE("Gradus: the reported tail stops growing at the gate scale limit", "[gradus][processor][tail]")
+{
+    // 200 % with 16 repeats of 1/8 reported 13111 s and held the last echoes as long. No gate is longer than 1.6 delays.
+    TailHarness h(44100.0);
+    Krate::Test::ParameterChanges changes;
+    activateStep0(changes);
+    changes.add(Gradus::kArpMidiDelayFeedbackStep0Id, 1.0);      // 16 repeats
+    changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.0);
+    changes.add(Gradus::kArpMidiDelayGateScaleStep0Id, 1.0);     // 200 %
+    changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 1.0);      // Synced
+    changes.add(Gradus::kArpMidiDelayTimeStep0Id, 10.0 / 29.0);  // 1/8 at 120 BPM: 250 ms
+    h.apply(changes);
+    checkTailEndsWithTheLastEcho(h, 16, 16 * 250.0 + 1.6 * 250.0);
 }
 
 }} // namespace KRATE_UNITY_ID

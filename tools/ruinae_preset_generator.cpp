@@ -878,7 +878,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1;           // Tape
         s.delay.sync = 1;
         s.delay.noteValue = kNote1_8;
-        s.delay.feedback = 0.25f;
+        s.delay.feedback = 0.75f;
         s.delay.mix = 0.2f;
         s.delay.tapeSaturation = 0.5f;
         s.delay.tapeInertiaMs = 250.0f;
@@ -1541,7 +1541,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1;            // Tape (warm slapback, not a clean digital)
         s.delay.sync = 1;
         s.delay.noteValue = 7;       // 1/16 slap
-        s.delay.feedback = 0.25f;
+        s.delay.feedback = 0.75f;
         s.delay.mix = 0.2f;
         s.delay.tapeSaturation = 0.6f;
 
@@ -2054,8 +2054,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1; // Tape
         s.delay.sync = 0;
         s.delay.timeMs = 380.0f;
-        // Feedback 0.30 -> 0.23 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.23f;
+        // Feedback 0.23 -> 0.69 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.69f;
         s.delay.mix = 0.18f;
         s.delay.tapeSaturation = 0.4f;
         s.delay.tapeWear = 0.2f;
@@ -2693,8 +2693,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1; // Tape
         s.delay.sync = 1;
         s.delay.noteValue = 10; // 1/8
-        // Feedback 0.30 -> 0.25 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.25f;
+        // Feedback 0.25 -> 0.75 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.75f;
         s.delay.mix = 0.25f;
         s.delay.tapeSaturation = 0.5f;
         s.delay.tapeWear = 0.2f; // wow/flutter grime on the tail
@@ -2798,8 +2798,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;           // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8;
-        // Feedback 0.30 -> 0.26 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.26f; s.delay.mix = 0.18f;
+        // Feedback 0.26 -> 0.78 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.78f; s.delay.mix = 0.18f;
         s.delay.tapeSaturation = 0.5f;
         presets.push_back(std::move(p));
     }
@@ -3037,8 +3037,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;                 // Tape (owns this delay type)
         s.delay.mix = 0.25f;
-        // Feedback 0.42 -> 0.29 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.29f;
+        // Feedback 0.29 -> 0.87 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.87f;
         s.delay.timeMs = 750.0f;
         s.delay.tapeSaturation = 0.5f;
         s.delay.tapeAge = 0.3f;
@@ -3558,8 +3558,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;          // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8;
-        // Feedback 0.28 -> 0.27 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.27f; s.delay.mix = 0.2f;
+        // Feedback 0.27 -> 0.81 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.81f; s.delay.mix = 0.2f;
         s.delay.tapeSaturation = 0.4f;
         s.reverbEnabled = 1;
         s.reverbType = 0;          // Plate
@@ -3717,8 +3717,8 @@ static std::vector<PresetDef> createAllPresets() {
         // --- Tape echo (+splice) then hall: analog smear, not the default digital slap ---
         s.delayEnabled = 1;
         s.delay.type = 1; // Tape
-        // Feedback 0.45 -> 0.25 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.timeMs = 375.0f; s.delay.feedback = 0.25f; s.delay.mix = 0.3f;
+        // Feedback 0.25 -> 0.75 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.timeMs = 375.0f; s.delay.feedback = 0.75f; s.delay.mix = 0.3f;
         s.delay.tapeSaturation = 0.6f; s.delay.tapeWear = 0.3f; s.delay.tapeAge = 0.4f;
         s.delay.tapeSpliceEnabled = 1; s.delay.tapeSpliceIntensity = 0.4f; // dropouts add instability
         s.reverbEnabled = 1;
@@ -4156,8 +4156,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Warm TAPE delay whisper.
         s.delayEnabled = 1;
         s.delay.type = 1;            // Tape
-        // Feedback 0.25 -> 0.23 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.15f; s.delay.feedback = 0.23f;
+        // Feedback 0.23 -> 0.69 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.15f; s.delay.feedback = 0.69f;
         s.delay.tapeSaturation = 0.3f; s.delay.tapeWear = 0.2f;
         // PLATE, small and tight - a rehearsal-room, not a cathedral.
         s.reverbType = 0;            // Plate
@@ -4384,7 +4384,7 @@ static std::vector<PresetDef> createAllPresets() {
         // TAPE DELAY: multi-head wow/flutter echo folded back into the pad
         s.delayEnabled = 1;
         s.delay.type = 1; // Tape
-        s.delay.sync = 1; s.delay.feedback = 0.35f; s.delay.mix = 0.28f;
+        s.delay.sync = 1; s.delay.feedback = 0.7101726f; s.delay.mix = 0.28f;
         s.delay.tapeInertiaMs = 350.0f; s.delay.tapeWear = 0.25f;
         s.delay.tapeSaturation = 0.4f; s.delay.tapeAge = 0.3f;
         s.delay.tapeHead1Level = 0.0f;  s.delay.tapeHead1Pan = 0.0f;
@@ -4443,8 +4443,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1; // Tape
         s.delay.sync = 0;
         s.delay.timeMs = 400.0f;
-        // Feedback 0.32 -> 0.28 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.28f;
+        // Feedback 0.28 -> 0.84 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.84f;
         s.delay.mix = 0.25f;
         s.delay.tapeInertiaMs = 300.0f;
         s.delay.tapeWear = 0.15f;
@@ -4730,7 +4730,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.distortion.tapeModel = 0; s.distortion.tapeSaturation = 0.5f; s.distortion.tapeBias = 0.5f;
         // --- Short tape-delay slap for section depth (not a wash)
         s.delayEnabled = 1; s.delay.type = 1;      // Tape
-        s.delay.timeMs = 260.0f; s.delay.feedback = 0.22f; s.delay.mix = 0.15f;
+        s.delay.timeMs = 260.0f; s.delay.feedback = 0.66f; s.delay.mix = 0.15f;
         s.delay.sync = 0; s.delay.tapeSaturation = 0.4f;
         // --- Tight plate for glue, deliberately small (brass stays upfront)
         s.reverbEnabled = 1; s.reverbType = 0;     // Plate
@@ -4944,7 +4944,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;              // Tape
         s.delay.timeMs = 320.0f; s.delay.sync = 1; s.delay.noteValue = kNote1_8;
-        s.delay.mix = 0.16f; s.delay.feedback = 0.25f;
+        s.delay.mix = 0.16f; s.delay.feedback = 0.75f;
         s.delay.tapeSaturation = 0.4f; // warm the repeats
         // --- Mono glide ---
         s.global.voiceMode = 1; s.monoMode.legato = 1;
@@ -5142,8 +5142,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1; // Tape
         s.delay.sync = 0; s.delay.timeMs = 180.0f; // 180ms slap
-        // Feedback 0.28 -> 0.27 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.27f; s.delay.mix = 0.22f;
+        // Feedback 0.27 -> 0.81 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.81f; s.delay.mix = 0.22f;
         s.delay.tapeSaturation = 0.4f; s.delay.tapeWear = 0.35f;
         // MOD IDENTITY: a slow, SYMMETRY-SKEWED triangle LFO2 free-runs the cutoff
         // for authentic tape 'wow'. SCurve keeps the motion gentle, not stepped.
@@ -5463,8 +5463,8 @@ static std::vector<PresetDef> createAllPresets() {
         setModSlot(s, 0, kSrcLFO1, kDstAllSpecTilt, 0.4f, kCurveLinear);
         // Tape delay + Hall reverb = the spacious slide tail (identity FX).
         s.delayEnabled = 1; s.delay.type = 1; // Tape
-        // Feedback 0.30 -> 0.27 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.timeMs = 380.0f; s.delay.feedback = 0.27f; s.delay.mix = 0.2f;
+        // Feedback 0.27 -> 0.81 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.timeMs = 380.0f; s.delay.feedback = 0.81f; s.delay.mix = 0.2f;
         s.delay.tapeSaturation = 0.4f;
         s.reverbEnabled = 1; s.reverbType = 1; // Hall
         // was size 0.75 damping 0.35: R-220 remap
@@ -5619,7 +5619,7 @@ static std::vector<PresetDef> createAllPresets() {
             s.delayEnabled = 1;
             s.delay.type = 1;             // Tape
             s.delay.sync = 1; s.delay.noteValue = 10; // 1/8
-            s.delay.feedback = 0.25f; s.delay.mix = 0.14f; s.delay.tapeSaturation = 0.5f;
+            s.delay.feedback = 0.75f; s.delay.mix = 0.14f; s.delay.tapeSaturation = 0.5f;
 
             s.global.voiceMode = 1;       // Mono
             s.global.masterGain = 0.9f;   // headroom for tape + drive
@@ -5928,7 +5928,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1;            // Tape
         s.delay.sync = 0;            // free-run slap
         s.delay.timeMs = 180.0f;
-        s.delay.feedback = 0.25f;
+        s.delay.feedback = 0.75f;
         s.delay.mix = 0.18f;
         s.delay.tapeSaturation = 0.6f; // warm the repeats
         s.delay.tapeWear = 0.3f;       // worn-tape HF loss = tape-resonator color
@@ -6110,8 +6110,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;                                // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8D;
-        // Feedback 0.42 -> 0.28 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.28f; s.delay.feedback = 0.28f;
+        // Feedback 0.28 -> 0.84 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.28f; s.delay.feedback = 0.84f;
         // Re-levelled for the delay-type switch fix (2026-11-13): -2.8 dB, its loudness while notes play from
         // before its Tape delay played
         s.global.masterGain = 0.721f;
@@ -6560,8 +6560,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.modMatrix.slots[2].smoothMs = 30.0f;
         // DELAY: Tape with heavy wear -> the wobble/dropout artifacts
         s.delayEnabled = 1; s.delay.type = 1;      // Tape
-        // Feedback 0.35 -> 0.25 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.timeMs = 450.0f; s.delay.feedback = 0.25f; s.delay.mix = 0.22f;
+        // Feedback 0.25 -> 0.75 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.timeMs = 450.0f; s.delay.feedback = 0.75f; s.delay.mix = 0.22f;
         s.delay.tapeSaturation = 0.5f; s.delay.tapeWear = 0.5f; s.delay.tapeAge = 0.3f;
         // REVERB: small dark Plate
         s.reverbEnabled = 1; s.reverbType = 0;     // Plate
@@ -6881,8 +6881,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;              // Tape
         s.delay.timeMs = 450.0f;
-        // Feedback 0.40 -> 0.25 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.feedback = 0.25f;
+        // Feedback 0.25 -> 0.75 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.feedback = 0.75f;
         s.delay.mix = 0.25f;
         s.delay.tapeWear = 0.4f;       // wow/flutter grit fits the chaos
         s.delay.tapeSaturation = 0.6f;
@@ -7188,8 +7188,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Warm tape delay doubles the choir just behind the beat (this patch's spatial identity).
         s.delayEnabled = 1;
         s.delay.type = 1;                               // Tape
-        // Feedback 0.30 -> 0.22 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.timeMs = 480.0f; s.delay.mix = 0.24f; s.delay.feedback = 0.22f;
+        // Feedback 0.22 -> 0.66 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.timeMs = 480.0f; s.delay.mix = 0.24f; s.delay.feedback = 0.66f;
         s.delay.tapeSaturation = 0.5f; s.delay.tapeWear = 0.25f;
         s.delay.tapeHead1Level = 0.0f;                  // 0 dB main head
         // Modulated Hall with pre-delay = a wide breathing cathedral.
@@ -7392,8 +7392,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;            // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8D;
-        // Feedback 0.36 -> 0.22 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.26f; s.delay.feedback = 0.22f;
+        // Feedback 0.22 -> 0.66 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.26f; s.delay.feedback = 0.66f;
         s.delay.tapeInertiaMs = 300.0f;
         s.delay.tapeSaturation = 0.4f; s.delay.tapeWear = 0.3f;
         s.reverbEnabled = 1; s.reverbType = 0;   // Plate
@@ -7817,8 +7817,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.harmonizer.voiceInterval[1] = 12; s.harmonizer.voiceLevelDb[1] = -9.0f; s.harmonizer.voicePan[1] = 0.4f;
         // Light TAPE delay, then a big Hall reverb
         s.delayEnabled = 1; s.delay.type = 1; // Tape
-        // Feedback 0.30 -> 0.25 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.sync = 1; s.delay.noteValue = kNote1_8; s.delay.feedback = 0.25f; s.delay.mix = 0.18f;
+        // Feedback 0.25 -> 0.75 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.sync = 1; s.delay.noteValue = kNote1_8; s.delay.feedback = 0.75f; s.delay.mix = 0.18f;
         s.delay.tapeSaturation = 0.4f; s.delay.tapeWear = 0.2f;
         s.reverbEnabled = 1; s.reverbType = 1; // Hall
         // was size 0.8 damping 0.35: R-220 remap
@@ -8099,8 +8099,8 @@ static std::vector<PresetDef> createAllPresets() {
         s.delayEnabled = 1;
         s.delay.type = 1;             // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8D;
-        // Feedback 0.40 -> 0.23 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.22f; s.delay.feedback = 0.23f;
+        // Feedback 0.23 -> 0.69 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.22f; s.delay.feedback = 0.69f;
         s.delay.tapeSaturation = 0.5f; s.delay.tapeWear = 0.3f; s.delay.tapeAge = 0.4f;
         s.delay.tapeSpliceEnabled = 1; s.delay.tapeSpliceIntensity = 0.35f;
 
@@ -8464,9 +8464,9 @@ static std::vector<PresetDef> createAllPresets() {
         s.delay.type = 1;                  // Tape
         constexpr int32_t kNote1_4D = 14;  // dotted quarter (note-value dropdown index 14 = "1/4D")
         s.delay.sync = 1; s.delay.noteValue = kNote1_4D; // dotted quarter dub feel
-        // Feedback 0.80 -> 0.21 (2026-11-13): all three tape heads feed back, so 0.80 never died away;
-        // 0.21 is the highest whose tail falls 6 dB over 4 s after the first post-note echo
-        s.delay.mix = 0.45f; s.delay.feedback = 0.21f;
+        // Feedback 0.21 -> 0.63 (2027-01-01): the gain of the whole loop since state v10, the same tail;
+        // it is the highest whose tail falls 6 dB over 4 s after the first post-note echo
+        s.delay.mix = 0.45f; s.delay.feedback = 0.63f;
         s.delay.tapeSaturation = 0.7f; s.delay.tapeWear = 0.5f;
         s.delay.tapeAge = 0.6f; s.delay.tapeInertiaMs = 260.0f;
         s.delay.tapeSpliceEnabled = 1; s.delay.tapeSpliceIntensity = 0.4f; // owns splice
@@ -8961,8 +8961,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Tape delay with splice artefacts = degraded, warbling echoes.
         s.delayEnabled = 1;
         s.delay.type = 1;              // Tape
-        // Feedback 0.35 -> 0.23 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.25f; s.delay.feedback = 0.23f; s.delay.timeMs = 260.0f;
+        // Feedback 0.23 -> 0.69 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.25f; s.delay.feedback = 0.69f; s.delay.timeMs = 260.0f;
         s.delay.tapeSaturation = 0.6f; s.delay.tapeWear = 0.4f;
         s.delay.tapeSpliceEnabled = 1; s.delay.tapeSpliceIntensity = 0.5f;
         presets.push_back(std::move(p));
@@ -9137,8 +9137,8 @@ static std::vector<PresetDef> createAllPresets() {
         // FX: Tape delay + PLATE reverb = spacious, slightly wobbly bloom
         s.delayEnabled = 1;
         s.delay.type = 1;                              // Tape
-        // Feedback 0.28 -> 0.20 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.18f; s.delay.feedback = 0.20f;
+        // Feedback 0.20 -> 0.60 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.18f; s.delay.feedback = 0.60f;
         s.delay.sync = 1; s.delay.noteValue = kNote1_8;
         s.delay.tapeSaturation = 0.4f; s.delay.tapeAge = 0.2f;
         s.reverbEnabled = 1;
@@ -9573,7 +9573,7 @@ static std::vector<PresetDef> createAllPresets() {
         s.reverb.size = 0.4f; s.reverb.mix = 0.18f; s.reverb.damping = 0.5f;
         s.delayEnabled = 1;
         s.delay.type = 1;                        // Tape
-        s.delay.timeMs = 220.0f; s.delay.feedback = 0.25f; s.delay.mix = 0.15f;
+        s.delay.timeMs = 220.0f; s.delay.feedback = 0.75f; s.delay.mix = 0.15f;
         s.delay.sync = 0;
         s.global.spread = 0.2f;
         // Additive partial sum no longer clips (2026-11-13):
@@ -9796,8 +9796,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Tape echo softens the pluck tails without washing the transients
         s.delayEnabled = 1; s.delay.type = 1;   // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8;
-        // Feedback 0.34 -> 0.26 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.26f; s.delay.feedback = 0.26f;
+        // Feedback 0.26 -> 0.78 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.26f; s.delay.feedback = 0.78f;
         s.delay.tapeSaturation = 0.45f; s.delay.tapeWear = 0.3f;
         s.reverbEnabled = 1; s.reverbType = 1;  // Hall
         // was size 0.5 damping 0.45: R-220 remap
@@ -10061,8 +10061,8 @@ static std::vector<PresetDef> createAllPresets() {
         // 3-against-2-against-3, and the tape wear smears the collisions.
         s.delayEnabled = 1; s.delay.type = 1;   // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8D;
-        // Feedback 0.45 -> 0.22 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.32f; s.delay.feedback = 0.22f;
+        // Feedback 0.22 -> 0.66 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.32f; s.delay.feedback = 0.66f;
         s.delay.tapeSaturation = 0.6f; s.delay.tapeWear = 0.5f;
         s.delay.tapeAge = 0.4f; s.delay.tapeInertiaMs = 420.0f;
         // Tape saturator in the voice too, so the source is warm before the echo
@@ -10437,8 +10437,8 @@ static std::vector<PresetDef> createAllPresets() {
         setModSlot(s, 0, kSrcLFO1, kDstAllResonance, 0.3f, kCurveSCurve);
         s.delayEnabled = 1; s.delay.type = 1;   // Tape
         s.delay.sync = 1; s.delay.noteValue = kNote1_8T;
-        // Feedback 0.38 -> 0.28 (2026-11-13): all three tape heads feed back, so higher never dies away
-        s.delay.mix = 0.24f; s.delay.feedback = 0.28f;
+        // Feedback 0.28 -> 0.84 (2027-01-01): the gain of the whole loop since state v10, the same tail
+        s.delay.mix = 0.24f; s.delay.feedback = 0.84f;
         s.delay.tapeSaturation = 0.4f;
         s.reverbEnabled = 1; s.reverbType = 1;
         // was size 0.55 damping 0.45: R-220 remap

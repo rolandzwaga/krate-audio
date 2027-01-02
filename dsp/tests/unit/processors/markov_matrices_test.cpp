@@ -14,6 +14,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -162,6 +165,51 @@ TEST_CASE("Markov Custom preset returns Uniform as fallback",
     constexpr float expected = 1.0f / 7.0f;
     for (size_t i = 0; i < kMarkovMatrixSize; ++i) {
         CHECK(m[i] == Catch::Approx(expected).margin(1e-6f));
+    }
+}
+
+// Gradus audit GRA-009: a degree that is not held gave its probability to the nearest held one, so in the default
+// Chromatic scale the top key of a triad took 72 to 85 % of the steps. The expected shares are the stationary
+// distribution of the chain watched only on the held degrees: pi_j over the sum of pi of the held degrees
+// (Y. Q. Zhao, arXiv:2101.11657, Definition 3.1 and Lemma 3.1).
+TEST_CASE("NoteSelector - Markov keeps the chain's proportions when degrees are not held", "[note_selector_markov]") {
+    using Krate::DSP::ScaleType;
+    struct Chain {
+        const char* name;
+        MarkovPreset preset;
+        ScaleType scale;
+        std::vector<uint8_t> keys;
+        std::vector<double> shares;
+    };
+    const std::vector<Chain> chains{
+        {"Jazz on C E G, Chromatic", MarkovPreset::Jazz, ScaleType::Chromatic, {60, 64, 67}, {0.52, 0.32, 0.16}},
+        {"Uniform on C E G, Chromatic", MarkovPreset::Uniform, ScaleType::Chromatic, {60, 64, 67},
+         {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0}},
+        {"Classical on C F A, C major", MarkovPreset::Classical, ScaleType::Major, {60, 65, 69}, {0.48, 0.35, 0.17}},
+        {"Jazz on all seven degrees, C major", MarkovPreset::Jazz, ScaleType::Major, {60, 62, 64, 65, 67, 69, 71},
+         {0.23, 0.14, 0.07, 0.15, 0.23, 0.13, 0.05}},
+    };
+    constexpr int kSteps = 20000;
+    for (const auto& chain : chains) {
+        Krate::DSP::HeldNoteBuffer held;
+        for (const uint8_t key : chain.keys) held.noteOn(key, 100);
+
+        Krate::DSP::NoteSelector selector(42);
+        selector.setMarkovMatrix(getMarkovPresetMatrix(chain.preset));
+        selector.setMarkovScaleContext(chain.scale, 0);
+        selector.setMode(Krate::DSP::ArpMode::Markov);
+        selector.setOctaveRange(1);
+
+        std::array<int, 128> plays{};
+        for (int i = 0; i < kSteps; ++i) {
+            const auto r = selector.advance(held);
+            REQUIRE(r.count == 1);
+            ++plays[r.notes[0]];
+        }
+        for (size_t k = 0; k < chain.keys.size(); ++k) {
+            INFO(chain.name << ": key " << static_cast<int>(chain.keys[k]));
+            CHECK(static_cast<double>(plays[chain.keys[k]]) / kSteps == Catch::Approx(chain.shares[k]).margin(0.03));
+        }
     }
 }
 

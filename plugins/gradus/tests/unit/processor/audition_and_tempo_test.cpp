@@ -21,8 +21,11 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -46,9 +49,10 @@ constexpr int32  kBlockSize  = 512;
 
 struct Harness {
     std::unique_ptr<Gradus::Processor> proc;
+    int32 blockSize;
 
-    std::vector<float> outL{static_cast<size_t>(kBlockSize), 0.0f};
-    std::vector<float> outR{static_cast<size_t>(kBlockSize), 0.0f};
+    std::vector<float> outL;
+    std::vector<float> outR;
     float* channels[2]{};
     AudioBusBuffers outputBus{};
 
@@ -59,7 +63,7 @@ struct Harness {
     ProcessContext ctx{};
     ProcessData data{};
 
-    Harness()
+    explicit Harness(int32 samplesPerBlock = kBlockSize) : blockSize(samplesPerBlock)
     {
         proc = std::make_unique<Gradus::Processor>();
         proc->initialize(nullptr);
@@ -68,12 +72,12 @@ struct Harness {
         setup.processMode = kRealtime;
         setup.symbolicSampleSize = kSample32;
         setup.sampleRate = kSampleRate;
-        setup.maxSamplesPerBlock = kBlockSize;
+        setup.maxSamplesPerBlock = blockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
 
-        outL.assign(static_cast<size_t>(kBlockSize), 0.0f);
-        outR.assign(static_cast<size_t>(kBlockSize), 0.0f);
+        outL.assign(static_cast<size_t>(blockSize), 0.0f);
+        outR.assign(static_cast<size_t>(blockSize), 0.0f);
         channels[0] = outL.data();
         channels[1] = outR.data();
         outputBus.numChannels = 2;
@@ -89,7 +93,7 @@ struct Harness {
 
         data.processMode = kRealtime;
         data.symbolicSampleSize = kSample32;
-        data.numSamples = kBlockSize;
+        data.numSamples = blockSize;
         data.numInputs = 0;
         data.inputs = nullptr;
         data.numOutputs = 1;
@@ -102,7 +106,7 @@ struct Harness {
 
     ~Harness()
     {
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 
@@ -126,13 +130,13 @@ struct Harness {
         data.inputParameterChanges = params ? params : &noParams;
         proc->process(data);
         inEvents.clear();
-        ctx.projectTimeSamples += kBlockSize;
+        ctx.projectTimeSamples += blockSize;
         return static_cast<int>(outEvents.getEventCount());
     }
 
     [[nodiscard]] bool buffersAreSilent() const
     {
-        for (int i = 0; i < kBlockSize; ++i) {
+        for (int i = 0; i < blockSize; ++i) {
             if (outL[static_cast<size_t>(i)] != 0.0f) return false;
             if (outR[static_cast<size_t>(i)] != 0.0f) return false;
         }
@@ -161,12 +165,12 @@ TEST_CASE("silenceFlags reports silent after audition is disabled mid-note",
     REQUIRE(h.outputBus.silenceFlags == 0);
     REQUIRE_FALSE(h.buffersAreSilent());
 
-    // Switch audition off mid-envelope. The voice stops being rendered, so the
-    // buffers are all zeros from here on.
+    // Switch audition off mid-envelope. The note is released (30 ms, 3 blocks),
+    // and the buffers are all zeros from there on.
     Krate::Test::ParameterChanges disableAudition;
     disableAudition.add(kAuditionEnabledId, 0.0);
     h.runBlock(&disableAudition);
-    h.runBlock();
+    for (int b = 0; b < 3; ++b) h.runBlock();
 
     INFO("buffers silent: " << h.buffersAreSilent()
          << ", silenceFlags: " << h.outputBus.silenceFlags);
@@ -203,6 +207,110 @@ TEST_CASE("kPlaying with tempo 0 still yields sane synced step timing",
     REQUIRE(atValidTempo > 0);
     // The 120 BPM fallback must apply, so the two runs emit the same traffic.
     REQUIRE(atZeroTempo == atValidTempo);
+}
+
+// Gradus audit GRA-052 (F18 incomplete): the flag came from the voices still active at the END of the last slice, so a
+// block in which the last release ended was called silent although it carried the end of the note.
+TEST_CASE("silenceFlags is never set for a block with audition signal", "[processor][gradus][audition]")
+{
+    const int32 blockSize = GENERATE(512, 2048);
+    CAPTURE(blockSize);
+    Harness h(blockSize);
+
+    Krate::Test::ParameterChanges enableAudition;
+    enableAudition.add(kAuditionEnabledId, 1.0);
+    h.runBlock(&enableAudition);
+    REQUIRE(h.buffersAreSilent());  // no key yet
+    CHECK(h.outputBus.silenceFlags == 0x3);
+
+    h.noteOn(60);
+    const int blocks = static_cast<int>(2.0 * kSampleRate) / blockSize;
+    int withSignal = 0;
+    int signalCalledSilent = 0;
+    int silenceCalledSignal = 0;
+    for (int b = 0; b < blocks; ++b) {
+        h.runBlock();
+        const bool silent = h.buffersAreSilent();
+        const bool flagged = h.outputBus.silenceFlags == 0x3;
+        if (!silent) ++withSignal;
+        if (!silent && flagged) ++signalCalledSilent;
+        if (silent && !flagged) ++silenceCalledSignal;
+    }
+    INFO("blocks " << blocks << ", with signal " << withSignal << ", of which flagged silent " << signalCalledSilent
+                   << "; silent but not flagged " << silenceCalledSignal);
+    REQUIRE(withSignal > blocks / 2);
+    CHECK(signalCalledSilent == 0);
+    CHECK(silenceCalledSignal == 0);
+}
+
+// Gradus audit GRA-057: without a host position the step clock took a new length only at the end of the running step,
+// so leaving a 12-second step while auditioning with the transport stopped did nothing for up to 12 seconds.
+TEST_CASE("Live, transport stopped: a shorter note value takes effect within one new step",
+          "[processor][gradus][transport]")
+{
+    Harness h;
+    h.ctx.state &= ~static_cast<uint32>(ProcessContext::kPlaying);
+    const auto blocksFor = [](double seconds) { return static_cast<int>(seconds * kSampleRate / kBlockSize); };
+
+    Krate::Test::ParameterChanges slow;
+    Krate::Test::ParameterChanges fast;
+    double stepSeconds = 0.0;     // of the new setting
+    double deliveredWithin = 0.0;  // blocks until the value reaches the arp
+    const auto setUp = [&](double step, double blocks) {
+        stepSeconds = step;
+        deliveredWithin = blocks;
+    };
+
+    SECTION("note value 4/1 dotted to 1/16") {
+        slow.add(kArpTempoSyncId, 1.0);
+        slow.add(kArpNoteValueId, 1.0);  // index 29
+        fast.add(kArpNoteValueId, 7.0 / 29.0);
+        setUp(0.125, 1.0);
+    }
+    SECTION("tempo sync at 4/1 dotted to the free rate, 10 Hz") {
+        slow.add(kArpTempoSyncId, 1.0);
+        slow.add(kArpNoteValueId, 1.0);
+        slow.add(kArpFreeRateId, 9.5 / 49.5);
+        fast.add(kArpTempoSyncId, 0.0);
+        setUp(0.1, 1.0);
+    }
+    SECTION("free rate 0.5 Hz to 10 Hz") {
+        slow.add(kArpTempoSyncId, 0.0);
+        slow.add(kArpFreeRateId, 0.0);
+        fast.add(kArpFreeRateId, 9.5 / 49.5);
+        setUp(0.1, 2.0);  // a continuous value waits for its cell tick, at most one block
+    }
+
+    h.noteOn(60);
+    std::vector<int64_t> ons;
+    const auto run = [&](int blocks, IParameterChanges* params) {
+        for (int b = 0; b < blocks; ++b) {
+            const int64_t start = h.ctx.projectTimeSamples;
+            h.runBlock(b == 0 ? params : nullptr);
+            for (int32 i = 0; i < h.outEvents.getEventCount(); ++i) {
+                Event e{};
+                if (h.outEvents.getEvent(i, e) == kResultTrue && e.type == Event::kNoteOnEvent) {
+                    ons.push_back(start + e.sampleOffset);
+                }
+            }
+        }
+    };
+    run(blocksFor(0.5), &slow);  // one beat
+    REQUIRE(ons.size() == 1);    // the long step has started
+
+    const int64_t changedAt = h.ctx.projectTimeSamples;
+    ons.clear();
+    run(blocksFor(1.0), &fast);
+    REQUIRE_FALSE(ons.empty());
+    INFO("first NoteOn " << static_cast<double>(ons.front() - changedAt) / kSampleRate << " s after the change, "
+                         << ons.size() << " in the second after it");
+    CHECK(static_cast<double>(ons.front() - changedAt) <= stepSeconds * kSampleRate + deliveredWithin * kBlockSize);
+    // From there on it steps at the new length.
+    CHECK(ons.size() >= 7);
+    for (size_t i = 1; i < ons.size(); ++i) {
+        INFO("step " << i);
+        CHECK(std::abs(static_cast<double>(ons[i] - ons[i - 1]) - stepSeconds * kSampleRate) <= 1.5);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

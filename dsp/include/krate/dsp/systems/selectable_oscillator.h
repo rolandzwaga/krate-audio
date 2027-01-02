@@ -197,6 +197,15 @@ public:
         }
     }
 
+    /// @brief Start a new note of the active oscillator at a phase
+    /// (OscillatorSlot::setStartPhase): only when it is silent.
+    /// @param cycles Start phase in cycles [0, 1]
+    void setStartPhase(double cycles) noexcept {
+        if (active_) {
+            active_->setStartPhase(cycles);
+        }
+    }
+
     // =========================================================================
     // Type-Specific Parameter Control (068-osc-type-params)
     // =========================================================================

@@ -17,18 +17,24 @@
 #include "engine/ruinae_voice.h"
 #include "engine/ruinae_engine.h"
 #include "audit_rig.h"
+#include <dsp_partition_check.h>
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <numbers>
 #include <numeric>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -930,10 +936,7 @@ TEST_CASE("RuinaeVoice: distortion type switch no allocation no clicks (AS-5.3)"
 
     // No NaN/Inf in any output
     auto checkNoNaN = [](const std::vector<float>& buf) {
-        for (float s : buf) {
-            if (detail::isNaN(s) || detail::isInf(s)) return false;
-        }
-        return true;
+        return std::ranges::all_of(buf, [](float s) { return !detail::isNaN(s) && !detail::isInf(s); });
     };
     REQUIRE(checkNoNaN(postChaos));
     REQUIRE(checkNoNaN(postWavefold));
@@ -2829,7 +2832,7 @@ std::vector<double> spectralDistMeanPsd(const std::vector<float>& x, size_t n) {
     size_t frames = 0;
     for (size_t start = 0; start + n <= x.size(); start += n / 2) {
         for (size_t i = 0; i < n; ++i) {
-            const double w = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i) /
+            const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) /
                                                    static_cast<double>(n));
             frame[i] = x[start + i] * static_cast<float>(w);
         }
@@ -2866,7 +2869,7 @@ std::vector<float> renderSpectralDistNoise(float mix, size_t numSamples) {
 TEST_CASE("RuinaeVoice: spectral distortion at mix 0.5 has no comb",
           "[ruinae-voice][distortion]") {
     constexpr size_t kFft = 4096;
-    constexpr size_t kLen = 44100 * 20;
+    constexpr size_t kLen = size_t{44100} * 20;
     const auto psdRef = spectralDistMeanPsd(renderSpectralDistNoise(1.0f, kLen), kFft);
     const auto psdMix = spectralDistMeanPsd(renderSpectralDistNoise(0.5f, kLen), kFft);
 
@@ -3419,9 +3422,9 @@ double bandDistanceDb(const std::vector<double>& a, const std::vector<double>& b
 double toneMagnitude(const std::vector<float>& x, double fs, size_t from, size_t len, double hz) {
     double re = 0.0;
     double im = 0.0;
-    const double w = 2.0 * 3.14159265358979 * hz / fs;
+    const double w = 2.0 * std::numbers::pi * hz / fs;
     for (size_t i = 0; i < len; ++i) {
-        const double win = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i)
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i)
                                                 / static_cast<double>(len - 1));
         const double v = static_cast<double>(x[from + i]) * win;
         re += v * std::cos(w * static_cast<double>(i));
@@ -3500,9 +3503,10 @@ double toneArrivalMs(const std::vector<float>& x, double fs, size_t from, double
     const size_t win = samplesOf(4.0, fs);
     const size_t hop = std::max<size_t>(1, samplesOf(0.05, fs));
     const double steady = toneMagnitude(x, fs, from + samplesOf(150.0, fs), win, hz);
-    for (size_t t = from - win / 2; t + win < from + samplesOf(150.0, fs); t += hop) {
+    const size_t halfWin = win / 2;
+    for (size_t t = from - halfWin; t + win < from + samplesOf(150.0, fs); t += hop) {
         if (toneMagnitude(x, fs, t, win, hz) >= 0.5 * steady) {
-            return msOf(static_cast<double>(t + win / 2) - static_cast<double>(from), fs);
+            return msOf(static_cast<double>(t + halfWin) - static_cast<double>(from), fs);
         }
     }
     return -1.0;
@@ -3538,6 +3542,7 @@ TEST_CASE("RuinaeVoice: SpectralMorph onset equal in ms at every rate",
         // The amp envelope's first 5 ms on the output timeline, as the gain the
         // 5 ms attack applies over the instant one, 1 ms per window.
         std::vector<double> gains;
+        gains.reserve(5);
         for (int k = 0; k < 5; ++k) {
             gains.push_back(gainDb(attack.out, instant.out,
                                    samplesOf(kLatencyMs + static_cast<double>(k), fs), samplesOf(1.0, fs)));
@@ -3684,4 +3689,615 @@ TEST_CASE("RuinaeVoice: FFT oscillator latency equal in ms at every rate",
             CHECK(std::abs(arrivalMs - refArrivalMs) <= 1.0);
         }
     }
+}
+
+// =============================================================================
+// RUI-020: the OSC B end of a Spectral Morph plays OSC B
+// =============================================================================
+// The frame-to-frame phase advance of a bin sets the frequency it sounds at, so OSC B's
+// bins have to carry OSC B's phases there (J. Laroche, M. Dolson, "New phase-vocoder
+// techniques for pitch-shifting, harmonizing and other exotic effects", IEEE WASPAA 1999,
+// section 3.1). The OSC A end is the same claim for OSC A.
+TEST_CASE("RuinaeVoice: Spectral Morph at the OSC B end plays OSC B", "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr float kNoteHz = 220.0f;  // A3
+    constexpr float kOscBSemitones = 7.0f;
+    for (const float mix : {0.0f, 1.0f}) {
+        auto voice = std::make_unique<RuinaeVoice>();
+        voice->prepare(kRate, 512);
+        voice->setOscAType(OscType::PolyBLEP);
+        voice->setOscBType(OscType::PolyBLEP);
+        voice->setOscAParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBTuneSemitones(kOscBSemitones);
+        voice->setFilterCutoff(20000.0f);
+        voice->setMixMode(MixMode::SpectralMorph);
+        voice->setMixPosition(mix);
+        voice->getAmpEnvelope().setAttack(0.1f);
+        voice->getAmpEnvelope().setSustain(1.0f);
+        voice->noteOn(kNoteHz, 1.0f);
+        const auto out = processNSamples(*voice, static_cast<size_t>(3.0 * kRate));
+
+        const double f0 = static_cast<double>(kNoteHz) *
+                          (mix > 0.5f ? std::pow(2.0, static_cast<double>(kOscBSemitones) / 12.0) : 1.0);
+        std::vector<double> partials;
+        for (int h = 1; h * f0 < 0.5 * kRate; ++h) partials.push_back(h * f0);
+        const auto spectrum = TestUtils::toneSpectrumOfEnd(out, kRate);
+        const double share = spectrum.shareNear(partials, 3.5);
+        INFO("mix " << mix << ": " << 100.0 * share << " % of the energy on the partials of " << f0
+                    << " Hz, strongest line " << spectrum.strongestHz() << " Hz");
+        REQUIRE(computeRMS(out.data() + out.size() - 65536, 65536) > 0.01f);
+        CHECK(share >= 0.95);
+    }
+}
+
+// A saw and a square at one pitch are in antiphase and the morph blends them with one of the
+// two turned over. That has to end when the waveform changes under a held note: the voice then
+// sounds like one that had the new waveform from the start, and the OSC B end is OSC B itself.
+TEST_CASE("RuinaeVoice: Spectral Morph follows a waveform change under a held note",
+          "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr auto kSaw = static_cast<float>(OscWaveform::Sawtooth);
+    constexpr auto kSquare = static_cast<float>(OscWaveform::Square);
+    const auto samples = static_cast<size_t>(0.5 * kRate);
+    for (const float note : {55.0f, 220.0f}) {
+        for (const float mix : {0.25f, 0.5f, 1.0f}) {
+            // OSC B is a saw throughout in the first voice, from half a second on in the second
+            std::array<std::vector<float>, 2> outs;
+            for (size_t v = 0; v < outs.size(); ++v) {
+                auto voice = std::make_unique<RuinaeVoice>();
+                voice->prepare(kRate, 512);
+                voice->setOscAType(OscType::PolyBLEP);
+                voice->setOscBType(OscType::PolyBLEP);
+                voice->setOscAParam(OscParam::Waveform, kSaw);
+                voice->setOscBParam(OscParam::Waveform, v == 0 ? kSaw : kSquare);
+                voice->setFilterCutoff(20000.0f);
+                voice->setMixMode(MixMode::SpectralMorph);
+                voice->setMixPosition(mix);
+                voice->getAmpEnvelope().setSustain(1.0f);
+                voice->noteOn(note, 1.0f);
+                (void)processNSamples(*voice, samples);
+                voice->setOscBParam(OscParam::Waveform, kSaw);
+                (void)processNSamples(*voice, samples);
+                outs[v] = processNSamples(*voice, samples);
+            }
+            std::vector<float> difference(samples);
+            for (size_t i = 0; i < samples; ++i) difference[i] = outs[1][i] - outs[0][i];
+            const float level = computeRMS(outs[0].data(), samples);
+            const float residual = computeRMS(difference.data(), samples);
+            INFO(note << " Hz, mix " << mix << ": residual " << residual << " against a level of " << level);
+            REQUIRE(level > 0.01f);
+            CHECK(residual < 0.001f * level);
+        }
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-023: Particle Spawn Mode Burst
+// =============================================================================
+// Nothing triggered a burst, so the mode was silent. The user's ruling (2027-01-01): `density` particles start
+// together with the note and again once per particle lifetime for as long as the voice sounds.
+namespace {
+
+/// A voice that plays one oscillator, Particle in Burst mode: no scatter, no drift and a Hann grain, so a burst is one
+/// tone under the grain envelope, from silence to silence in one lifetime.
+struct BurstVoice {
+    bool useOscB = false;
+    double rate = 44100.0;
+    RuinaeVoice voice;
+
+    BurstVoice(double fs, float density, float lifetimeMs, bool oscB = false) : useOscB(oscB), rate(fs) {
+        voice.prepare(fs, 8192);
+        voice.setMixPosition(oscB ? 1.0f : 0.0f);
+        voice.setFilterCutoff(20000.0f);
+        voice.getAmpEnvelope().setAttack(0.1f);
+        voice.getAmpEnvelope().setSustain(1.0f);
+        voice.getAmpEnvelope().setRelease(20.0f);
+        setType(OscType::Particle);
+        param(OscParam::ParticleScatter, 0.0f);
+        param(OscParam::ParticleDrift, 0.0f);
+        param(OscParam::ParticleEnvType, static_cast<float>(GrainEnvelopeType::Hann));
+        param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        param(OscParam::ParticleDensity, density);
+        param(OscParam::ParticleLifetime, lifetimeMs);
+    }
+
+    void setType(OscType type) {
+        if (useOscB) {
+            voice.setOscBType(type);
+        } else {
+            voice.setOscAType(type);
+        }
+    }
+    void param(OscParam id, float value) {
+        if (useOscB) {
+            voice.setOscBParam(id, value);
+        } else {
+            voice.setOscAParam(id, value);
+        }
+    }
+    /// Renders `ms` onto the end of `out`.
+    void render(std::vector<float>& out, double ms) {
+        const auto part = processNSamples(voice, static_cast<size_t>(std::llround(ms * rate / 1000.0)), 64);
+        out.insert(out.end(), part.begin(), part.end());
+    }
+};
+
+float rmsBetween(const std::vector<float>& x, double fromMs, double toMs, double rate) {
+    const auto from = static_cast<size_t>(std::llround(fromMs * rate / 1000.0));
+    const auto to = std::min(static_cast<size_t>(std::llround(toMs * rate / 1000.0)), x.size());
+    REQUIRE(from < to);
+    return computeRMS(x.data() + from, to - from);
+}
+
+/// Every `lifetimeMs` from `fromMs` to `toMs` holds one whole burst: it sounds in the middle and is silent at both ends.
+void checkOneBurstPerLifetime(const std::vector<float>& x, double rate, double fromMs, double toMs, double lifetimeMs) {
+    int silent = 0;
+    int shifted = 0;
+    std::string first;
+    for (double t = fromMs; t + lifetimeMs <= toMs + 0.5; t += lifetimeMs) {
+        const float middle = rmsBetween(x, t + 0.25 * lifetimeMs, t + 0.75 * lifetimeMs, rate);
+        const float start = rmsBetween(x, t, t + 0.03 * lifetimeMs, rate);
+        const float end = rmsBetween(x, t + 0.97 * lifetimeMs, t + lifetimeMs, rate);
+        const bool isSilent = !(middle > 1e-3f);
+        const bool isShifted = !isSilent && std::max(start, end) > 0.05f * middle;
+        if (isSilent) ++silent;
+        if (isShifted) ++shifted;
+        if (first.empty() && (isSilent || isShifted)) {
+            first = "at " + std::to_string(t) + " ms: RMS " + std::to_string(start) + " at the start, " +
+                    std::to_string(middle) + " in the middle, " + std::to_string(end) + " at the end";
+        }
+    }
+    INFO(silent << " lifetimes without a burst, " << shifted << " with a burst across their ends; the first " << first);
+    CHECK(silent == 0);
+    CHECK(shifted == 0);
+}
+
+}  // namespace
+
+TEST_CASE("Particle Burst mode sounds on every note", "[ruinae-voice][particle]") {
+    for (const bool oscB : {false, true}) {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 100.0f, oscB);
+        for (int note = 1; note <= 2; ++note) {
+            v->voice.noteOn(220.0f, 1.0f);
+            std::vector<float> out;
+            v->render(out, 100.0);
+            INFO("OSC " << (oscB ? 'B' : 'A') << ", note " << note << ": RMS of the first 100 ms "
+                        << computeRMS(out.data(), out.size()));
+            CHECK(computeRMS(out.data(), out.size()) > 1e-3f);
+
+            v->voice.noteOff();
+            for (int i = 0; i < 100 && v->voice.isActive(); ++i) v->render(out, 10.0);
+            REQUIRE_FALSE(v->voice.isActive());
+        }
+    }
+}
+
+TEST_CASE("Particle bursts repeat once per particle lifetime while the voice sounds", "[ruinae-voice][particle]") {
+    std::vector<float> out;
+
+    SECTION("equally long in ms at every rate") {
+        for (const double rate : {44100.0, 48000.0, 96000.0}) {
+            auto v = std::make_unique<BurstVoice>(rate, 16.0f, 50.0f);
+            v->voice.noteOn(440.0f, 1.0f);
+            out.clear();
+            v->render(out, 1000.0);
+            INFO("rate " << rate);
+            checkOneBurstPerLifetime(out, rate, 0.0, 1000.0, 50.0);
+        }
+    }
+
+    SECTION("a retriggered voice keeps its running cycle") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 120.0);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 380.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 500.0, 50.0);
+    }
+
+    SECTION("a density change neither loses nor moves a burst") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 130.0);
+        v->param(OscParam::ParticleDensity, 64.0f);
+        v->render(out, 200.0);
+        v->param(OscParam::ParticleDensity, 4.0f);
+        v->render(out, 170.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 500.0, 50.0);
+    }
+
+    SECTION("a shorter lifetime sets the pace from the next burst on") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 100.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 130.0);
+        v->param(OscParam::ParticleLifetime, 50.0f);
+        v->render(out, 470.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 100.0, 100.0);
+        checkOneBurstPerLifetime(out, v->rate, 200.0, 600.0, 50.0);
+    }
+
+    SECTION("a longer lifetime starts with the next burst, which comes on time") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 170.0);
+        v->param(OscParam::ParticleLifetime, 100.0f);
+        v->render(out, 430.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 200.0, 50.0);
+        checkOneBurstPerLifetime(out, v->rate, 200.0, 600.0, 100.0);
+    }
+
+    SECTION("Burst chosen under a held note sounds too") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Regular));
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 200.0);
+        REQUIRE(rmsBetween(out, 100.0, 200.0, v->rate) > 1e-3f);
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        v->render(out, 400.0);
+        CHECK(rmsBetween(out, 300.0, 400.0, v->rate) > 1e-3f);
+        CHECK(rmsBetween(out, 500.0, 600.0, v->rate) > 1e-3f);
+    }
+
+    SECTION("so does the Particle type chosen under a held note") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->setType(OscType::PolyBLEP);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 200.0);
+        REQUIRE(rmsBetween(out, 100.0, 200.0, v->rate) > 1e-3f);
+        v->setType(OscType::Particle);
+        v->render(out, 400.0);
+        CHECK(rmsBetween(out, 300.0, 400.0, v->rate) > 1e-3f);
+        CHECK(rmsBetween(out, 500.0, 600.0, v->rate) > 1e-3f);
+    }
+}
+
+TEST_CASE("Particle bursts do not depend on the block size", "[ruinae-voice][particle][block-rate]") {
+    const std::vector<float> input(22050, 0.0f);  // the voice has no input; it sets the length
+    const auto startNote = [] {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 30.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        return v;
+    };
+    const auto render = [](std::unique_ptr<BurstVoice>& v, std::span<const float>, std::span<float> output,
+                           size_t offset, size_t n) {
+        // A host sends the values again with every block
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        v->param(OscParam::ParticleDensity, 16.0f);
+        v->param(OscParam::ParticleLifetime, 30.0f);
+        v->voice.processBlock(output.data() + offset, n);
+    };
+    auto v = startNote();
+    std::vector<float> out(input.size());
+    render(v, input, out, 0, 8192);
+    render(v, input, out, 8192, 8192);
+    REQUIRE(rmsBetween(out, 200.0, 370.0, 44100.0) > 1e-3f);
+    Krate::TestSupport::checkPartitionInvariant(startNote, render, input);
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-010 and RUI-F103: a note starts with its own modulation values
+// =============================================================================
+// A voice kept the modulation its last note ended with: for the first grid cell of the next note where the value is
+// held per cell, and for the whole smoothing time where the route has Smooth above 0. What the voice played before must
+// not be audible in a note that starts from silence.
+namespace {
+
+constexpr size_t kCell = 64;  ///< the engine's modulation cell
+
+/// What the voice played before the note under test.
+struct VoiceHistory {
+    const char* name;
+    float velocity;  ///< of the earlier note; 0: none, a fresh voice
+};
+constexpr std::array<VoiceHistory, 3> kHistories{{{"a soft note", 0.1f}, {"a hard note", 1.0f}, {"nothing", 0.0f}}};
+
+void renderCells(RuinaeVoice& voice, size_t cells, std::vector<float>* out = nullptr) {
+    std::array<float, kCell> buffer{};
+    for (size_t c = 0; c < cells; ++c) {
+        voice.processBlock(buffer.data(), kCell);
+        if (out != nullptr) out->insert(out->end(), buffer.begin(), buffer.end());
+    }
+}
+
+/// A 440 Hz note of `velocity` on a voice with that history, which was silent when the note came. The note starts
+/// `offset` samples into a cell. Returns its first `cells` cells, the first one without the part before the note.
+std::vector<float> noteAfter(const std::function<void(RuinaeVoice&)>& setup, const VoiceHistory& before,
+                             float velocity, size_t offset, size_t cells) {
+    auto voice = std::make_unique<RuinaeVoice>();
+    voice->prepare(44100.0, 512);
+    voice->setFilterCutoff(20000.0f);
+    voice->setAmpVelocityAmount(0.0f);
+    voice->getAmpEnvelope().setAttack(10.0f);
+    voice->getAmpEnvelope().setSustain(1.0f);
+    voice->getAmpEnvelope().setRelease(5.0f);
+    setup(*voice);
+    if (before.velocity > 0.0f) {
+        voice->noteOn(440.0f, before.velocity);
+        renderCells(*voice, 50);
+        voice->noteOff();
+    }
+    renderCells(*voice, 200);
+    REQUIRE_FALSE(voice->isActive());
+
+    std::array<float, kCell> first{};
+    if (offset > 0) voice->processBlock(first.data(), offset, 0, kCell);
+    voice->noteOn(440.0f, velocity);
+    voice->processBlock(first.data() + offset, kCell - offset, offset, kCell);
+    std::vector<float> out(first.begin() + static_cast<std::ptrdiff_t>(offset), first.end());
+    renderCells(*voice, cells - 1, &out);
+    return out;
+}
+
+void routeVelocityTo(RuinaeVoice& voice, VoiceModDest destination, float scale) {
+    voice.setModRoute(0, {.source = VoiceModSource::Velocity, .destination = destination, .amount = 1.0f});
+    voice.setModRouteScale(destination, scale);
+}
+
+}  // namespace
+
+TEST_CASE("RuinaeVoice: a note's first cell uses its own drive modulation, not the previous note's",
+          "[ruinae-voice][modulation]") {
+    // The values held per cell that act on the sound at once: the level of each of the first three cells.
+    const auto checkCells = [](const std::function<void(RuinaeVoice&)>& setup) {
+        for (const size_t offset : {size_t{0}, size_t{20}}) {
+            for (const float velocity : {0.1f, 1.0f}) {
+                // The same note twice in a row is the sound the route asks for.
+                const auto reference = noteAfter(setup, {"the same note", velocity}, velocity, offset, 3);
+                for (const auto& before : kHistories) {
+                    const auto out = noteAfter(setup, before, velocity, offset, 3);
+                    for (size_t cell = 0; cell < 3; ++cell) {
+                        const size_t from = cell == 0 ? 0 : cell * kCell - offset;
+                        const size_t n = cell == 0 ? kCell - offset : kCell;
+                        const float expected = computeRMS(reference.data() + from, n);
+                        const float actual = computeRMS(out.data() + from, n);
+                        INFO("velocity " << velocity << " after " << before.name << ", note " << offset
+                             << " samples into the cell, cell " << cell << ": RMS " << actual << ", after the same note "
+                             << expected);
+                        REQUIRE(expected > 1e-3f);
+                        CHECK(std::abs(20.0f * std::log10(std::max(actual, 1e-9f) / expected)) < 3.0f);
+                    }
+                }
+            }
+        }
+    };
+
+    SECTION("Distortion Drive") {
+        checkCells([](RuinaeVoice& voice) {
+            voice.setDistortionType(RuinaeDistortionType::TapeSaturator);
+            voice.setDistortionDrive(0.0f);
+            voice.setDistortionMix(1.0f);
+            routeVelocityTo(voice, VoiceModDest::DistortionDrive, 1.0f);
+        });
+    }
+
+    SECTION("Trance Gate Depth") {
+        // Every step is closed down to a tenth, so the depth sets the level.
+        checkCells([](RuinaeVoice& voice) {
+            TranceGateParams params;
+            params.tempoSync = false;
+            params.depth = 0.0f;
+            voice.setTranceGateParams(params);
+            for (int i = 0; i < 16; ++i) voice.setTranceGateStep(i, 0.1f);
+            voice.setTranceGateEnabled(true);
+            routeVelocityTo(voice, VoiceModDest::TranceGateDepth, 1.0f);
+        });
+    }
+
+    // The values the Spectral Morph takes per cell; it glides to them, so the whole onset counts. (The OSC levels are
+    // taken per cell there too, but one wrong cell at the edge of the first frame window stays 40 dB below the note.)
+    const auto checkOnset = [](VoiceModDest destination, float scale) {
+        const auto setup = [&](RuinaeVoice& voice) {
+            voice.setMixMode(MixMode::SpectralMorph);
+            voice.setMixPosition(0.0f);
+            voice.setOscAParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+            voice.setOscBParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sine));
+            voice.setOscBTuneSemitones(7.0f);
+            routeVelocityTo(voice, destination, scale);
+        };
+        for (const size_t offset : {size_t{0}, size_t{20}}) {
+            const auto reference = noteAfter(setup, {"the same note", 0.1f}, 0.1f, offset, 40);
+            for (const auto& before : kHistories) {
+                const auto out = noteAfter(setup, before, 0.1f, offset, 40);
+                std::vector<float> difference(out.size());
+                for (size_t i = 0; i < out.size(); ++i) difference[i] = out[i] - reference[i];
+                const float expected = computeRMS(reference.data(), reference.size());
+                const float residual = computeRMS(difference.data(), difference.size());
+                INFO("destination " << static_cast<int>(destination) << ", velocity 0.1 after " << before.name << ", note " << offset << " samples into the cell: the first 58 ms "
+                     << "differ by " << residual << " from the same note twice in a row, RMS " << expected);
+                REQUIRE(expected > 1e-3f);
+                CHECK(residual < 0.05f * expected);
+            }
+        }
+    };
+    SECTION("Morph Position in Spectral Morph") { checkOnset(VoiceModDest::MorphPosition, 1.0f); }
+    SECTION("Spectral Tilt in Spectral Morph") { checkOnset(VoiceModDest::SpectralTilt, 12.0f); }
+}
+
+TEST_CASE("RuinaeVoice: a smoothed voice route does not carry the previous note's value", "[ruinae-voice][modmatrix]") {
+    constexpr float kNoteHz = 1760.0f;
+    constexpr float kSoft = 1.0f / 127.0f;
+    const auto makeVoice = [] {
+        auto voice = std::make_unique<RuinaeVoice>();
+        voice->prepare(44100.0, 512);
+        voice->setOscAParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sine));
+        voice->setMixPosition(0.0f);
+        voice->setFilterCutoff(20000.0f);
+        voice->setAmpVelocityAmount(0.0f);
+        voice->getAmpEnvelope().setAttack(0.1f);
+        voice->getAmpEnvelope().setSustain(1.0f);
+        voice->getAmpEnvelope().setRelease(20.0f);
+        voice->setModRoute(0, {.source = VoiceModSource::Velocity, .destination = VoiceModDest::OscAPitch,
+                               .amount = 1.0f, .smoothMs = 100.0f});
+        voice->setModRouteScale(VoiceModDest::OscAPitch, 24.0f);
+        return voice;
+    };
+    // The sounding pitch of the next 256 samples, in semitones above the note.
+    const auto pitchNow = [](RuinaeVoice& voice) {
+        std::vector<float> x;
+        renderCells(voice, 4, &x);
+        double first = -1.0;
+        double last = -1.0;
+        int periods = -1;
+        for (size_t i = 1; i < x.size(); ++i) {
+            if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+                last = static_cast<double>(i - 1) + static_cast<double>(x[i - 1]) / static_cast<double>(x[i - 1] - x[i]);
+                if (first < 0.0) first = last;
+                ++periods;
+            }
+        }
+        REQUIRE(periods >= 4);
+        return 12.0 * std::log2(44100.0 * periods / (last - first) / static_cast<double>(kNoteHz));
+    };
+    const auto playAndRelease = [](RuinaeVoice& voice, float velocity) {
+        voice.noteOn(kNoteHz, velocity);
+        renderCells(voice, 350);
+        voice.noteOff();
+        renderCells(voice, 350);
+        REQUIRE_FALSE(voice.isActive());
+    };
+
+    // Each note is measured 128 samples after its start and again 500 ms later, when the smoothing has long settled.
+    const auto checkStartsSteady = [&](RuinaeVoice& voice, float velocity, double target) {
+        voice.noteOn(kNoteHz, velocity);
+        renderCells(voice, 2);
+        const double start = pitchNow(voice);
+        renderCells(voice, 350);
+        const double steady = pitchNow(voice);
+        INFO("velocity " << velocity << ": " << start << " st after 128 samples, " << steady << " st when settled");
+        REQUIRE(std::abs(steady - target) < 0.1);
+        CHECK(std::abs(start - steady) < 0.5);
+    };
+
+    SECTION("a soft note after a hard one") {
+        auto voice = makeVoice();
+        playAndRelease(*voice, 1.0f);
+        checkStartsSteady(*voice, kSoft, 24.0 / 127.0);
+    }
+    SECTION("a hard note after a soft one") {
+        auto voice = makeVoice();
+        playAndRelease(*voice, kSoft);
+        checkStartsSteady(*voice, 1.0f, 24.0);
+    }
+    SECTION("the first note of a voice") {
+        auto voice = makeVoice();
+        checkStartsSteady(*voice, 1.0f, 24.0);
+    }
+    SECTION("a note that retriggers a sounding voice still glides") {
+        auto voice = makeVoice();
+        voice->noteOn(kNoteHz, 1.0f);
+        renderCells(*voice, 350);
+        voice->noteOn(kNoteHz, kSoft);
+        renderCells(*voice, 2);
+        const double start = pitchNow(*voice);
+        INFO(start << " st 128 samples after the retrigger");
+        CHECK(start > 18.0);
+        CHECK(start < 24.0);
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-039 and RUI-040: a stage that was skipped does not replay what it held
+// =============================================================================
+// The distortion does not run while its mix is 0, nor the Spectral Morph in Crossfade mode. Their buffers froze, and
+// their old contents sounded first when the stage ran again, however long ago that was.
+
+TEST_CASE("RuinaeVoice: raising the distortion mix from 0 does not replay old audio", "[ruinae-voice][distortion]") {
+    constexpr double kRate = 44100.0;
+    const auto samples = [](double ms) { return static_cast<size_t>(std::llround(ms * kRate / 1000.0)); };
+    const auto startNote = [&](RuinaeDistortionType type) {
+        auto voice = std::make_unique<RuinaeVoice>();
+        voice->prepare(kRate, 512);
+        voice->setFilterCutoff(20000.0f);
+        voice->getAmpEnvelope().setAttack(0.1f);
+        voice->getAmpEnvelope().setSustain(1.0f);
+        voice->setDistortionType(type);
+        voice->setDistortionDrive(0.5f);
+        voice->setDistortionMix(1.0f);
+        voice->noteOn(440.0f, 1.0f);
+        const auto before = processNSamples(*voice, samples(300.0), kCell);
+        REQUIRE(computeRMS(before.data() + before.size() / 2, before.size() / 2) > 0.01f);
+        voice->setDistortionMix(0.0f);
+        return voice;
+    };
+
+    SECTION("silent oscillators stay silent") {
+        for (const auto type : {RuinaeDistortionType::SpectralDistortion, RuinaeDistortionType::GranularDistortion,
+                                RuinaeDistortionType::TapeSaturator}) {
+            for (const float mix : {1.0f, 0.1f}) {
+                auto voice = startNote(type);
+                voice->setOscALevel(0.0f);
+                voice->setOscBLevel(0.0f);
+                const auto rest = processNSamples(*voice, samples(1000.0), kCell);
+                const std::vector<float> silence(rest.end() - 4410, rest.end());
+                REQUIRE(peakAbsolute(silence) < 1e-4f);
+                voice->setDistortionMix(mix);
+                const auto out = processNSamples(*voice, samples(60.0), kCell);
+                INFO("type " << static_cast<int>(type) << ", mix 0 to " << mix << ": peak of the next 60 ms "
+                     << peakAbsolute(out));
+                CHECK(peakAbsolute(out) < 1e-3f);
+            }
+        }
+    }
+
+    // The cure must not be worse: a mix that creeps up from 0 under a held note leaves the note sounding. The dry part
+    // runs through a delay line of its own beside the spectral stage; emptied, it is a hole of its whole length.
+    SECTION("a slow ramp from 0 leaves the held note sounding") {
+        for (const auto type : {RuinaeDistortionType::SpectralDistortion, RuinaeDistortionType::GranularDistortion,
+                                RuinaeDistortionType::TapeSaturator}) {
+            auto voice = startNote(type);
+            const auto held = processNSamples(*voice, samples(300.0), kCell);
+            const size_t window = samples(5.0);
+            const float level = computeRMS(held.data() + held.size() - 10 * window, 10 * window);
+            REQUIRE(level > 0.01f);
+            std::vector<float> ramp;
+            for (int cell = 1; cell <= 140; ++cell) {  // 0 to 0.1 in 200 ms
+                voice->setDistortionMix(0.1f * static_cast<float>(cell) / 140.0f);
+                renderCells(*voice, 1, &ramp);
+            }
+            float quietest = level;
+            size_t at = 0;
+            for (size_t from = 0; from + window <= ramp.size(); from += window) {
+                const float rms = computeRMS(ramp.data() + from, window);
+                if (rms < quietest) {
+                    quietest = rms;
+                    at = from;
+                }
+            }
+            INFO("type " << static_cast<int>(type) << ": the quietest 5 ms of the ramp have RMS " << quietest << " at "
+                 << 1000.0 * static_cast<double>(at) / kRate << " ms, the note has " << level);
+            CHECK(quietest > 0.5f * level);
+        }
+    }
+}
+
+TEST_CASE("RuinaeVoice: switching to Spectral Morph on a sounding voice does not replay old audio",
+          "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    const auto samples = [](double ms) { return static_cast<size_t>(std::llround(ms * kRate / 1000.0)); };
+    auto voice = std::make_unique<RuinaeVoice>();
+    voice->prepare(kRate, 512);
+    voice->setFilterCutoff(20000.0f);
+    voice->getAmpEnvelope().setSustain(1.0f);
+    voice->setMixMode(MixMode::SpectralMorph);
+    voice->noteOn(440.0f, 1.0f);
+    const auto before = processNSamples(*voice, samples(300.0), kCell);
+    REQUIRE(computeRMS(before.data() + before.size() / 2, before.size() / 2) > 0.01f);
+
+    voice->setMixMode(MixMode::CrossfadeMix);
+    voice->setOscALevel(0.0f);
+    voice->setOscBLevel(0.0f);
+    const auto rest = processNSamples(*voice, samples(1000.0), kCell);
+    const std::vector<float> silence(rest.end() - 4410, rest.end());
+    REQUIRE(peakAbsolute(silence) < 1e-4f);
+
+    voice->setMixMode(MixMode::SpectralMorph);
+    const auto out = processNSamples(*voice, samples(60.0), kCell);
+    INFO("peak of the first 60 ms in Spectral Morph " << peakAbsolute(out));
+    CHECK(peakAbsolute(out) < 1e-3f);
+
+    // and the oscillators are heard again when their levels come back
+    voice->setOscALevel(1.0f);
+    const auto after = processNSamples(*voice, samples(300.0), kCell);
+    CHECK(computeRMS(after.data() + after.size() / 2, after.size() / 2) > 0.01f);
 }

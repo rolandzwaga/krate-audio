@@ -20,7 +20,6 @@
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/catch_approx.hpp>
 
 #include "processor/processor.h"
 #include "plugin_ids.h"
@@ -44,8 +43,6 @@
 #define KRATE_UNITY_ID
 #endif
 namespace { namespace KRATE_UNITY_ID {
-
-using Catch::Approx;
 
 namespace {
 
@@ -138,7 +135,7 @@ private:
 // Mock: Output Parameter Changes Container
 // =============================================================================
 
-class E2EOutputParamChanges : public Steinberg::Vst::IParameterChanges {
+class E2EOutputParamChanges final : public Steinberg::Vst::IParameterChanges {
 public:
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void**) override {
         return Steinberg::kNoInterface;
@@ -198,7 +195,7 @@ public:
 // =============================================================================
 
 /// Extract all bytes from a MemoryStream into a vector.
-static std::vector<char> extractBytes(Steinberg::MemoryStream& stream) {
+std::vector<char> extractBytes(Steinberg::MemoryStream& stream) {
     Steinberg::int64 size = 0;
     stream.seek(0, Steinberg::IBStream::kIBSeekEnd, &size);
     stream.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
@@ -209,7 +206,7 @@ static std::vector<char> extractBytes(Steinberg::MemoryStream& stream) {
 }
 
 /// Check if any samples in the buffer are non-zero.
-static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
+bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (buffer[i] != 0.0f) return true;
     }
@@ -219,7 +216,7 @@ static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
 /// Create a TestableProcessor, configure "Basic Up 1/16" arp preset via
 /// parameter changes, then call getState() to capture the full binary state.
 /// Returns the state blob as a byte vector.
-static std::vector<char> captureBasicUp116State() {
+std::vector<char> captureBasicUp116State() {
     auto proc = std::make_unique<E2ETestableProcessor>();
     proc->initialize(nullptr);
 
@@ -376,7 +373,7 @@ TEST_CASE("E2E: Load Basic Up 1/16 state, feed C-E-G chord, verify ascending not
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     processor.setupProcessing(setup);
-    processor.setActive(true);
+    processor.setActive(static_cast<Steinberg::TBool>(true));
 
     // Load the state blob via setState
     Steinberg::MemoryStream loadStream;
@@ -536,24 +533,23 @@ TEST_CASE("E2E: Load Basic Up 1/16 state, feed C-E-G chord, verify ascending not
     //   step 7 -> noteIndex 1 -> E4 (64)
     // Then cycle repeats.
     //
-    // The playhead reports velocityLane().currentStep(), which is the lane
-    // position AFTER advance(). When step N fires, the lane advances to N+1.
-    // So the reported playhead cycle is: 1,2,3,4,5,6,7,0, 1,2,3,4,5,6,7,0,...
-    // (step 0 fires first, position advances to 1; step 7 fires, wraps to 0).
+    // The playhead reports the step that sounds (firedLaneStep(), Gradus audit
+    // GRA-053), not the lane position, which has moved on to the next step:
+    // 0,1,2,3,4,5,6,7, 0,1,2,3,4,5,6,7,...
     //
-    // With 8-step lane length, the expected transition at index i is (i+1)%8.
+    // With 8-step lane length, the expected transition at index i is i%8.
     //
     // Verified against NoteSelector::advanceUp() implementation in
     // dsp/include/krate/dsp/primitives/held_note_buffer.h.
     for (size_t i = 0; i < 16; ++i) {
-        int expectedStep = static_cast<int>((i + 1) % 8);
+        int expectedStep = static_cast<int>(i % 8);
         INFO("Step transition " << i << ": expected lane step " << expectedStep
              << ", got " << stepTransitions[i]);
         CHECK(stepTransitions[i] == expectedStep);
     }
 
     // Clean up
-    processor.setActive(false);
+    processor.setActive(static_cast<Steinberg::TBool>(false));
     processor.terminate();
 }
 
@@ -576,7 +572,7 @@ TEST_CASE("E2E: Basic Up 1/16 timing offsets are consistent with 1/16 note rate"
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     processor.setupProcessing(setup);
-    processor.setActive(true);
+    processor.setActive(static_cast<Steinberg::TBool>(true));
 
     Steinberg::MemoryStream loadStream;
     loadStream.write(stateBlob.data(),
@@ -691,7 +687,7 @@ TEST_CASE("E2E: Basic Up 1/16 timing offsets are consistent with 1/16 note rate"
         CHECK(std::abs(interval - expected) <= kTolerance);
     }
 
-    processor.setActive(false);
+    processor.setActive(static_cast<Steinberg::TBool>(false));
     processor.terminate();
 }
 

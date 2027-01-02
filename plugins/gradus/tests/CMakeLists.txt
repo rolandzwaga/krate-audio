@@ -2,6 +2,32 @@
 # Gradus Plugin Tests
 # ==============================================================================
 
+# macOS with Xcode: the AUv3 wrapper runs in gradus_tests, so a test can see what MIDI an AUv3 host gets (Gradus audit
+# GRA-F201). The wrapper file that auv3_wrapper_macos compiles (a patched copy comes after the SDK's own in its sources)
+# is compiled here again, because that library's GetPluginFactory looks for a bundle inside an app; here the factory is
+# the plugin's own, entry.cpp, in place of the stub.
+set(GRADUS_TEST_FACTORY vstgui_test_stubs.cpp)
+set(GRADUS_TEST_AUV3_SOURCES)
+if(TARGET auv3_wrapper_macos)
+    get_target_property(_auv3_wrapper auv3_wrapper_macos SOURCES)
+    list(FILTER _auv3_wrapper INCLUDE REGEX "/AUv3Wrapper\\.mm$")
+    list(GET _auv3_wrapper -1 _auv3_wrapper)
+    set(_auv3_sdk_sources
+        ${_auv3_wrapper}
+        ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/auwrapper/NSDataIBStream.mm
+        ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/utility/mpeprocessor.cpp
+    )
+    # SDK sources we cannot modify: no warnings. ARC as in auv3_wrapper_macos.
+    set_source_files_properties(${_auv3_sdk_sources} PROPERTIES
+        COMPILE_OPTIONS "-w;-fobjc-arc"
+        INCLUDE_DIRECTORIES "${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/auv3wrapper/Shared")
+    set_source_files_properties(${_auv3_wrapper} PROPERTIES
+        COMPILE_DEFINITIONS SMTG_AUV3_WRAPPER_EXTERNAL_PLUGIN_FACTORY=1)
+    set_source_files_properties(unit/vst/auv3_midi_output_test.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    set(GRADUS_TEST_FACTORY ../src/entry.cpp)
+    set(GRADUS_TEST_AUV3_SOURCES unit/vst/auv3_midi_output_test.mm ${_auv3_sdk_sources})
+endif()
+
 add_executable(gradus_tests
     unit/test_main.cpp
 
@@ -16,6 +42,9 @@ add_executable(gradus_tests
 
     # Speed curve data model unit tests
     unit/ui/speed_curve_data_tests.cpp
+
+    # The Euclidean ring shows the rhythm that plays (Gradus audit GRA-012)
+    unit/ui/euclidean_center_test.cpp
 
     # Arp param save/load round-trip guardrail over the shared 3000-3372 range (D3)
     unit/parameters/arpeggiator_params_test.cpp
@@ -84,6 +113,18 @@ add_executable(gradus_tests
     # Strummed offsets must stay inside the block (MIDI-flow audit GMF-007)
     unit/processor/strum_offset_range_test.cpp
 
+    # A Slide step releases the note it slides from (Gradus audit GRA-001)
+    unit/processor/slide_release_test.cpp
+
+    # A loop wrap inside a host block plays the downbeat once (Gradus audit GRA-013)
+    unit/processor/transport_loop_wrap_test.cpp
+
+    # The playhead parameters name the step that sounds (Gradus audit GRA-053)
+    unit/processor/playhead_step_test.cpp
+
+    # Automated Speed Curve Depth reaches the engine (Gradus audit GRA-043)
+    unit/processor/speed_curve_depth_test.cpp
+
     # MIDI boundary representation guards (MIDI-flow audit GMF-013/015/017)
     unit/processor/boundary_metadata_test.cpp
 
@@ -131,7 +172,8 @@ add_executable(gradus_tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
 
     # Stubs for GetPluginFactory/moduleHandle + SDK module init (Linux linker)
-    vstgui_test_stubs.cpp
+    ${GRADUS_TEST_FACTORY}
+    ${GRADUS_TEST_AUV3_SOURCES}
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/pluginfactory.cpp
 )
@@ -146,6 +188,11 @@ target_link_libraries(gradus_tests
         vstgui_support
         sdk
 )
+if(GRADUS_TEST_AUV3_SOURCES)
+    target_link_libraries(gradus_tests PRIVATE
+        sdk_hosting
+        "-framework AppKit" "-framework AudioToolbox" "-framework AVFoundation" "-framework CoreAudioKit")
+endif()
 
 target_include_directories(gradus_tests
     PRIVATE

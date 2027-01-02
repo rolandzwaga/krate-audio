@@ -723,4 +723,34 @@ TEST_CASE("ArpeggiatorCore: FR-021 pitch formula stacks before scale-aware stage
     }
 }
 
+// Gradus audit GRA-037: Mode is inactive in Sequencer mode, so a Mode left on Chord must not switch the chord lane off.
+TEST_CASE("Sequencer mode plays the chord lane whatever the arp Mode", "[arpeggiatorcore][sequencer][chord]")
+{
+    for (int mode = 0; mode <= static_cast<int>(ArpMode::Markov); ++mode) {
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setEnabled(true);
+        arp.setMode(static_cast<ArpMode>(mode));
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        arp.setSourceMode(SourceMode::Sequencer);
+        primeSeqLane(arp, {60}, {0}, 1);
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+
+        BlockContext ctx;
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+
+        std::vector<int> firstStep;
+        for (const auto& on : filterNoteOns(collectEvents(arp, ctx, 12))) {  // 6000 samples, one step
+            firstStep.push_back(on.note);
+        }
+        std::sort(firstStep.begin(), firstStep.end());
+        INFO("ArpMode " << mode);
+        CHECK(firstStep == std::vector<int>{60, 64, 67});
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

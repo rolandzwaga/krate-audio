@@ -596,8 +596,9 @@ private:
     [[nodiscard]] float lookupCosine(float normalizedPhase) const noexcept {
         // Sine table with 0.25 offset = cosine
         // cos(2*pi*phi) = sin(2*pi*(phi + 0.25))
+        // The resonant waveforms read up to resonanceMult cycles per period, so wrap every whole cycle
         float cosPhase = normalizedPhase + 0.25f;
-        if (cosPhase >= 1.0f) cosPhase -= 1.0f;
+        cosPhase -= std::floor(cosPhase);
 
         // Direct table lookup at the computed cosine phase
         const float* table = cosineTable_.getLevel(0);  // Use level 0 for best quality

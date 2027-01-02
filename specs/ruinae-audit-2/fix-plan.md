@@ -73,6 +73,12 @@ Tasks that stop for the user's ruling
 | T5.8 | before | The Lockhart type does not fold; its curve is a soft clipper, as the archived spec 057 wrote it down. (A) Keep the sound and describe it correctly in the manual and the header; (B) add the published Lockhart folder as a further type and keep the present one for old patches. | A. | NOT the default: (B) Add the published Lockhart folder as a further type at the end of the list; the present type stays for old patches (user, 2027-01-01) |
 | T5.9 | before | Filter Resonance does nothing for the Formant type, while the knob shows a Q value. (A) Let it narrow or widen the formants, with the default Q sounding as today, which changes Formant patches with another Q; (B) dim the knob for this type. | B: no change of sound. | NOT the default: (A) Resonance narrows or widens the formants; the default Q sounds as today (user, 2027-01-01) |
 
+Rulings given while the plan was worked off
+
+- T1.11 (user, 2027-01-02): the 20 rows of Iterum's nightly block-rate tests that fail with the fix (Shimmer presets, Freeze preset Harmonic Bed, Freeze drones) may be added to `plugins/iterum/tests/block_rate_baseline.txt`, each marked as ruled; the 19 rows that then pass come off.
+- T1.12 (user, 2027-01-02, second ruling; it replaces the first, which named 9 echo_ms rows): with the complete fix (851acd88, 54aa9e63 and 2683b528 together) 4 rows of Iterum's preset Spectral Freeze may be added to the same file, marked as ruled (BR-165): peak_db at 48, 96 and 192 kHz and release_ms at 48 kHz. The 9 echo_ms rows are not listed, and the 3 correlation rows of that preset that then pass come off.
+- Ruinae's own nightly preset rows (`Ruinae_BlockRate_Presets_Rate_0` to `_15`) may stay red until phase 4 (user, 2027-01-02). Their rows are updated once, after the presets are re-levelled.
+
 ## Phase 1 — Critical and high defects
 
 No hanging or runaway arp, no silent, mono, mistuned or dead core features.

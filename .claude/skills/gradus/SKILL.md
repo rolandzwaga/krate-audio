@@ -30,7 +30,8 @@ merges the arp events with scheduled geometric echoes into `combinedEvents_[512]
   (BarBoundary > NoteOff > Step > SubStep). `fireStep` runs the full gate/condition/modifier/velocity/
   pitch/range/humanize/ratchet/strum chain; every NoteOn schedules a guaranteed NoteOff.
 - **Echo tail (Gradus-only):** `MidiNoteDelay` schedules geometric echo trains per NoteOn (feedback ≤16,
-  velocity decay, pitch shift, gate scaling) in a 256-slot buffer with oldest-stealing overflow guards.
+  velocity decay, pitch shift, gate scaling) in a 1024-slot buffer: one waiting entry per source note, its next repeat,
+  plus the sounding echoes; a full one drops the quietest waiting chain. Synced echoes follow tempo changes.
 
 ## Load-bearing constraints (violating these breaks presets, tests, or hosts)
 

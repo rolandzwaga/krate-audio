@@ -51,6 +51,11 @@ tresult PLUGIN_API Processor::initialize(FUnknown* context)
     // Audio output: stereo (for audition sound)
     addAudioOutput(STR16("Audio Output"), SpeakerArr::kStereo);
 
+    // Gradus writes plain MIDI: a Slide step has to end the notes it slides from (GRA-001)
+    arpCore_.setSlideReleasesPrevious(true);
+    // A loop wrap inside a host block cuts the block there (nextCut / onCut, GRA-013)
+    slicer_->transport().setFoldsAtCycleEnd(true);
+
     return kResultOk;
 }
 
@@ -67,9 +72,9 @@ void Processor::dispatchAuditionEvents(
         auto& voice = auditionVoices_[e.voiceIndex];
         switch (e.type) {
             case Krate::DSP::VoiceEvent::Type::Steal:
-                // Hard steal: silence now. The allocator follows this with a
-                // NoteOn for the same slot, which restarts the voice.
-                voice.reset();
+                // The allocator follows a hard steal with a NoteOn for the same
+                // slot. The voice attacks from its present level there: silence
+                // here would be a click, at every pitch struck again (GRA-042).
                 break;
             case Krate::DSP::VoiceEvent::Type::NoteOn:
                 voice.noteOn(e.frequency, e.velocity);
@@ -81,17 +86,25 @@ void Processor::dispatchAuditionEvents(
     }
 }
 
+void Processor::releaseAuditionVoices() noexcept
+{
+    // By note, through the allocator: it gives no event for a voice that is
+    // releasing already, so neither a second call nor the arp's own NoteOff
+    // later on starts a release again.
+    for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
+        const int note = auditionAllocator_.getVoiceNote(v);
+        if (note >= 0) {
+            dispatchAuditionEvents(auditionAllocator_.noteOff(static_cast<uint8_t>(note)));
+        }
+    }
+}
+
 void Processor::resetAuditionVoices() noexcept
 {
     // voiceFinished() only moves Releasing -> Idle, so an Active slot has to be
     // released first or it would stay allocated forever and shrink the usable
     // pool. Release by note, then retire every slot.
-    for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
-        const int note = auditionAllocator_.getVoiceNote(v);
-        if (note >= 0) {
-            (void)auditionAllocator_.noteOff(static_cast<uint8_t>(note));
-        }
-    }
+    releaseAuditionVoices();
     for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
         auditionVoices_[v].reset();
         auditionAllocator_.voiceFinished(v);
@@ -179,10 +192,11 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
 // plays on after the keys are released) or the Source is Sequencer (it plays from the
 // transport with no key). Otherwise the audition voice's release plus the longest
 // MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
-// (scheduleEchoes): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
-// Synced the note value at the last call's tempo), n = clamp(repeats, 0, 16) and
-// g = clamp(gate scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x g^n ms after its
-// source step; g^n by repeated multiplication, as scheduleEchoes does.
+// (toNextRepeat): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
+// Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
+// of velocity 127 has before the decay takes one below velocity 1, and g = clamp(gate
+// scaling, 0.1, 2), the last echo ends n x d + 0.8 x d x min(g^n, 2) ms after its source
+// step; the powers by repeated multiplication, as toNextRepeat does.
 // Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
 uint32 PLUGIN_API Processor::getTailSamples()
 {
@@ -203,14 +217,21 @@ uint32 PLUGIN_API Processor::getTailSamples()
             ? static_cast<double>(std::clamp(cfg.delayTimeMs, MidiNoteDelay::kMinDelayTimeMs,
                                              MidiNoteDelay::kMaxDelayTimeMs))
             : static_cast<double>(Krate::DSP::dropdownToDelayMs(cfg.noteValueIndex, tempo));
-        const int n = std::clamp(cfg.feedbackCount, 0, MidiNoteDelay::kMaxFeedback);
+        const int feedback = std::clamp(cfg.feedbackCount, 0, MidiNoteDelay::kMaxFeedback);
+        const float retain = 1.0f - std::clamp(cfg.velocityDecay, 0.0f, 1.0f);
         const double g = static_cast<double>(
             std::clamp(cfg.gateScaling, MidiNoteDelay::kMinGateScaling, MidiNoteDelay::kMaxGateScaling));
         double gn = 1.0;
-        for (int k = 0; k < n; ++k) {
-            gn *= g;
+        float velocityFactor = retain;
+        int n = 0;
+        while (n < feedback && std::round(127.0f * velocityFactor) >= 1.0f) {
+            ++n;
+            velocityFactor *= retain;
+            gn = std::min(gn * g, static_cast<double>(MidiNoteDelay::kMaxGateScaling));
         }
-        echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+        if (n > 0) {
+            echoMs = std::max(echoMs, static_cast<double>(n) * d + 0.8 * d * gn);
+        }
     }
     const double seconds = (static_cast<double>(AuditionVoice::kReleaseMs) + echoMs) / 1000.0;
     return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
@@ -254,6 +275,10 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     }
 
     const tresult result = slicer_->run(data, *this, {.needsAudioOut = false});
+    // Silence from the samples of the whole call: every slice wrote its own part (GRA-052).
+    if (const Krate::Plugins::StereoOut out = Krate::Plugins::resolveMainOut(data); out.valid && data.numSamples > 0) {
+        Krate::Plugins::writeSilenceFlags(data.outputs[0], out.left, out.right, static_cast<size_t>(data.numSamples));
+    }
     // A call with no slice and no key (zero samples) still acts on its transport facts, as before.
     actOnHostCallFacts();
     callData_ = nullptr;
@@ -269,18 +294,19 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
         };
 
+        // The step that sounds, not the lane's own position, which is the next one (GRA-053)
         const std::pair<ParamID, size_t> playheads[] = {
-            {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
-            {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
-            {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
-            {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
-            {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
-            {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
-            {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
-            {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
-            {kArpMidiDelayPlayheadId, arpCore_.midiDelayLane().currentStep()},
+            {kArpVelocityPlayheadId,  arpCore_.firedLaneStep(0)},
+            {kArpGatePlayheadId,      arpCore_.firedLaneStep(1)},
+            {kArpPitchPlayheadId,     arpCore_.firedLaneStep(2)},
+            {kArpModifierPlayheadId,  arpCore_.firedLaneStep(3)},
+            {kArpRatchetPlayheadId,   arpCore_.firedLaneStep(4)},
+            {kArpConditionPlayheadId, arpCore_.firedLaneStep(5)},
+            {kArpChordPlayheadId,     arpCore_.firedLaneStep(6)},
+            {kArpInversionPlayheadId, arpCore_.firedLaneStep(7)},
+            {kArpMidiDelayPlayheadId, arpCore_.firedLaneStep(8)},
             // Spec 142: Sequencer Note lane (lane 9) playhead for UI piano-roll cursor.
-            {kArpSequencerNoteLanePlayheadId, arpCore_.seqNoteLane().currentStep()},
+            {kArpSequencerNoteLanePlayheadId, arpCore_.firedLaneStep(9)},
         };
         for (const auto& [id, step] : playheads) {
             outputPlayhead(id, static_cast<float>(step) / kMaxLaneStepsF);
@@ -340,15 +366,16 @@ void Processor::actOnHostCallFacts() noexcept
         }
 
         // Restart the pattern on the rising transport-play edge -- but ONLY in
-        // Sequencer mode. The sequencer is transport-gated, so it is silent
-        // while stopped and a reset here is a clean pattern restart.
+        // Sequencer mode. The restart is the one of a transport loop: the next
+        // processBlock() sends the NoteOffs still owed and starts step 0, or
+        // the step the song position names (GRA-021).
+        // reset() sends no NoteOff and forgets the held keys. But a note can
+        // be owed here, from a re-activation while the transport runs or from
+        // a source switch in this same call (GRA-019), and a key that is down
+        // is the transposition root; the host does not send it again (GRA-020).
         //
-        // Live mode free-runs off held notes: at this instant notes are already
-        // sounding and a chord is already held. reset() emits no NoteOff (it
-        // just clears currentArpNotes_/pendingNoteOffs_) and clears heldNotes_,
-        // so resetting here orphaned every sounding note downstream and left
-        // the arp silent until the keys were physically re-pressed. Pressing
-        // Play is simply not the free-running arp's business.
+        // Live mode free-runs off held notes: pressing Play is simply not the
+        // free-running arp's business.
         //
         // The echo tail is the host's problem either way: midiDelay_.process()
         // runs every block regardless of transport (only step generation is
@@ -357,7 +384,7 @@ void Processor::actOnHostCallFacts() noexcept
         // those obligations, so flush them the way setActive(false) does -- the
         // retained NoteOffs discharge in this same block's midiDelay_.process().
         if (isSequencer && isPlaying && !wasTransportPlaying_) {
-            arpCore_.reset();  // Also resets midiDelayLane_ inside
+            arpCore_.notifyTransportLoop();  // Also resets midiDelayLane_ inside
             midiDelay_.flushWithNoteOffs();
         }
         wasTransportPlaying_ = isPlaying;
@@ -432,7 +459,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
     // --- 8. Audio output: audition voice ---
     // The main bus through the shared guard (process_bus.h, BR-134): an inactive bus has null channel pointers, and
-    // with no usable bus nothing is cleared, no audition voice advances and no flag is written.
+    // with no usable bus nothing is cleared and no audition voice advances.
     // The audition voices take the arp and echo events at their sample offsets (BR-073, BR-195): each arp piece below
     // is cut at its events by the shared renderAtItems, and the voices render between them. The arp overwrites its
     // event span per piece, so the slice is cleared here and each piece renders its own samples.
@@ -447,6 +474,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     const int waveform = auditionWaveform_.load(std::memory_order_relaxed);
     const float decayMs = auditionDecay_.load(std::memory_order_relaxed);
     const float userVolume = auditionVolume_.load(std::memory_order_relaxed);
+
+    // Switched off: the sounding voices get their release and render until it has ended (GRA-081).
+    if (!auditionOn && anyAuditionVoiceActive()) {
+        releaseAuditionVoices();
+    }
 
     // One event to the voice pool. NoteOn only while audition is on. NoteOff unconditionally: a note started while
     // audition was on must still be released if the user switches audition off mid-note; if it was never started the
@@ -469,23 +501,25 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // single-voice case (N == 1) at exactly the level this monitor had when it was monophonic. The cost is that a
     // chord whose voices later decorrelate sounds quieter than the sum of its parts -- acceptable for an audition
     // monitor, and preferable to clipping.
-    // The gain changes at the sample where a voice starts or ends, never at a block boundary (BR-197): a falling
-    // target (a voice started) is taken at once, so the gain is never above 1/N of the voices sounding; a rising
-    // target (a voice ended) glides up over kAuditionPolyRiseMs, so the survivors do not jump +6 dB.
+    // The gain changes at the sample where a voice starts or ends, never at a block boundary (BR-197), and glides: a
+    // falling target (a voice started) over kAuditionPolyFallMs, a rising one (a voice ended) over kAuditionPolyRiseMs,
+    // so the other voices do not jump. While it falls it is above 1/N, so the envelope levels bound it as well: the
+    // sum of N voices is at most the sum of their levels, and the gain at most its inverse.
     const auto setPolyTarget = [this](size_t sounding) noexcept {
         const float target = (sounding > 1) ? 1.0f / static_cast<float>(sounding) : 1.0f;
-        if (target < polyRamp_.getCurrentValue()) {
-            polyRamp_.snapTo(target);
-        } else if (target != polyRamp_.getTarget()) {
+        if (target != polyRamp_.getTarget()) {
+            polyRamp_.configure(target < polyRamp_.getCurrentValue() ? kAuditionPolyFallMs : kAuditionPolyRiseMs,
+                                static_cast<float>(sampleRate_));
             polyRamp_.setTarget(target);
         }
     };
 
-    // One segment between events: every sounding voice renders at unit volume into the cleared buffer, then one
-    // per-sample gain, the user volume on its smoother times the polyphony gain, with N dropping by one at the
-    // sample where each voice's release ends.
-    const auto renderAuditionSegment = [&](float* segL, float* segR, size_t len) noexcept {
-        volumeSmoother_.setTarget(userVolume);
+    // One segment between events, in chunks of the level buffer (their size changes no sample): every sounding voice
+    // renders at unit volume into the cleared buffer, then one per-sample gain, the user volume on its smoother times
+    // the polyphony gain, with N dropping by one at the sample where each voice's release ends.
+    constexpr size_t kLevelChunk = 64;
+    const auto renderAuditionChunk = [&](float* segL, float* segR, size_t len) noexcept {
+        std::array<float, kLevelChunk> levels{};
         size_t sounding = 0;
         size_t numEnds = 0;
         for (size_t v = 0; v < kAuditionVoiceCount; ++v) {
@@ -494,7 +528,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             ++sounding;
             voice.setWaveform(waveform);
             voice.setDecay(decayMs);
-            const size_t written = voice.processBlock(segL, segR, len);
+            const size_t written = voice.processBlock(segL, segR, len, levels.data());
             // A voice clears active_ from inside processBlock when its release finishes; hand the slot back so it
             // can be reused, and keep the sample where it ended.
             if (!voice.isActive()) {
@@ -512,11 +546,43 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 }
                 setPolyTarget(sounding);
             }
-            const float gain = volumeSmoother_.process() * polyRamp_.process();
+            const float headroom = 1.0f / std::max(1.0f, levels[s]);
+            const float gain = volumeSmoother_.process() * std::min(polyRamp_.process(), headroom);
             segL[s] *= gain;
             segR[s] *= gain;
         }
     };
+    const auto renderAuditionSegment = [&](float* segL, float* segR, size_t len) noexcept {
+        volumeSmoother_.setTarget(userVolume);
+        for (size_t s = 0; s < len; s += kLevelChunk) {
+            renderAuditionChunk(segL + s, segR + s, std::min(kLevelChunk, len - s));
+        }
+    };
+
+    // One NoteOff to the host; false when its event list is full.
+    const auto sendNoteOff = [&data](size_t pitch, int32 sampleOffset) noexcept {
+        Event e{};
+        e.busIndex = 0;
+        e.sampleOffset = sampleOffset;
+        e.ppqPosition = 0;
+        e.flags = 0;
+        e.type = Event::kNoteOffEvent;
+        e.noteOff.channel = 0;
+        e.noteOff.pitch = static_cast<int16>(pitch);
+        e.noteOff.velocity = 0.0f;
+        e.noteOff.noteId = -1;  // Gradus doesn't track note IDs
+        e.noteOff.tuning = 0.0f;
+        return data.outputEvents->addEvent(e) == kResultTrue;
+    };
+
+    // The NoteOffs an earlier call could not deliver go first, so a pitch that is struck again is not cut (GRA-F202).
+    if (data.outputEvents && owedNoteOffs_.any()) {
+        for (size_t pitch = 0; pitch < owedNoteOffs_.size(); ++pitch) {
+            if (!owedNoteOffs_[pitch]) continue;
+            if (!sendNoteOff(pitch, static_cast<int32>(offset))) break;
+            owedNoteOffs_[pitch] = false;
+        }
+    }
 
     // The arp walks the slice in pieces: when its 128-event span fills it stops at an event position and
     // reports the samples it walked, and the next piece starts there with a fresh span (BR-030, BR-072).
@@ -535,6 +601,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             if (piece.projectTimeMusicValid) {
                 piece.projectTimeMusic += static_cast<double>(pieceStart) / piece.sampleRate * (piece.tempoBPM / 60.0);
             }
+        }
+        // The host's loop wrap ahead (this call is cut there, nextCut): its downbeat belongs to the restarted pattern.
+        const size_t loopEnd = slicer_->transport().samplesToCycleEnd();
+        if (loopEnd > offset + pieceStart) {
+            arpCore_.notifyLoopEndAhead(loopEnd - offset - pieceStart);
         }
         size_t consumed = 0;
         size_t numArpEvents = arpCore_.processBlock(
@@ -555,14 +626,14 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         if (data.outputEvents) {
             for (size_t i = 0; i < numCombinedEvents; ++i) {
                 const auto& evt = combinedEvents_[i];
-
-                Event outEvent{};
-                outEvent.busIndex = 0;
-                outEvent.sampleOffset = evt.sampleOffset + static_cast<int32>(offset + pieceStart);
-                outEvent.ppqPosition = 0;
-                outEvent.flags = 0;
+                const int32 sampleOffset = evt.sampleOffset + static_cast<int32>(offset + pieceStart);
 
                 if (evt.type == ArpEvent::Type::NoteOn) {
+                    Event outEvent{};
+                    outEvent.busIndex = 0;
+                    outEvent.sampleOffset = sampleOffset;
+                    outEvent.ppqPosition = 0;
+                    outEvent.flags = 0;
                     outEvent.type = Event::kNoteOnEvent;
                     outEvent.noteOn.channel = 0;
                     outEvent.noteOn.pitch = static_cast<int16>(evt.note);
@@ -572,22 +643,19 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     outEvent.noteOn.length = 0;
                     data.outputEvents->addEvent(outEvent);
                 } else if (evt.type == ArpEvent::Type::NoteOff) {
-                    outEvent.type = Event::kNoteOffEvent;
-                    outEvent.noteOff.channel = 0;
-                    outEvent.noteOff.pitch = static_cast<int16>(evt.note);
-                    outEvent.noteOff.velocity = 0.0f;
-                    outEvent.noteOff.noteId = -1;  // Gradus doesn't track note IDs
-                    outEvent.noteOff.tuning = 0.0f;
-                    data.outputEvents->addEvent(outEvent);
+                    const size_t pitch = evt.note;
+                    if (!sendNoteOff(pitch, sampleOffset) && pitch < owedNoteOffs_.size()) {
+                        owedNoteOffs_[pitch] = true;
+                    }
                 }
             }
         }
 
         // --- 8b. The audition for this piece, cut at its events (shared renderAtItems, BR-073) ---
-        // Without a usable bus or with audition off nothing renders: the events still reach the pool (n = 0 applies
-        // them all), as they did before.
+        // Without a usable bus, or with audition off and every release ended, nothing renders: the events still reach
+        // the pool (n = 0 applies them all), as they did before.
         const std::span<const ArpEvent> pieceEvents(combinedEvents_.data(), numCombinedEvents);
-        if (out.valid && auditionOn) {
+        if (out.valid && (auditionOn || anyAuditionVoiceActive())) {
             float* pieceL = out.left + offset + pieceStart;
             float* pieceR = out.right + offset + pieceStart;
             Krate::Plugins::renderAtItems(pieceEvents, consumed, applyToAudition,
@@ -600,21 +668,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         pieceStart += consumed;
     } while (pieceStart < callSamples);
 
-    // --- 8c. Audition switched off, silence flags ---
-    if (out.valid) {
-        if (!auditionOn && anyAuditionVoiceActive()) {
-            // Voices stop being rendered the moment audition is switched off,
-            // and AuditionVoice::active_ only clears from inside processBlock --
-            // so without this they would stay flagged active forever, and the
-            // silence report below would keep claiming a buffer we are in fact
-            // leaving at zero.
-            resetAuditionVoices();
-        }
-
-        // Report silence from what we actually wrote: the buffers were cleared
-        // above and only enabled audition voices add to them.
-        data.outputs[0].silenceFlags =
-            (auditionOn && anyAuditionVoiceActive()) ? 0 : 0x3;
+    // --- 8c. Audition off and every release ended: the gains rest ---
+    // They would otherwise stop where this slice ends, which depends on the host's blocks.
+    if (!auditionOn && !anyAuditionVoiceActive()) {
+        polyRamp_.snapTo(1.0f);
+        volumeSmoother_.snapTo(userVolume);
     }
 }
 
@@ -739,6 +797,9 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
         if (attrs->getInt("depth", depthBits) == kResultOk) {
             float depthVal = 0.0f;
             std::memcpy(&depthVal, &depthBits, sizeof(float));
+            // The parameter first: applyParamsToEngine pushes it, so the next push keeps this depth.
+            handleArpParamChange(arpParams_,
+                static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIdx), static_cast<ParamValue>(depthVal));
             arpCore_.setLaneSpeedCurveDepth(laneIdx, depthVal);
         }
 
@@ -1102,11 +1163,16 @@ void Processor::applyParamsToEngine()
     arpCore_.setLaneSpeed(6, arpParams_.chordLaneSpeed.load(std::memory_order_relaxed));
     arpCore_.setLaneSpeed(7, arpParams_.inversionLaneSpeed.load(std::memory_order_relaxed));
 
-    // Per-lane speed curve depth: read from IMessage-set values stored
-    // directly on arpCore_ (arpParams_ atomics are unreliable for
-    // programmatically-created knobs — the host may not relay performEdit
-    // back through processParameterChanges). Depth is set in setState() on a
-    // load and in notify() on an editor edit.
+    // Per-lane speed curve depth: automation, a load and the editor's message
+    // (notify, for a host that does not relay the knob) all store the parameter.
+    arpCore_.setLaneSpeedCurveDepth(0, arpParams_.velocityLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(1, arpParams_.gateLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(2, arpParams_.pitchLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(3, arpParams_.modifierLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(4, arpParams_.ratchetLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(5, arpParams_.conditionLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(6, arpParams_.chordLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(7, arpParams_.inversionLaneSpeedCurveDepth.load(std::memory_order_relaxed));
 
     // Per-lane speed curve enabled flags and staged tables: a hand-off from the
     // editor's message, applied once per call in process() (T3.23).

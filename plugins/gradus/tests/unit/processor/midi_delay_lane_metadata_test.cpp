@@ -254,10 +254,13 @@ TEST_CASE("MIDI-delay lane swing and jitter reach the engine",
     // Swing shifts every other step boundary, so the step-change pattern over a
     // fixed run differs from the un-swung baseline. Jitter re-rolls the pattern
     // length on wrap, which likewise perturbs the advance pattern.
+    // The lane runs at its slowest speed: a lane changes only on an arp step, so
+    // at 1x and above swing has no effect (ruling T1.4 (a), GRA-008).
     auto makeBase = [](Krate::Test::ParameterChanges& p) {
         p.add(kArpTempoSyncId, 1.0);
         p.add(kArpNoteValueId, 4.0 / 20.0);
         p.add(kArpMidiDelayLaneLengthId, 1.0);
+        p.add(kArpMidiDelayLaneSpeedId, 0.0);       // 0.25x
     };
 
     Krate::Test::ParameterChanges plain;

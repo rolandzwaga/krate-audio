@@ -161,6 +161,10 @@ public:
         // (BR-046).
         spectralMorph_ = std::make_unique<SpectralMorphFilter>();
         spectralMorph_->prepare(sampleRate, rateScaledPow2(kSpectralMorphFftSizeAt44k1, sampleRate));
+        // Phases follow the morph like the magnitudes do: position 0 is OSC A, 1 is OSC B.
+        // With the filter's default (A's phases throughout) OSC B's partials sounded at
+        // OSC A's frequencies.
+        spectralMorph_->setPhaseSource(PhaseSource::Blend);
         spectralMorph_->setMorphAmount(mixPosition_);
         spectralMorph_->setSpectralShift(mixShiftSemitones_);
         morphPad_.prepare(sampleRate, spectralMorph_->getLatencySamples(), kSpectralMorphFftSizeAt44k1);
@@ -271,16 +275,43 @@ public:
         noteFrequency_ = (frequency < 0.0f) ? 0.0f : frequency;
         velocity_ = std::clamp(velocity, 0.0f, 1.0f);
 
+        // The values held per grid interval are the new note's from its first
+        // sample, whether it starts on a tick or between two: kept, they were
+        // the last note's for up to one interval (RUI-010). The gate restarts
+        // first, the router reads it. The envelopes keep their level when they
+        // are gated below, and the LFO restarts.
+        (*tranceGate_).reset();
+        // A route with Smooth has nothing to glide from either when the voice
+        // is silent; a sounding voice glides on (RUI-F103).
+        if (!isActive()) modRouter_.snapSmoothingOnNextCompute();
+        const float keyTrack = (noteFrequency_ > 0.0f)
+            ? (frequencyToMidiNote(noteFrequency_) - 60.0f) / 60.0f
+            : 0.0f;
+        modRouter_.computeOffsets(ampEnv_.getOutput(), filterEnv_.getOutput(), modEnv_.getOutput(),
+                                  0.0f, getGateValue(), velocity_, keyTrack, aftertouch_);
+        takeHeldOffsets();
+
         // An idle voice has nothing to stay continuous with, so it starts clean:
         // otherwise the filter, distortion, DC blocker and morph FIFO replay the
         // previous note under this note's attack (R-026, R-017). A sounding
         // voice, including a SpectralMorph voice still draining its delayed VCA
         // gain, keeps its state (see the filter snap below).
         if (!isActive()) {
+            startOscillators();
             resetActiveFilter();
+            // The distortion and the morph filter snap their smoothers on
+            // reset, so they get the new note's values before it.
+            setActiveDistortionDrive(std::clamp(
+                distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
             resetActiveDistortion();
             dcBlocker_.reset();
-            if (spectralMorph_) (*spectralMorph_).reset();
+            if (spectralMorph_) {
+                // Only where a route moves them: without one the filter starts
+                // from the values it has, as ever.
+                if (modRouter_.hasRouteTo(VoiceModDest::MorphPosition)) applySpectralMorphAmount();
+                if (modRouter_.hasRouteTo(VoiceModDest::SpectralTilt)) applySpectralTilt();
+                (*spectralMorph_).reset();
+            }
             morphPad_.reset();
             clearVcaGainDelay();
             // Nothing to glide from: the levels and the mix start on their
@@ -347,9 +378,8 @@ public:
             filterSelfOsc_->noteOn(std::clamp(midiNote, 0, 127), std::clamp(vel, 1, 127));
         }
 
-        // Reset per-voice LFO and TranceGate on note start
+        // Reset per-voice LFO on note start (the TranceGate restarted above)
         voiceLfo_.reset();
-        (*tranceGate_).reset();
     }
 
     /// @brief Trigger release phase of all envelopes (FR-029).
@@ -366,9 +396,21 @@ public:
     /// @brief Update oscillator frequencies without retriggering envelopes (FR-030).
     /// Sets the frequency immediately without initiating a portamento ramp.
     /// For legato transitions with glide, use glideToFrequency() instead.
+    ///
+    /// While a glide runs, this moves its target: the source and the pitch it
+    /// stands at move by the same interval, so the pitch wheel acts on a slide
+    /// as it does on a held note (RUI-041). The engine calls this before every
+    /// piece; the target it already has changes nothing.
     void setFrequency(float hz) noexcept {
         if (detail::isNaN(hz) || detail::isInf(hz)) return;
         float freq = (hz < 0.0f) ? 0.0f : hz;
+        if (portamentoProgress_ < 1.0f && portamentoTimeMs_ > 0.0f
+            && portamentoTargetFreq_ > 0.0f && freq > 0.0f && freq != portamentoTargetFreq_) {
+            const float ratio = freq / portamentoTargetFreq_;
+            portamentoSourceFreq_ *= ratio;
+            heldGlideFreq_ *= ratio;
+            portamentoTargetFreq_ = freq;
+        }
         noteFrequency_ = freq;
         updateOscFrequencies();
     }
@@ -495,27 +537,7 @@ public:
                     oscFrequenciesStale = true;
                 }
             }
-            // The Gate Output source: the gate runs after the per-sample
-            // modulation loop, so the loop reads one gate value per interval.
-            heldGateValue_ = getGateValue();
-            heldDriveOffset_ =
-                modRouter_.getOffset(VoiceModDest::DistortionDrive)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
-            heldGateDepthOffset_ =
-                modRouter_.getOffset(VoiceModDest::TranceGateDepth)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
-            heldSpectralOscALevel_ =
-                modRouter_.getOffset(VoiceModDest::OscALevel)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)];
-            heldSpectralOscBLevel_ =
-                modRouter_.getOffset(VoiceModDest::OscBLevel)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
-            heldSpectralMorphOffset_ =
-                modRouter_.getOffset(VoiceModDest::MorphPosition)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
-            heldSpectralTiltOffset_ =
-                modRouter_.getOffset(VoiceModDest::SpectralTilt)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+            takeHeldOffsets();
             // The Spectral Morph input levels: the smoothers where they are now.
             heldSpectralOscALevelBase_ = oscALevelSmoother_.getCurrentValue();
             heldSpectralOscBLevelBase_ = oscBLevelSmoother_.getCurrentValue();
@@ -581,17 +603,13 @@ public:
             // The per-sample crossfade path that applies it is CrossfadeMix only.
             // The morph base is the target: the morph filter glides its
             // amount with its own smoother, at frame rate.
-            const float morphBase = std::clamp(
-                mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
-            spectralMorph_->setMorphAmount(
-                std::clamp(morphBase + heldSpectralMorphOffset_, 0.0f, 1.0f));
+            applySpectralMorphAmount();
 
             // Per-voice SpectralTilt modulation (R-025): the same block-rate
             // scheme. Applied here, before the frames run, on top of the base
             // tilt; setMixTilt() only stores the base, so the engine's
             // per-sub-block base forward cannot discard the offset.
-            spectralMorph_->setSpectralTilt(
-                std::clamp(mixTilt_ + heldSpectralTiltOffset_, -12.0f, 12.0f));
+            applySpectralTilt();
 
             // SpectralMorph mode: FFT-based spectral interpolation (FR-006)
             spectralMorph_->processBlock(oscABuffer_.data(), oscBBuffer_.data(),
@@ -789,6 +807,10 @@ public:
                     mixBuffer_[s] = mixBuffer_[s] * wet + distortionBuffer_[s] * dry;
                 }
             }
+        } else if (distortionType_ == RuinaeDistortionType::SpectralDistortion) {
+            // At mix 0 the stage rests, but its dry delay line runs on: the dry
+            // part must be there when the mix rises again (RUI-039).
+            delaySpectralDry(mixBuffer_.data(), nullptr, numSamples);
         }
 
         // Step 6-8: DC Blocker + TranceGate + VCA per sample.
@@ -840,14 +862,20 @@ public:
         const OscType before = oscA_.getActiveType();
         oscA_.setType(type);
         // No stale FFT-oscillator samples cross a type change (BR-046).
-        if (oscA_.getActiveType() != before) oscAPad_.reset();
+        if (oscA_.getActiveType() != before) {
+            oscAPad_.reset();
+            if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+        }
     }
 
     /// @brief Set OSC B oscillator type (SC-004: zero allocations).
     void setOscBType(OscType type) noexcept {
         const OscType before = oscB_.getActiveType();
         oscB_.setType(type);
-        if (oscB_.getActiveType() != before) oscBPad_.reset();
+        if (oscB_.getActiveType() != before) {
+            oscBPad_.reset();
+            if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+        }
     }
 
     /// @brief Set a type-specific parameter on OSC A (068-osc-type-params FR-009).
@@ -857,11 +885,13 @@ public:
     /// by the adapter (FR-001).
     void setOscAParam(OscParam param, float value) noexcept {
         oscA_.setParam(param, value);
+        reportWaveformChange(oscAWaveforms_, param, value);
     }
 
     /// @brief Set a type-specific parameter on OSC B (068-osc-type-params FR-009).
     void setOscBParam(OscParam param, float value) noexcept {
         oscB_.setParam(param, value);
+        reportWaveformChange(oscBWaveforms_, param, value);
     }
 
     /// @brief T9.33 test seam: the seed of both oscillators' Noise slots.
@@ -870,15 +900,12 @@ public:
         oscB_.setNoiseSeedForTest(seed);
     }
 
-    /// @brief Set OSC A phase mode (Reset or Continuous).
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        oscA_.setPhaseMode(mode);
-    }
+    /// @brief Set the phase, in cycles [0, 1], at which OSC A starts a note (RUI-022).
+    /// Takes effect at the next noteOn() of a silent voice; a sounding one does not jump.
+    void setOscAStartPhase(float cycles) noexcept { oscAStartPhase_ = cycles; }
 
-    /// @brief Set OSC B phase mode (Reset or Continuous).
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        oscB_.setPhaseMode(mode);
-    }
+    /// @brief Set the phase, in cycles [0, 1], at which OSC B starts a note (RUI-022).
+    void setOscBStartPhase(float cycles) noexcept { oscBStartPhase_ = cycles; }
 
     /// @brief Set OSC A coarse tuning in semitones [-48, +48].
     void setOscATuneSemitones(float semitones) noexcept {
@@ -933,6 +960,12 @@ public:
         // A voice whose envelope has ended must not come back to drain gain
         // left in the delay line by the other mode.
         if (mode != mixMode_ && !ampEnv_.isActive()) vcaGainDelayPending_ = 0;
+        // The morph filter did not run in the other mode: on a sounding voice
+        // it would play what it held then (RUI-040). noteOn() resets an idle one.
+        if (mode != mixMode_ && mode == MixMode::SpectralMorph && ampEnv_.isActive()) {
+            if (spectralMorph_) (*spectralMorph_).reset();
+            morphPad_.reset();
+        }
         mixMode_ = mode;
     }
 
@@ -1225,7 +1258,11 @@ public:
     /// 0.0 = fully dry (bypass), 1.0 = fully wet.
     void setDistortionMix(float mix) noexcept {
         if (detail::isNaN(mix) || detail::isInf(mix)) return;
-        distortionMix_ = std::clamp(mix, 0.0f, 1.0f);
+        const float newMix = std::clamp(mix, 0.0f, 1.0f);
+        // The stage did not run at mix 0: on a sounding voice it would play what
+        // it held then (RUI-039). noteOn() resets the stage of an idle voice.
+        if (distortionMix_ == 0.0f && newMix > 0.0f && isActive()) resetActiveDistortionStage();
+        distortionMix_ = newMix;
     }
 
     // =========================================================================
@@ -1955,8 +1992,18 @@ private:
         vcaGainDelayPending_ = 0;
     }
 
-    /// @brief Reset the currently active distortion.
+    /// @brief Reset the currently active distortion and its dry delay line.
     void resetActiveDistortion() noexcept {
+        resetActiveDistortionStage();
+        if (distortionType_ == RuinaeDistortionType::SpectralDistortion) {
+            std::fill(spectralDryDelay_.begin(), spectralDryDelay_.end(), 0.0f);
+            spectralDryPos_ = 0;
+        }
+    }
+
+    /// @brief Reset the currently active distortion, but not the delay line of
+    /// its dry part.
+    void resetActiveDistortionStage() noexcept {
         switch (distortionType_) {
             case RuinaeDistortionType::ChaosWaveshaper:
                 if (distChaos_) (*distChaos_).reset();
@@ -1964,8 +2011,6 @@ private:
             case RuinaeDistortionType::SpectralDistortion:
                 if (distSpectral_) (*distSpectral_).reset();
                 distPad_.reset();
-                std::fill(spectralDryDelay_.begin(), spectralDryDelay_.end(), 0.0f);
-                spectralDryPos_ = 0;
                 break;
             case RuinaeDistortionType::GranularDistortion:
                 if (distGranular_) (*distGranular_).reset();
@@ -2043,8 +2088,84 @@ private:
     }
 
     // =========================================================================
+    // Values Held per Grid Interval
+    // =========================================================================
+
+    /// @brief Take the values held for a grid interval from the router: at a
+    /// tick, and at a note-on, whose first interval may have begun before it.
+    void takeHeldOffsets() noexcept {
+        // The Gate Output source: the gate runs after the per-sample
+        // modulation loop, so the loop reads one gate value per interval.
+        heldGateValue_ = getGateValue();
+        heldDriveOffset_ =
+            modRouter_.getOffset(VoiceModDest::DistortionDrive)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
+        heldGateDepthOffset_ =
+            modRouter_.getOffset(VoiceModDest::TranceGateDepth)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
+        heldSpectralOscALevel_ =
+            modRouter_.getOffset(VoiceModDest::OscALevel)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)];
+        heldSpectralOscBLevel_ =
+            modRouter_.getOffset(VoiceModDest::OscBLevel)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
+        heldSpectralMorphOffset_ =
+            modRouter_.getOffset(VoiceModDest::MorphPosition)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
+        heldSpectralTiltOffset_ =
+            modRouter_.getOffset(VoiceModDest::SpectralTilt)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+    }
+
+    /// @brief Set the morph filter's amount: base plus the held route offset.
+    void applySpectralMorphAmount() noexcept {
+        const float morphBase = std::clamp(
+            mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
+        spectralMorph_->setMorphAmount(
+            std::clamp(morphBase + heldSpectralMorphOffset_, 0.0f, 1.0f));
+    }
+
+    /// @brief Set the morph filter's tilt: base plus the held route offset.
+    void applySpectralTilt() noexcept {
+        spectralMorph_->setSpectralTilt(
+            std::clamp(mixTilt_ + heldSpectralTiltOffset_, -12.0f, 12.0f));
+    }
+
+    // =========================================================================
+    // Waveform Changes for the Spectral Morph
+    // =========================================================================
+
+    /// @brief Tell the morph filter when an oscillator gets another waveform.
+    ///
+    /// The engine sets every parameter on every block, so only a changed value
+    /// counts. The listed choices are the ones that can turn the polarity of a
+    /// waveform over.
+    void reportWaveformChange(std::array<float, 4>& held, OscParam param, float value) noexcept {
+        size_t slot = 0;
+        switch (param) {
+            case OscParam::Waveform: slot = 0; break;
+            case OscParam::PDWaveform: slot = 1; break;
+            case OscParam::SyncSlaveWaveform: slot = 2; break;
+            case OscParam::SyncMode: slot = 3; break;
+            default: return;
+        }
+        if (held[slot] == value) return;
+        held[slot] = value;
+        if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+    }
+
+    // =========================================================================
     // Oscillator Frequency Helpers
     // =========================================================================
+
+    /// @brief Start both oscillators of a silent voice at their set phase (RUI-022).
+    void startOscillators() noexcept {
+        oscA_.setStartPhase(static_cast<double>(oscAStartPhase_));
+        oscB_.setStartPhase(static_cast<double>(oscBStartPhase_));
+        // The pad would play the end of the last note first. SpectralFreeze runs on, its pad too.
+        if (oscA_.getActiveType() == OscType::Additive) oscAPad_.reset();
+        if (oscB_.getActiveType() == OscType::Additive) oscBPad_.reset();
+    }
 
     /// @brief Recompute per-oscillator frequencies from noteFrequency_ and
     ///        per-osc tuning offsets (semitones + cents).
@@ -2184,10 +2305,12 @@ private:
     float oscATuneSemitones_{0.0f};
     float oscAFineCents_{0.0f};
     float oscALevel_{1.0f};
+    float oscAStartPhase_{0.0f};         ///< Phase at which OSC A starts a note, in cycles
     float oscAPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC A pitch
     float oscBTuneSemitones_{0.0f};
     float oscBFineCents_{0.0f};
     float oscBLevel_{1.0f};
+    float oscBStartPhase_{0.0f};         ///< Phase at which OSC B starts a note, in cycles
     float oscBPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC B pitch
     /// FFT size of the Additive and SpectralFreeze slots at 44.1 kHz (oscillator_adapters.h).
     static constexpr size_t kFftOscSizeAt44k1 = 1024;
@@ -2220,6 +2343,9 @@ private:
     float mixTilt_{0.0f};   // Base spectral tilt in dB/octave [-12, +12]
     float mixShiftSemitones_{0.0f};  // Spectral shift in semitones [-24, +24]
     std::unique_ptr<SpectralMorphFilter> spectralMorph_;  // Pre-allocated at prepare() (SC-004)
+    // The waveform choices of each oscillator as last set, for reportWaveformChange()
+    std::array<float, 4> oscAWaveforms_{};
+    std::array<float, 4> oscBWaveforms_{};
     /// SpectralMorph FFT size at 44.1 kHz; rateScaledPow2 of it at other rates.
     static constexpr size_t kSpectralMorphFftSizeAt44k1 = 1024;
     ReferenceLatencyPad morphPad_;  // Morph output to its 44.1 kHz latency in ms (BR-046)

@@ -4,6 +4,14 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <initializer_list>
+#include <set>
+#include <string>
+#include <vector>
+
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
 #define KRATE_UNITY_ID
@@ -4026,6 +4034,347 @@ TEST_CASE("First arp step after an idle gap fires in the block of the key press"
         for (int b = 0; b < 10 && firstOn < 0; ++b) firstOn = runBlock(true);
         INFO("first NoteOn after the press at 117760: " << firstOn);
         CHECK(std::abs(firstOn - 121275) <= 1);
+    }
+}
+
+// =============================================================================
+// Gradus audit T2.4: a note stays held as long as one of its keys is down, and
+// changing Latch never leaves a note behind that no key stands for
+// =============================================================================
+
+namespace {
+
+/// A free-running arp (1/8 steps at 120 BPM, 11025 samples), driven block by block: which notes start, and how many
+/// NoteOns still wait for their NoteOff.
+struct HeldKeyRun {
+    ArpeggiatorCore arp;
+    BlockContext ctx;
+    std::vector<int> ons;  ///< pitches of the NoteOns since the last clear
+    int outstanding = 0;
+
+    HeldKeyRun() {
+        arp.prepare(44100.0, 512);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        ctx.sampleRate = 44100.0;
+        ctx.blockSize = 512;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+    }
+
+    void press(std::initializer_list<int> keys) {
+        for (const int k : keys) arp.noteOn(static_cast<uint8_t>(k), 100);
+    }
+    void release(std::initializer_list<int> keys) {
+        for (const int k : keys) arp.noteOff(static_cast<uint8_t>(k));
+    }
+
+    void block() {
+        for (const ArpEvent& e : collectEvents(arp, ctx, 1)) {
+            if (e.type == ArpEvent::Type::NoteOn) {
+                ons.push_back(e.note);
+                ++outstanding;
+            } else if (e.type == ArpEvent::Type::NoteOff) {
+                --outstanding;
+            }
+        }
+    }
+    void seconds(double s) {
+        const int blocks = static_cast<int>(s * ctx.sampleRate / static_cast<double>(ctx.blockSize));
+        for (int b = 0; b < blocks; ++b) block();
+    }
+    /// Runs on until a note sounds (at most one step).
+    void untilSounding() {
+        for (int b = 0; b < 25 && outstanding == 0; ++b) block();
+    }
+    /// The pitches that started in the next `s` seconds.
+    [[nodiscard]] std::set<int> pitchesOver(double s) {
+        ons.clear();
+        seconds(s);
+        return {ons.begin(), ons.end()};
+    }
+    [[nodiscard]] std::vector<int> held() const {
+        std::vector<int> notes;
+        for (const HeldNote& n : arp.heldNotes().byPitch()) notes.push_back(n.note);
+        return notes;
+    }
+};
+
+}  // namespace
+
+// GRA-F301: two keyboards, or a keyboard and a clip, hold the same pitch. The first release ended it for both.
+TEST_CASE("ArpeggiatorCore: a pitch pressed twice stays held until its second release",
+          "[processors][arpeggiator_core]") {
+    SECTION("Live, one pitch") {
+        HeldKeyRun r;
+        r.press({60, 60});
+        r.seconds(0.5);
+        r.release({60});
+        CHECK(r.arp.heldNotes().size() == 1);
+        r.ons.clear();
+        r.seconds(2.0);  // 8 steps of 1/8
+        INFO("NoteOns in the 2 s after the first release: " << r.ons.size());
+        CHECK(r.ons.size() >= 7);
+
+        r.release({60});
+        CHECK(r.arp.heldNotes().empty());
+        r.block();
+        CHECK(r.outstanding == 0);
+        CHECK(r.pitchesOver(2.0).empty());
+    }
+
+    SECTION("Live, a chord that shares one pitch") {
+        HeldKeyRun r;
+        r.press({60, 64, 67, 60});
+        r.seconds(0.5);
+        r.release({60});
+        CHECK(r.pitchesOver(2.0) == std::set<int>{60, 64, 67});
+        r.release({60});
+        r.seconds(0.3);
+        CHECK(r.pitchesOver(2.0) == std::set<int>{64, 67});
+    }
+
+    SECTION("Sequencer: the transpose key") {
+        HeldKeyRun r;
+        r.arp.setSourceMode(SourceMode::Sequencer);
+        r.arp.seqNoteLane().setLength(1);
+        r.arp.seqNoteLane().setStep(0, 60);
+        r.arp.seqRestFlags()[0].store(0, std::memory_order_relaxed);
+        r.press({72, 72});
+        CHECK(r.pitchesOver(1.0) == std::set<int>{72});
+        r.release({72});
+        CHECK(r.pitchesOver(1.0) == std::set<int>{72});
+        r.release({72});
+        CHECK(r.pitchesOver(1.0) == std::set<int>{60});
+    }
+}
+
+// GRA-U01: the keys' releases were used up under Latch, so after Latch went Off nothing ever ended the chord.
+TEST_CASE("ArpeggiatorCore: switching Latch to Off releases a latched chord", "[processors][arpeggiator_core]") {
+    for (const LatchMode latch : {LatchMode::Hold, LatchMode::Add}) {
+        const std::string name = latch == LatchMode::Hold ? "Hold" : "Add";
+
+        DYNAMIC_SECTION("Latch " << name << ": no key down") {
+            HeldKeyRun r;
+            r.arp.setLatchMode(latch);
+            r.press({60, 64, 67});
+            r.seconds(0.1);
+            r.release({60, 64, 67});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64, 67});  // latched: it plays on
+            r.untilSounding();
+            REQUIRE(r.outstanding == 1);
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.held().empty());
+            r.ons.clear();
+            r.block();
+            CHECK(r.outstanding == 0);  // the sounding note ends in the next block
+            r.seconds(2.0);
+            INFO("NoteOns in the 2 s after Latch Off: " << r.ons.size());
+            CHECK(r.ons.empty());
+        }
+
+        DYNAMIC_SECTION("Latch " << name << ": one key still down") {
+            HeldKeyRun r;
+            r.arp.setLatchMode(latch);
+            r.press({60, 64, 67});
+            r.seconds(0.1);
+            r.release({60, 67});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64, 67});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.held() == std::vector<int>{64});
+            CHECK(r.pitchesOver(2.0) == std::set<int>{64});
+            r.release({64});
+            CHECK(r.held().empty());
+            r.block();
+            CHECK(r.outstanding == 0);
+            CHECK(r.pitchesOver(2.0).empty());
+        }
+
+        DYNAMIC_SECTION("Latch " << name << ": the key still down is snapped by Scale Quantize Input") {
+            HeldKeyRun r;
+            r.arp.setLatchMode(latch);
+            r.arp.setScaleType(ScaleType::Major);
+            r.arp.setRootNote(0);
+            r.arp.setScaleQuantizeInput(true);
+            r.press({66});  // not in C major
+            REQUIRE(r.held().size() == 1);
+            const int snapped = r.held().front();
+            REQUIRE(snapped != 66);
+            r.press({60});
+            r.seconds(0.1);
+            r.release({60});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, snapped});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.held() == std::vector<int>{snapped});
+            CHECK(r.pitchesOver(2.0) == std::set<int>{snapped});
+        }
+    }
+
+    SECTION("Latch Off set again on every block changes nothing") {
+        HeldKeyRun once;
+        HeldKeyRun everyBlock;
+        for (HeldKeyRun* r : {&once, &everyBlock}) {
+            r->arp.setLatchMode(LatchMode::Off);
+            r->press({60, 64, 67});
+        }
+        for (int b = 0; b < 200; ++b) {
+            everyBlock.arp.setLatchMode(LatchMode::Off);
+            once.block();
+            everyBlock.block();
+        }
+        CHECK(everyBlock.held() == std::vector<int>{60, 64, 67});
+        CHECK(once.ons.size() >= 9);
+        CHECK(everyBlock.ons == once.ons);
+        CHECK(everyBlock.outstanding == once.outstanding);
+    }
+}
+
+// GRA-079: Hold replaces the latched chord with the next one. After Add the latch was not armed, so the next chord
+// joined everything Add had collected.
+TEST_CASE("ArpeggiatorCore: after Latch goes from Add to Hold the next chord replaces the latched one",
+          "[processors][arpeggiator_core]") {
+    HeldKeyRun r;
+    r.arp.setLatchMode(LatchMode::Add);
+
+    SECTION("no key down at the switch") {
+        r.press({60, 64, 67});
+        r.seconds(0.1);
+        r.release({60, 64, 67});
+        r.arp.setLatchMode(LatchMode::Hold);
+        REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64, 67});  // the switch itself ends nothing
+
+        r.press({62});
+        r.arp.setLatchMode(LatchMode::Hold);  // the same mode again, as a host may send it, while the chord comes in
+        r.press({65, 69});
+        CHECK(r.held() == std::vector<int>{62, 65, 69});
+        CHECK(r.pitchesOver(2.0) == std::set<int>{62, 65, 69});
+    }
+
+    SECTION("a key still down at the switch: a further key joins, the chord after the release replaces") {
+        r.press({60, 64});
+        r.release({60});
+        r.arp.setLatchMode(LatchMode::Hold);
+        r.press({67});
+        CHECK(r.held() == std::vector<int>{60, 64, 67});
+        r.release({64, 67});
+        r.press({62});
+        CHECK(r.held() == std::vector<int>{62});
+    }
+}
+
+// =============================================================================
+// Gradus audit GRA-048: a bar line that passes while no key is held
+// =============================================================================
+// With no held key processBlock returned before it looked for the bar line, so a chord that came in just after the
+// downbeat played on from the middle of the pattern, with every lane in the middle too.
+TEST_CASE("ArpeggiatorCore: Retrigger Beat -- a bar line without held keys still restarts the pattern",
+          "[processors][arpeggiator_core]") {
+    constexpr double kFs = 48000.0;
+    constexpr int kBlocksPerQuarter = 50;  // 480 samples at 120 BPM
+    ArpeggiatorCore arp;
+    arp.prepare(kFs, 480);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setTempoSync(true);
+    arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    arp.setRetrigger(ArpRetriggerMode::Beat);
+    arp.velocityLane().setLength(3);
+    arp.velocityLane().setStep(0, 1.0f);
+    arp.velocityLane().setStep(1, 0.5f);
+    arp.velocityLane().setStep(2, 0.25f);
+
+    BlockContext ctx;
+    ctx.sampleRate = kFs;
+    ctx.blockSize = 480;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    ctx.projectTimeMusicValid = true;
+
+    struct Note {
+        double quarter;
+        int pitch;
+        int velocity;
+    };
+    std::vector<Note> notes;
+    std::array<ArpEvent, 64> buf{};
+    constexpr std::array<uint8_t, 5> kChord{60, 64, 67, 71, 74};
+    for (int b = 0; b < 8 * kBlocksPerQuarter; ++b) {
+        if (b == 0 || b == 201) {  // quarter 4.02, one block after the bar line
+            for (const uint8_t k : kChord) arp.noteOn(k, 100);
+        } else if (b == 175) {  // quarter 3.5
+            for (const uint8_t k : kChord) arp.noteOff(k);
+        }
+        ctx.transportPositionSamples = static_cast<int64_t>(b) * 480;
+        ctx.projectTimeMusic = static_cast<double>(b) / kBlocksPerQuarter;
+        arp.syncToMusicalPosition(ctx.projectTimeMusic);
+        const size_t n = arp.processBlock(ctx, buf);
+        for (size_t i = 0; i < n; ++i) {
+            if (buf[i].type != ArpEvent::Type::NoteOn) continue;
+            notes.push_back({(static_cast<double>(b) * 480.0 + buf[i].sampleOffset) / 24000.0, buf[i].note,
+                             buf[i].velocity});
+        }
+    }
+
+    const auto bar2 = std::find_if(notes.begin(), notes.end(), [](const Note& n) { return n.quarter >= 4.0; });
+    REQUIRE(std::distance(notes.begin(), bar2) >= 6);  // the first bar played
+    REQUIRE(std::distance(bar2, notes.end()) >= 3);
+    INFO("first notes of bar 2: " << bar2[0].pitch << " at " << bar2[0].quarter << ", " << bar2[1].pitch << ", "
+                                  << bar2[2].pitch << "; velocities " << bar2[0].velocity << " " << bar2[1].velocity
+                                  << " " << bar2[2].velocity);
+    CHECK(std::abs(bar2[0].quarter - 4.5) < 0.001);  // the step clock stays on the host's grid
+    CHECK(bar2[0].pitch == 60);
+    CHECK(bar2[1].pitch == 64);
+    CHECK(bar2[2].pitch == 67);
+    CHECK(bar2[0].velocity == 100);
+    CHECK(bar2[1].velocity == 50);
+    CHECK(bar2[2].velocity == 25);
+}
+
+// Ruinae audit 2, RUI-005: the arp stops with the switch, and the last sounding note ends. The Ruinae measurement: two
+// keys at 1/16, one second down, one second latched, then 4 s after Latch Off.
+TEST_CASE("ArpeggiatorCore: LatchSwitchedOff_WithNoKeyHeld_StopsTheArp",
+          "[processors][arpeggiator_core][latch][stuck-notes]") {
+    for (const LatchMode latch : {LatchMode::Hold, LatchMode::Add}) {
+        const std::string name = latch == LatchMode::Hold ? "Hold" : "Add";
+
+        DYNAMIC_SECTION("Latch " << name << ": no key down") {
+            HeldKeyRun r;
+            r.arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            r.arp.setLatchMode(latch);
+            r.press({60, 64});
+            r.seconds(1.0);
+            r.release({60, 64});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.held().empty());
+            r.ons.clear();
+            r.seconds(4.0);
+            INFO(r.ons.size() << " NoteOns in the 4 s after the switch, " << r.outstanding << " notes left sounding");
+            CHECK(r.ons.empty());
+            CHECK(r.outstanding == 0);
+        }
+
+        DYNAMIC_SECTION("Latch " << name << ": key 60 still down") {
+            HeldKeyRun r;
+            r.arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            r.arp.setLatchMode(latch);
+            r.press({60, 64});
+            r.seconds(1.0);
+            r.release({64});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.pitchesOver(2.0) == std::set<int>{60});
+            CHECK(r.ons.size() >= 15);
+            r.release({60});
+            CHECK(r.pitchesOver(2.0).empty());
+            CHECK(r.outstanding == 0);
+        }
     }
 }
 

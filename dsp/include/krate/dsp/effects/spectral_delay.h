@@ -43,6 +43,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 
@@ -220,7 +221,8 @@ public:
         overlapAddR_.prepareActiveSizes(minActive);
 
         for (SpectralBuffer* s : {&inputSpectrumL_, &inputSpectrumR_, &outputSpectrumL_,
-                                  &outputSpectrumR_, &frozenSpectrumL_, &frozenSpectrumR_}) {
+                                  &outputSpectrumR_, &frozenSpectrumL_, &frozenSpectrumR_,
+                                  &previousInputL_, &previousInputR_}) {
             s->prepare(maxActive);
         }
 
@@ -265,6 +267,8 @@ public:
         prepareSpreadPositions(maxActive);
         stereoPhaseL_.assign(maxBins, 0.0f);
         stereoPhaseR_.assign(maxBins, 0.0f);
+        frozenAdvanceL_.assign(maxBins, 0.0f);
+        frozenAdvanceR_.assign(maxBins, 0.0f);
 
         // Activate the requested size inside that storage
         applyFFTSize(requestedFFTSize_);
@@ -341,6 +345,10 @@ public:
         outputSpectrumR_.reset();
         frozenSpectrumL_.reset();
         frozenSpectrumR_.reset();
+        previousInputL_.reset();
+        previousInputR_.reset();
+        std::fill(frozenAdvanceL_.begin(), frozenAdvanceL_.end(), 0.0f);
+        std::fill(frozenAdvanceR_.begin(), frozenAdvanceR_.end(), 0.0f);
 
         // Reset the active size's complex delay ring (real + imaginary parts);
         // continueIncrementalReset() clears it. The storage beyond it is not read,
@@ -351,6 +359,8 @@ public:
 
         // Reset freeze state
         wasFrozen_ = false;
+        havePreviousInput_ = false;
+        frozenAdvancePending_ = false;
         freezeCrossfade_ = 0.0f;
 
         // Re-seed, then re-draw the stereo phase state (random walk values), so a
@@ -809,9 +819,11 @@ private:
         (void)overlapAddL_.setActiveSize(fftSize_, hopSize_);
         (void)overlapAddR_.setActiveSize(fftSize_, hopSize_);
         for (SpectralBuffer* s : {&inputSpectrumL_, &inputSpectrumR_, &outputSpectrumL_,
-                                  &outputSpectrumR_, &frozenSpectrumL_, &frozenSpectrumR_}) {
+                                  &outputSpectrumR_, &frozenSpectrumL_, &frozenSpectrumR_,
+                                  &previousInputL_, &previousInputR_}) {
             s->setActiveSize(fftSize_);
         }
+        havePreviousInput_ = false;  // cleared with the spectra above
 
         // The per-bin delay ring works at spectral frame rate (sampleRate / hopSize):
         // one row per frame, the active bins' complex values side by side.
@@ -1120,6 +1132,58 @@ private:
     /// Bins quieter than this are never peaks (silence keeps per-bin advances)
     static constexpr float kPeakFloor = 1e-9f;
 
+    /// @brief Give every bin the phase advance of its region's peak, and note that peak
+    ///        in regionPeak_. A region runs from one peak of @p mag to the lowest bin
+    ///        between it and the next.
+    void lockAdvanceToPeaks(const std::vector<float>& mag, std::vector<float>& advance,
+                            std::size_t numBins) noexcept {
+        std::size_t peakCount = 0;
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            const float m = mag[bin];
+            // Branch-free (every comparison evaluated, the neighbour index clamped):
+            // on noise, whether a bin is a peak is a coin toss
+            const auto aboveLeft = static_cast<std::size_t>(bin == 0) |
+                                   static_cast<std::size_t>(m > mag[bin == 0 ? 0 : bin - 1]);
+            const auto notBelowRight =
+                static_cast<std::size_t>(bin + 1 == numBins) |
+                static_cast<std::size_t>(m >= mag[bin + 1 == numBins ? bin : bin + 1]);
+            peaks_[peakCount] = bin;
+            peakCount += aboveLeft & notBelowRight & static_cast<std::size_t>(m > kPeakFloor);
+        }
+        for (std::size_t bin = 0; bin < numBins; ++bin) regionPeak_[bin] = bin;
+        if (peakCount > 0) {
+            for (std::size_t bin = 0; bin < peaks_[0]; ++bin) {
+                advance[bin] = advance[peaks_[0]];
+                regionPeak_[bin] = peaks_[0];
+            }
+            for (std::size_t p = 0; p + 1 < peakCount; ++p) {
+                const std::size_t left = peaks_[p];
+                const std::size_t right = peaks_[p + 1];
+                std::size_t lowest = left;
+                float lowestMag = mag[left];
+                for (std::size_t bin = left + 1; bin < right; ++bin) {
+                    if (mag[bin] < lowestMag) {
+                        lowest = bin;
+                        lowestMag = mag[bin];
+                    }
+                }
+                // (left, lowest] belongs to the left peak, (lowest, right) to the right one
+                for (std::size_t bin = left + 1; bin <= lowest; ++bin) {
+                    advance[bin] = advance[left];
+                    regionPeak_[bin] = left;
+                }
+                for (std::size_t bin = lowest + 1; bin < right; ++bin) {
+                    advance[bin] = advance[right];
+                    regionPeak_[bin] = right;
+                }
+            }
+            for (std::size_t bin = peaks_[peakCount - 1] + 1; bin < numBins; ++bin) {
+                advance[bin] = advance[peaks_[peakCount - 1]];
+                regionPeak_[bin] = peaks_[peakCount - 1];
+            }
+        }
+    }
+
     /// @brief Read one channel's spectrum at each bin's fractional frame delay
     ///        (delayFrames) into out.mag / out.phase
     ///
@@ -1177,53 +1241,8 @@ private:
             out.step[bin] = newerIsNearer ? -frac : (1.0f - frac);
         }
 
-        // Pass 2: lock every bin to the advance of its region's peak. A region
-        // runs from one peak to the lowest bin between it and the next.
-        std::size_t peakCount = 0;
-        for (std::size_t bin = 0; bin < numBins; ++bin) {
-            const float m = out.magNew[bin];
-            // Branch-free (every comparison evaluated, the neighbour index clamped):
-            // on noise, whether a bin is a peak is a coin toss
-            const auto aboveLeft = static_cast<std::size_t>(bin == 0) |
-                                   static_cast<std::size_t>(m > out.magNew[bin == 0 ? 0 : bin - 1]);
-            const auto notBelowRight =
-                static_cast<std::size_t>(bin + 1 == numBins) |
-                static_cast<std::size_t>(m >= out.magNew[bin + 1 == numBins ? bin : bin + 1]);
-            peaks_[peakCount] = bin;
-            peakCount += aboveLeft & notBelowRight & static_cast<std::size_t>(m > kPeakFloor);
-        }
-        for (std::size_t bin = 0; bin < numBins; ++bin) regionPeak_[bin] = bin;
-        if (peakCount > 0) {
-            for (std::size_t bin = 0; bin < peaks_[0]; ++bin) {
-                out.advance[bin] = out.advance[peaks_[0]];
-                regionPeak_[bin] = peaks_[0];
-            }
-            for (std::size_t p = 0; p + 1 < peakCount; ++p) {
-                const std::size_t left = peaks_[p];
-                const std::size_t right = peaks_[p + 1];
-                std::size_t lowest = left;
-                float lowestMag = out.magNew[left];
-                for (std::size_t bin = left + 1; bin < right; ++bin) {
-                    if (out.magNew[bin] < lowestMag) {
-                        lowest = bin;
-                        lowestMag = out.magNew[bin];
-                    }
-                }
-                // (left, lowest] belongs to the left peak, (lowest, right) to the right one
-                for (std::size_t bin = left + 1; bin <= lowest; ++bin) {
-                    out.advance[bin] = out.advance[left];
-                    regionPeak_[bin] = left;
-                }
-                for (std::size_t bin = lowest + 1; bin < right; ++bin) {
-                    out.advance[bin] = out.advance[right];
-                    regionPeak_[bin] = right;
-                }
-            }
-            for (std::size_t bin = peaks_[peakCount - 1] + 1; bin < numBins; ++bin) {
-                out.advance[bin] = out.advance[peaks_[peakCount - 1]];
-                regionPeak_[bin] = peaks_[peakCount - 1];
-            }
-        }
+        // Pass 2: lock every bin to the advance of its region's peak
+        lockAdvanceToPeaks(out.magNew, out.advance, numBins);
 
         // Pass 3: step each bin's phase from its nearer frame by the locked advance:
         // back by frac from the newer frame, forward by (1 - frac) from the older
@@ -1305,6 +1324,58 @@ private:
         }
     }
 
+    /// @brief The phase each bin of @p frozen turns by per hop: what it turned from
+    ///        @p previous to @p current, its frequency times the hop up to whole turns,
+    ///        which change nothing. The bins of a partial keep turning together: a small
+    ///        difference between their own estimates would pull them apart during a long
+    ///        freeze. @p mag is scratch.
+    void estimateFrozenAdvance(const SpectralBuffer& current, const SpectralBuffer& previous,
+                               const SpectralBuffer& frozen, std::vector<float>& mag,
+                               std::vector<float>& advance, std::size_t numBins) noexcept {
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            advance[bin] = current.getPhase(bin) - previous.getPhase(bin);
+            mag[bin] = frozen.getMagnitude(bin);
+        }
+        lockAdvanceToPeaks(mag, advance, numBins);
+    }
+
+    /// @brief Turn each bin of a frozen spectrum by its phase advance per hop
+    static void advanceFrozenPhases(SpectralBuffer& frozen, const std::vector<float>& advance,
+                                    std::size_t numBins) noexcept {
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            const float phase = frozen.getPhase(bin) + advance[bin];
+            frozen.setPhase(bin, phase - kTwoPi * std::round(phase / kTwoPi));
+        }
+    }
+
+    /// @brief Crossfade one channel's delayed spectrum (out.mag / out.phase) to its
+    ///        frozen one by freezeCrossfade_. While both sound they are added as complex
+    ///        values: each keeps its own phase advance, and so its own pitch.
+    void mixFrozenSpectrum(const SpectralBuffer& frozen, DelayedSpectrum& out,
+                           std::size_t numBins) const noexcept {
+        const float frozenGain = freezeCrossfade_;
+        const float delayedGain = 1.0f - frozenGain;
+        if (delayedGain > 0.0f) {
+            reconstructCartesianBulk(out.mag.data(), out.phase.data(), numBins, out.complexOld.data());
+        }
+        // Phase 2.2: the slow drift, with slight frequency variation: higher bins drift
+        // slightly faster for more natural evolution, laid over 0 Hz to 22.05 kHz (the
+        // configured size at 44.1 kHz)
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            const float refBin = static_cast<float>(bin) * refBinScale_;
+            const float binFactor =
+                1.0f + std::min(0.5f * refBin / (static_cast<float>(configuredFFTSize_) * 0.5f + 1.0f), 0.5f);
+            out.mag[bin] = frozen.getMagnitude(bin);
+            out.phase[bin] = frozen.getPhase(bin) + freezePhaseDrift_ * binFactor;
+        }
+        if (delayedGain <= 0.0f) return;  // fully frozen: new input has no effect on the output
+        reconstructCartesianBulk(out.mag.data(), out.phase.data(), numBins, out.complexNew.data());
+        for (std::size_t i = 0; i < 2 * numBins; ++i) {
+            out.complexNew[i] = delayedGain * out.complexOld[i] + frozenGain * out.complexNew[i];
+        }
+        computePolarBulk(out.complexNew.data(), numBins, out.mag.data(), out.phase.data());
+    }
+
     /// @brief Process one spectral frame, first stage (see process()): every
     ///        parameter the frame uses is read here, at the frame's last sample;
     ///        finishSpectralFrame() completes it from those values.
@@ -1342,19 +1413,46 @@ private:
             }
         }
 
-        // Handle freeze transition
+        // Handle freeze transition. Without a previous frame (the spectra were cleared) a
+        // freeze starts anew, whatever it held before
         const bool freezing = freezeEnabled_;
-        if (freezing && !wasFrozen_) {
-            // Just entered freeze: capture current spectrum
+        if (freezing && (!wasFrozen_ || !havePreviousInput_)) {
+            // Just entered freeze: capture current spectrum, and the phase each bin turned
+            // by in the last hop
             for (std::size_t i = 0; i < numBins; ++i) {
                 frozenSpectrumL_.setMagnitude(i, inputL.getMagnitude(i));
                 frozenSpectrumL_.setPhase(i, inputL.getPhase(i));
                 frozenSpectrumR_.setMagnitude(i, inputR.getMagnitude(i));
                 frozenSpectrumR_.setPhase(i, inputR.getPhase(i));
             }
+            // The first frame after the spectra were cleared has no frame before it: its
+            // turn is the one to the next frame, taken there
+            frozenAdvancePending_ = !havePreviousInput_;
+            if (!frozenAdvancePending_) {
+                estimateFrozenAdvance(inputL, previousInputL_, frozenSpectrumL_, delayedL_.mag, frozenAdvanceL_, numBins);
+                estimateFrozenAdvance(inputR, previousInputR_, frozenSpectrumR_, delayedR_.mag, frozenAdvanceR_, numBins);
+            }
             freezeCrossfade_ = 0.0f;
             freezePhaseDrift_ = 0.0f;  // Reset phase drift when entering freeze
+        } else if (freezeCrossfade_ > 0.0f) {
+            // Still sounding, the fade back out included: turn every bin by its advance, so
+            // that successive frames add up to the frozen partials. A frame repeated
+            // unchanged is periodic in the hop and sounds at multiples of sampleRate / hop
+            // whatever was frozen (Laroche and Dolson, "New phase-vocoder techniques for
+            // pitch-shifting, harmonizing and other exotic effects", IEEE WASPAA 1999,
+            // sections 3.1 and 3.5).
+            if (frozenAdvancePending_) {
+                frozenAdvancePending_ = false;
+                estimateFrozenAdvance(inputL, previousInputL_, frozenSpectrumL_, delayedL_.mag, frozenAdvanceL_, numBins);
+                estimateFrozenAdvance(inputR, previousInputR_, frozenSpectrumR_, delayedR_.mag, frozenAdvanceR_, numBins);
+            }
+            advanceFrozenPhases(frozenSpectrumL_, frozenAdvanceL_, numBins);
+            advanceFrozenPhases(frozenSpectrumR_, frozenAdvanceR_, numBins);
         }
+        // Kept as complex values: only a frame whose turn a freeze takes needs its phases
+        std::copy_n(std::as_const(inputL).data(), numBins, previousInputL_.data());
+        std::copy_n(std::as_const(inputR).data(), numBins, previousInputR_.data());
+        havePreviousInput_ = true;
         wasFrozen_ = freezing;
 
         // Update freeze crossfade
@@ -1462,6 +1560,13 @@ private:
                                      d->feedbackComplex.data());
         }
 
+        // Freeze: the frozen spectrum takes over from the delayed one, which the
+        // feedback above no longer needs
+        if (freezeCrossfade_ > 0.0f) {
+            mixFrozenSpectrum(frozenSpectrumL_, delayedL_, numBins);
+            mixFrozenSpectrum(frozenSpectrumR_, delayedR_, numBins);
+        }
+
         // This frame's row of the delay rings
         float* const writeL = delayRingL_.data() + ringWrite_ * ringStride_;
         float* const writeR = delayRingR_.data() + ringWrite_ * ringStride_;
@@ -1475,11 +1580,6 @@ private:
             const float inputImagL = inputL.getImag(bin);
             const float inputRealR = inputR.getReal(bin);
             const float inputImagR = inputR.getImag(bin);
-
-            const float delayedMagL = delayedL_.mag[bin];
-            const float delayedMagR = delayedR_.mag[bin];
-            const float delayedPhaseL = delayedL_.phase[bin];
-            const float delayedPhaseR = delayedR_.phase[bin];
 
             const float feedbackRealL = delayedL_.feedbackComplex[2 * bin];
             const float feedbackImagL = delayedL_.feedbackComplex[2 * bin + 1];
@@ -1496,42 +1596,11 @@ private:
                 writeR[2 * bin + 1] = inputImagR + feedbackImagR;
             }
 
-            // Output is the delayed magnitude and phase
-            float outMagL = delayedMagL;
-            float outMagR = delayedMagR;
-            float outPhaseL = delayedPhaseL;
-            float outPhaseR = delayedPhaseR;
-
-            // Apply freeze crossfade if active
-            if (freezeCrossfade_ > 0.0f) {
-                const float frozenMagL = frozenSpectrumL_.getMagnitude(bin);
-                const float frozenMagR = frozenSpectrumR_.getMagnitude(bin);
-                float frozenPhaseL = frozenSpectrumL_.getPhase(bin);
-                float frozenPhaseR = frozenSpectrumR_.getPhase(bin);
-
-                // Phase 2.2: Apply phase drift per-bin with slight frequency variation
-                // Higher bins drift slightly faster for more natural evolution,
-                // laid over 0 Hz to 22.05 kHz (the configured size at 44.1 kHz)
-                if (freezePhaseDrift_ > 0.0f) {
-                    const float refBin = static_cast<float>(bin) * refBinScale_;
-                    const float binFactor =
-                        1.0f + std::min(0.5f * refBin / (static_cast<float>(configuredFFTSize_) * 0.5f + 1.0f), 0.5f);
-                    frozenPhaseL += freezePhaseDrift_ * binFactor;
-                    frozenPhaseR += freezePhaseDrift_ * binFactor;
-                }
-
-                outMagL = outMagL * (1.0f - freezeCrossfade_) +
-                          frozenMagL * freezeCrossfade_;
-                outMagR = outMagR * (1.0f - freezeCrossfade_) +
-                          frozenMagR * freezeCrossfade_;
-
-                // When fully frozen (crossfade >= 0.99), use frozen phase (with drift)
-                // to ensure new input has no effect on output
-                if (freezeCrossfade_ >= 0.99f) {
-                    outPhaseL = frozenPhaseL;
-                    outPhaseR = frozenPhaseR;
-                }
-            }
+            // Output is the delayed magnitude and phase (the frozen ones in a freeze)
+            const float outMagL = delayedL_.mag[bin];
+            const float outMagR = delayedR_.mag[bin];
+            float outPhaseL = delayedL_.phase[bin];
+            float outPhaseR = delayedR_.phase[bin];
 
             // Phase 3.2: Apply stereo decorrelation using frame-continuous phase
             // Uses smoothly interpolating phase offsets instead of per-frame random values
@@ -1613,6 +1682,8 @@ private:
     SpectralBuffer outputSpectrumR_;
     SpectralBuffer frozenSpectrumL_;
     SpectralBuffer frozenSpectrumR_;
+    SpectralBuffer previousInputL_;  ///< the input frame before the current one (freeze entry)
+    SpectralBuffer previousInputR_;
 
     // Per-Bin Delay Lines for Complex Values (stereo)
     // We delay real and imaginary parts instead of magnitude and phase
@@ -1665,9 +1736,13 @@ private:
 
     // Freeze State
     bool wasFrozen_ = false;
+    bool havePreviousInput_ = false;     ///< previousInputL_ / R_ hold a frame
+    bool frozenAdvancePending_ = false;  ///< frozen without a previous frame: the next one tells the advance
     float freezeCrossfade_ = 0.0f;
     static constexpr float kFreezeCrossfadeTimeMs = 75.0f;  // 50-100ms per spec
     float freezeCrossfadeIncrement_ = 0.0f;
+    std::vector<float> frozenAdvanceL_;  ///< phase each frozen bin turns by per hop (rad)
+    std::vector<float> frozenAdvanceR_;
 
     // Phase 2.2: Phase drift during freeze to prevent static resonance
     // Accumulates slowly over time when frozen to add subtle variation
