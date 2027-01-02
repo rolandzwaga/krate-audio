@@ -74,7 +74,7 @@ struct Harness {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = blockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
 
         outL.assign(static_cast<size_t>(blockSize), 0.0f);
         outR.assign(static_cast<size_t>(blockSize), 0.0f);
@@ -106,7 +106,7 @@ struct Harness {
 
     ~Harness()
     {
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 

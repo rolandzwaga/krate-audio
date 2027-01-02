@@ -73,7 +73,7 @@ struct Driver {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<Steinberg::TBool>(true));
 
         outputBus.numChannels = 2;
         outputBus.channelBuffers32 = channels;
@@ -97,7 +97,7 @@ struct Driver {
 
     ~Driver()
     {
-        proc->setActive(false);
+        proc->setActive(static_cast<Steinberg::TBool>(false));
         proc->terminate();
     }
 
