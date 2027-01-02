@@ -2017,7 +2017,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/modulation_engine.h",
-      "line": 83
+      "line": 84
     },
     {
       "name": "ModulationMatrix",

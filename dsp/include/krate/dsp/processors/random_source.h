@@ -33,8 +33,10 @@ namespace Krate::DSP {
 /// @par Output Range: [-1.0, +1.0] (bipolar)
 class RandomSource : public ModulationSource {
 public:
-    static constexpr float kMinRate = 0.1f;
-    static constexpr float kMaxRate = 50.0f;
+    /// Wide enough for every synced note value (4/1 dotted at 20 BPM: 0.014 Hz, 1/64 triplet at 300 BPM:
+    /// 120 Hz, RUI-069). The free Rate parameters of Ruinae and Disrumpo limit themselves to 0.1-50 Hz.
+    static constexpr float kMinRate = 0.005f;
+    static constexpr float kMaxRate = 200.0f;
     static constexpr float kDefaultRate = 4.0f;
     static constexpr float kMinSmoothness = 0.0f;
     static constexpr float kMaxSmoothness = 1.0f;
@@ -47,18 +49,16 @@ public:
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate;
         outputSmoother_.configure(5.0f, static_cast<float>(sampleRate));
-        phase_ = 0.0f;
-        rng_.seed(kSeed);
-        currentTarget_ = rng_.nextFloat();
-        outputSmoother_.snapTo(currentTarget_);
+        reset();
     }
 
-    /// @brief Restarts the random sequence (kSeed); the target returns to 0.
+    /// @brief Restarts the random sequence (kSeed) and draws its first target, so the source has a value from its
+    /// first period (RUI-086).
     void reset() noexcept {
         phase_ = 0.0f;
         rng_.seed(kSeed);
-        currentTarget_ = 0.0f;
-        outputSmoother_.reset();
+        currentTarget_ = Xorshift32{kFirstValueSeed}.nextFloat();
+        outputSmoother_.snapTo(currentTarget_);
     }
 
     /// @brief Process a block at control rate (more efficient than per-sample).
@@ -141,6 +141,13 @@ public:
         bpm_ = std::clamp(bpm, 1.0f, 999.0f);
     }
 
+    /// @brief The place in the current period: it steps where the phase reaches 1.
+    [[nodiscard]] double getPhase() const noexcept { return phase_; }
+
+    /// @brief Move the place in the period, e.g. onto the song position (ModulationEngine). The held value stays
+    /// until the phase next reaches 1; from 1 on that is in the next process() / processBlock().
+    void setPhase(double phase) noexcept { phase_ = phase; }
+
     // Parameter getters
     [[nodiscard]] float getRate() const noexcept { return rate_; }
     [[nodiscard]] float getSmoothness() const noexcept { return smoothness_; }
@@ -163,6 +170,8 @@ private:
     float currentTarget_ = 0.0f;
 
     static constexpr uint32_t kSeed = 98765;  ///< restored by prepare() and reset()
+    /// The value of the first period comes from a draw of its own, so every step after it is the one it always was.
+    static constexpr uint32_t kFirstValueSeed = kSeed ^ 0x9E3779B9u;
     Xorshift32 rng_{kSeed};
     OnePoleSmoother outputSmoother_;
     double sampleRate_ = 44100.0;

@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Retrigger leaves no long arpeggiator note behind** — When a bar line (Retrigger Beat) or a new key (Retrigger Note) restarted the pattern just before a Tie or Slide step, the note held for that step sounded on for several steps. It now ends at the next step.
 - **The arpeggiator's Condition lane counts its loops right at every lane speed** — At any speed but 1x, First and the ratios such as 1:2 counted wrong: at 0.5x, First was over after a single step. Patterns that use them with another lane speed play other steps now.
 - **Fast arpeggiator Slide steps leave no note hanging with large audio buffers** — When two Slide steps fell into one buffer, the second did not glide and the note of the first sounded on, also on the MIDI output and after you released the keys.
+- **Synced Sample & Hold and Random step on the beat** — With Sync on, their steps fell at a fixed but arbitrary distance from the beat, another one each time playback started. They now follow the song position, also after a jump or a loop.
+- **Sample & Hold and Random keep the tempo at long and very short note values** — 4/1 at 90 BPM stepped every 10 s instead of every 10.67 s, and 1/64 triplets above 125 BPM were too slow, as were all note values at tempos above 300 BPM.
+- **Sample & Hold and Random modulate from the start** — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step is the one it was.
 
 ## [1.3.2] - 2026-12-28
 
