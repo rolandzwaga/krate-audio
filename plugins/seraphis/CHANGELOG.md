@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Aether Breath moves the decay time and the density of the space instead of its size** — A breathing size bent the pitch of the whole reverb tail: by up to 4 semitones within a second at the default setting, and by more than an octave at high depth. The tail now stays within 10 cents of the notes that made it, and Breath no longer makes the space larger on average. Every patch with Breath above 0 sounds different.
+
 ### Fixed
 
 - **A note plays at its written pitch for every Inharmonicity** — The control raised the whole note: about 26 cents at the default setting and up to 83 at the maximum. It now stretches only the overtones, so a patch with Inharmonicity above 0 sounds lower than before, in tune with other instruments. The body now rings on the note as well, which makes notes 2 to 4 dB louder at the default settings.
 - **Inharmonicity, Gravity and Tilt follow the real pitch of each partial** — They used the partial's place in the list. On the Organ spectrum the loudest rank sounded more than a semitone above the key, and on Hollow and Shimmer the tilt and the stretch were too weak. Organ, Hollow, Shimmer, Bell, Glass and Metal sound different when one of the three is not at 0.
 - **Loading a preset under a held chord no longer clicks from its Seed** — Almost every factory preset has its own Seed, and a new one restarted all partials of the sounding notes at once. Turning the Seed control under a note clicked in the same way. Sounding notes and the reverb now run on, and the next note takes the new Seed.
+- **The reverb tail no longer pops when a preset with another Seed or Breath depth is loaded** — The space jumped to the new value in one step. It now glides there within a few seconds while the tail rings on.
+- **The reverb tail no longer carries a fine buzz** — The echo paths moved in 750 small jumps a second, which put inharmonic noise around each partial, clearest on pure sounds with a wet mix. They now glide.
 - **With Bloom up, every held note of a chord gets its bloom** — The first one to three notes took all the resonators of the space, so later notes had none, and the whole bloom vanished when the first note ended. Each of the sixteen voices now has its own share, tuned to its eight loudest partials.
 - **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level.
 

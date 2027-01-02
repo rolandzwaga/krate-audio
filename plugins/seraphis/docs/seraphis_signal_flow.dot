@@ -189,7 +189,7 @@ digraph SeraphisSignalFlow {
         aether_width -> aether_specdiff [penwidth=2, color="#6B3B9F"];
         aether_specdiff -> aether_mix [penwidth=2, color="#6B3B9F"];
 
-        aether_breath -> aether_fdn [style=dashed, color="#C88820", label="size"];
+        aether_breath -> aether_fdn [style=dashed, color="#C88820", label="decay, density"];
         aether_tide -> aether_fdn [style=dashed, color="#C88820", label="dimension"];
         aether_drift -> aether_fdn [style=dashed, color="#C88820", label="line\nlengths"];
     }

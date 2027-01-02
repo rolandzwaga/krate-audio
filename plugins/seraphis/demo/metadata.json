@@ -1251,7 +1251,7 @@
       "id": "aether.size_breath",
       "vstId": 1215,
       "title": "Aether Size Breath",
-      "description": "The depth of the slow breathing of the size of the space, 0 to 100 %, 20 % by default. Labelled Breath.",
+      "description": "The depth of the slow breathing of the space, in its decay time and density, 0 to 100 %, 20 % by default. Labelled Breath.",
       "page": "page.aether",
       "relatedParameterIds": [
         "aether.size",
