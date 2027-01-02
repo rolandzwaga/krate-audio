@@ -161,6 +161,10 @@ public:
         // (BR-046).
         spectralMorph_ = std::make_unique<SpectralMorphFilter>();
         spectralMorph_->prepare(sampleRate, rateScaledPow2(kSpectralMorphFftSizeAt44k1, sampleRate));
+        // Phases follow the morph like the magnitudes do: position 0 is OSC A, 1 is OSC B.
+        // With the filter's default (A's phases throughout) OSC B's partials sounded at
+        // OSC A's frequencies.
+        spectralMorph_->setPhaseSource(PhaseSource::Blend);
         spectralMorph_->setMorphAmount(mixPosition_);
         spectralMorph_->setSpectralShift(mixShiftSemitones_);
         morphPad_.prepare(sampleRate, spectralMorph_->getLatencySamples(), kSpectralMorphFftSizeAt44k1);
@@ -277,6 +281,7 @@ public:
         // voice, including a SpectralMorph voice still draining its delayed VCA
         // gain, keeps its state (see the filter snap below).
         if (!isActive()) {
+            startOscillators();
             resetActiveFilter();
             resetActiveDistortion();
             dcBlocker_.reset();
@@ -840,14 +845,20 @@ public:
         const OscType before = oscA_.getActiveType();
         oscA_.setType(type);
         // No stale FFT-oscillator samples cross a type change (BR-046).
-        if (oscA_.getActiveType() != before) oscAPad_.reset();
+        if (oscA_.getActiveType() != before) {
+            oscAPad_.reset();
+            if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+        }
     }
 
     /// @brief Set OSC B oscillator type (SC-004: zero allocations).
     void setOscBType(OscType type) noexcept {
         const OscType before = oscB_.getActiveType();
         oscB_.setType(type);
-        if (oscB_.getActiveType() != before) oscBPad_.reset();
+        if (oscB_.getActiveType() != before) {
+            oscBPad_.reset();
+            if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+        }
     }
 
     /// @brief Set a type-specific parameter on OSC A (068-osc-type-params FR-009).
@@ -857,11 +868,13 @@ public:
     /// by the adapter (FR-001).
     void setOscAParam(OscParam param, float value) noexcept {
         oscA_.setParam(param, value);
+        reportWaveformChange(oscAWaveforms_, param, value);
     }
 
     /// @brief Set a type-specific parameter on OSC B (068-osc-type-params FR-009).
     void setOscBParam(OscParam param, float value) noexcept {
         oscB_.setParam(param, value);
+        reportWaveformChange(oscBWaveforms_, param, value);
     }
 
     /// @brief T9.33 test seam: the seed of both oscillators' Noise slots.
@@ -870,15 +883,12 @@ public:
         oscB_.setNoiseSeedForTest(seed);
     }
 
-    /// @brief Set OSC A phase mode (Reset or Continuous).
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        oscA_.setPhaseMode(mode);
-    }
+    /// @brief Set the phase, in cycles [0, 1], at which OSC A starts a note (RUI-022).
+    /// Takes effect at the next noteOn() of a silent voice; a sounding one does not jump.
+    void setOscAStartPhase(float cycles) noexcept { oscAStartPhase_ = cycles; }
 
-    /// @brief Set OSC B phase mode (Reset or Continuous).
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        oscB_.setPhaseMode(mode);
-    }
+    /// @brief Set the phase, in cycles [0, 1], at which OSC B starts a note (RUI-022).
+    void setOscBStartPhase(float cycles) noexcept { oscBStartPhase_ = cycles; }
 
     /// @brief Set OSC A coarse tuning in semitones [-48, +48].
     void setOscATuneSemitones(float semitones) noexcept {
@@ -2043,8 +2053,40 @@ private:
     }
 
     // =========================================================================
+    // Waveform Changes for the Spectral Morph
+    // =========================================================================
+
+    /// @brief Tell the morph filter when an oscillator gets another waveform.
+    ///
+    /// The engine sets every parameter on every block, so only a changed value
+    /// counts. The listed choices are the ones that can turn the polarity of a
+    /// waveform over.
+    void reportWaveformChange(std::array<float, 4>& held, OscParam param, float value) noexcept {
+        size_t slot = 0;
+        switch (param) {
+            case OscParam::Waveform: slot = 0; break;
+            case OscParam::PDWaveform: slot = 1; break;
+            case OscParam::SyncSlaveWaveform: slot = 2; break;
+            case OscParam::SyncMode: slot = 3; break;
+            default: return;
+        }
+        if (held[slot] == value) return;
+        held[slot] = value;
+        if (spectralMorph_) spectralMorph_->sourceWaveformChanged();
+    }
+
+    // =========================================================================
     // Oscillator Frequency Helpers
     // =========================================================================
+
+    /// @brief Start both oscillators of a silent voice at their set phase (RUI-022).
+    void startOscillators() noexcept {
+        oscA_.setStartPhase(static_cast<double>(oscAStartPhase_));
+        oscB_.setStartPhase(static_cast<double>(oscBStartPhase_));
+        // The pad would play the end of the last note first. SpectralFreeze runs on, its pad too.
+        if (oscA_.getActiveType() == OscType::Additive) oscAPad_.reset();
+        if (oscB_.getActiveType() == OscType::Additive) oscBPad_.reset();
+    }
 
     /// @brief Recompute per-oscillator frequencies from noteFrequency_ and
     ///        per-osc tuning offsets (semitones + cents).
@@ -2184,10 +2226,12 @@ private:
     float oscATuneSemitones_{0.0f};
     float oscAFineCents_{0.0f};
     float oscALevel_{1.0f};
+    float oscAStartPhase_{0.0f};         ///< Phase at which OSC A starts a note, in cycles
     float oscAPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC A pitch
     float oscBTuneSemitones_{0.0f};
     float oscBFineCents_{0.0f};
     float oscBLevel_{1.0f};
+    float oscBStartPhase_{0.0f};         ///< Phase at which OSC B starts a note, in cycles
     float oscBPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC B pitch
     /// FFT size of the Additive and SpectralFreeze slots at 44.1 kHz (oscillator_adapters.h).
     static constexpr size_t kFftOscSizeAt44k1 = 1024;
@@ -2220,6 +2264,9 @@ private:
     float mixTilt_{0.0f};   // Base spectral tilt in dB/octave [-12, +12]
     float mixShiftSemitones_{0.0f};  // Spectral shift in semitones [-24, +24]
     std::unique_ptr<SpectralMorphFilter> spectralMorph_;  // Pre-allocated at prepare() (SC-004)
+    // The waveform choices of each oscillator as last set, for reportWaveformChange()
+    std::array<float, 4> oscAWaveforms_{};
+    std::array<float, 4> oscBWaveforms_{};
     /// SpectralMorph FFT size at 44.1 kHz; rateScaledPow2 of it at other rates.
     static constexpr size_t kSpectralMorphFftSizeAt44k1 = 1024;
     ReferenceLatencyPad morphPad_;  // Morph output to its 44.1 kHz latency in ms (BR-046)

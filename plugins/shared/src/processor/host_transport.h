@@ -32,7 +32,10 @@
 // - looped(): this call and the previous one both had a valid, playing position
 //   and this call's ppq is below the previous call's end ppq by more than half a
 //   sample's worth of ppq (never an exact double comparison: a ppq an ulp below
-//   the predicted end is not a loop).
+//   the predicted end is not a loop). The end is predicted with the slower of the
+//   two calls' tempos: a host need not cut its block where the tempo falls, and
+//   the position then lies below the end at the previous call's tempo although
+//   the transport ran on (Ruinae audit RUI-008).
 // - wrapOffset(), only after setFoldsAtCycleEnd(true) (default off: nothing below
 //   happens and every rule above holds unchanged): the sample of this call at
 //   which an active host cycle wraps (kCycleValid and kCycleActive). A host need
@@ -188,8 +191,9 @@ public:
     [[nodiscard]] bool looped() const noexcept
     {
         if (!ctx_.projectTimeMusicValid || !prevPositionValid_) return false;
+        const double slowest = std::min(prevTempo_, ctx_.tempoBPM);
         const double prevEnd =
-            prevPpq_ + static_cast<double>(prevSamples_) / prevSampleRate_ * (prevTempo_ / 60.0) - prevFoldPpq_;
+            prevPpq_ + static_cast<double>(prevSamples_) / prevSampleRate_ * (slowest / 60.0) - prevFoldPpq_;
         const double halfSample = 0.5 / ctx_.sampleRate * (ctx_.tempoBPM / 60.0);
         return ctx_.projectTimeMusic < prevEnd - halfSample;
     }

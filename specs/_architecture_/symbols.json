@@ -25,7 +25,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 679
+      "line": 700
     },
     {
       "name": "AdditiveOscillator",
@@ -1289,7 +1289,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 705
+      "line": 726
     },
     {
       "name": "FormantPreserver",
@@ -2177,7 +2177,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 691
+      "line": 712
     },
     {
       "name": "NoFormantPosition",
@@ -2185,7 +2185,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 710
+      "line": 731
     },
     {
       "name": "NoiseColorFilter",
@@ -2233,7 +2233,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 700
+      "line": 721
     },
     {
       "name": "NoteEntry",
@@ -2353,7 +2353,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 92
+      "line": 93
     },
     {
       "name": "OscillatorResources",
@@ -2361,7 +2361,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 73
+      "line": 74
     },
     {
       "name": "OscillatorSlot",
@@ -2577,7 +2577,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 864
+      "line": 866
     },
     {
       "name": "Piece",
@@ -2633,7 +2633,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 1208
+      "line": 1213
     },
     {
       "name": "PitchSyncGranularShifter",
@@ -3665,7 +3665,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 696
+      "line": 717
     },
     {
       "name": "SpectralFreezeOscillator",
@@ -3697,7 +3697,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
-      "line": 68
+      "line": 69
     },
     {
       "name": "SpectralShapeRecipe",
@@ -3913,7 +3913,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/sync_oscillator.h",
-      "line": 100
+      "line": 103
     },
     {
       "name": "SynthVoice",

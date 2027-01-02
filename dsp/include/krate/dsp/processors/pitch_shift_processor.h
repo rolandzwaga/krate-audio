@@ -846,7 +846,7 @@ private:
 /// achieve high-quality pitch shifting. The algorithm works by:
 /// 1. Analyzing audio into overlapping spectral frames
 /// 2. Computing instantaneous frequencies from phase differences
-/// 3. Scaling the spectrum by the pitch ratio with phase coherence
+/// 3. Shifting the region around each spectral peak to the new pitch, phase-coherent
 /// 4. Resynthesizing using overlap-add
 ///
 /// Quality is significantly higher than delay-line methods, especially
@@ -855,6 +855,8 @@ private:
 /// Sources:
 /// - Dolson, "The Phase Vocoder: A Tutorial"
 /// - Laroche & Dolson, "Improved Phase Vocoder Time-Scale Modification"
+/// - Laroche & Dolson, "New phase-vocoder techniques for pitch-shifting, harmonizing
+///   and other exotic effects" (IEEE WASPAA 1999)
 ///
 /// Rate (block-rate audit T5.7, BR-045; design 2.16 / 2.17): the frame is
 /// rateScaledPow2(kFFTSize, fs) samples, so its length in ms and its bin width
@@ -1123,8 +1125,10 @@ private:
     /// 2. Optionally extracts original spectral envelope (formant preservation)
     /// 3. Optionally detects transients and resets synthesis phases
     /// 4. Optionally performs identity phase locking (peak detection + region assignment)
-    /// 5. Resamples the spectrum at the target pitch ratio with phase accumulation
-    /// 6. Optionally applies formant correction to the shifted spectrum
+    /// 5. Locked: shifts the region of each peak as a whole and rotates it by the
+    ///    accumulated frequency shift. Basic: resamples the spectrum at the target
+    ///    pitch ratio with phase accumulation per bin
+    /// 6. Optionally applies formant correction (locked: while shifting)
     ///
     /// The analysis spectrum is borrowed read-only for the duration of this call
     /// (FR-024: no reference or pointer is retained after return).
@@ -1147,7 +1151,7 @@ private:
 
     // Phase vocoder state
     std::vector<float> prevPhase_;      // Previous frame phases
-    std::vector<float> synthPhase_;     // Accumulated synthesis phases
+    std::vector<float> synthPhase_;     // Accumulated synthesis phases (locked path: rotations per analysis bin)
     std::vector<float> magnitude_;      // Temporary magnitude storage
     std::vector<float> frequency_;      // Instantaneous frequencies
     std::vector<float> expectedPhaseInc_; // Expected phase increment per bin
@@ -1164,8 +1168,9 @@ private:
     std::array<uint16_t, kMaxPeaksCapacity> peakIndices_{};  // Analysis-domain peak bin indices
     std::size_t numPeaks_ = 0;                          // Number of detected peaks this frame
     std::array<uint16_t, kMaxBins> regionPeak_{};       // Region-peak assignment per analysis bin
+    std::array<float, kMaxPeaksCapacity> peakRotation_{};  // This frame's rotation per peak
     bool phaseLockingEnabled_ = true;                   // Phase locking toggle (default: enabled)
-    bool wasLocked_ = false;                            // Previous frame's locking state (for toggle-to-basic re-init)
+    bool wasLocked_ = false;                            // Previous frame shifted regions (for re-init of synthPhase_)
 
     // Transient detection for phase reset (FR-012, FR-013)
     SpectralTransientDetector transientDetector_;       // Spectral flux onset detector

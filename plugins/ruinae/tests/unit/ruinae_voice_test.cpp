@@ -20,6 +20,7 @@
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -930,10 +932,7 @@ TEST_CASE("RuinaeVoice: distortion type switch no allocation no clicks (AS-5.3)"
 
     // No NaN/Inf in any output
     auto checkNoNaN = [](const std::vector<float>& buf) {
-        for (float s : buf) {
-            if (detail::isNaN(s) || detail::isInf(s)) return false;
-        }
-        return true;
+        return std::ranges::all_of(buf, [](float s) { return !detail::isNaN(s) && !detail::isInf(s); });
     };
     REQUIRE(checkNoNaN(postChaos));
     REQUIRE(checkNoNaN(postWavefold));
@@ -2829,7 +2828,7 @@ std::vector<double> spectralDistMeanPsd(const std::vector<float>& x, size_t n) {
     size_t frames = 0;
     for (size_t start = 0; start + n <= x.size(); start += n / 2) {
         for (size_t i = 0; i < n; ++i) {
-            const double w = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i) /
+            const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) /
                                                    static_cast<double>(n));
             frame[i] = x[start + i] * static_cast<float>(w);
         }
@@ -2866,7 +2865,7 @@ std::vector<float> renderSpectralDistNoise(float mix, size_t numSamples) {
 TEST_CASE("RuinaeVoice: spectral distortion at mix 0.5 has no comb",
           "[ruinae-voice][distortion]") {
     constexpr size_t kFft = 4096;
-    constexpr size_t kLen = 44100 * 20;
+    constexpr size_t kLen = size_t{44100} * 20;
     const auto psdRef = spectralDistMeanPsd(renderSpectralDistNoise(1.0f, kLen), kFft);
     const auto psdMix = spectralDistMeanPsd(renderSpectralDistNoise(0.5f, kLen), kFft);
 
@@ -3419,9 +3418,9 @@ double bandDistanceDb(const std::vector<double>& a, const std::vector<double>& b
 double toneMagnitude(const std::vector<float>& x, double fs, size_t from, size_t len, double hz) {
     double re = 0.0;
     double im = 0.0;
-    const double w = 2.0 * 3.14159265358979 * hz / fs;
+    const double w = 2.0 * std::numbers::pi * hz / fs;
     for (size_t i = 0; i < len; ++i) {
-        const double win = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i)
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i)
                                                 / static_cast<double>(len - 1));
         const double v = static_cast<double>(x[from + i]) * win;
         re += v * std::cos(w * static_cast<double>(i));
@@ -3500,9 +3499,10 @@ double toneArrivalMs(const std::vector<float>& x, double fs, size_t from, double
     const size_t win = samplesOf(4.0, fs);
     const size_t hop = std::max<size_t>(1, samplesOf(0.05, fs));
     const double steady = toneMagnitude(x, fs, from + samplesOf(150.0, fs), win, hz);
-    for (size_t t = from - win / 2; t + win < from + samplesOf(150.0, fs); t += hop) {
+    const size_t halfWin = win / 2;
+    for (size_t t = from - halfWin; t + win < from + samplesOf(150.0, fs); t += hop) {
         if (toneMagnitude(x, fs, t, win, hz) >= 0.5 * steady) {
-            return msOf(static_cast<double>(t + win / 2) - static_cast<double>(from), fs);
+            return msOf(static_cast<double>(t + halfWin) - static_cast<double>(from), fs);
         }
     }
     return -1.0;
@@ -3538,6 +3538,7 @@ TEST_CASE("RuinaeVoice: SpectralMorph onset equal in ms at every rate",
         // The amp envelope's first 5 ms on the output timeline, as the gain the
         // 5 ms attack applies over the instant one, 1 ms per window.
         std::vector<double> gains;
+        gains.reserve(5);
         for (int k = 0; k < 5; ++k) {
             gains.push_back(gainDb(attack.out, instant.out,
                                    samplesOf(kLatencyMs + static_cast<double>(k), fs), samplesOf(1.0, fs)));
@@ -3682,6 +3683,87 @@ TEST_CASE("RuinaeVoice: FFT oscillator latency equal in ms at every rate",
             INFO("new pitch at half level " << arrivalMs << " ms after the step, "
                  << refArrivalMs << " ms at 44.1k");
             CHECK(std::abs(arrivalMs - refArrivalMs) <= 1.0);
+        }
+    }
+}
+
+// =============================================================================
+// RUI-020: the OSC B end of a Spectral Morph plays OSC B
+// =============================================================================
+// The frame-to-frame phase advance of a bin sets the frequency it sounds at, so OSC B's
+// bins have to carry OSC B's phases there (J. Laroche, M. Dolson, "New phase-vocoder
+// techniques for pitch-shifting, harmonizing and other exotic effects", IEEE WASPAA 1999,
+// section 3.1). The OSC A end is the same claim for OSC A.
+TEST_CASE("RuinaeVoice: Spectral Morph at the OSC B end plays OSC B", "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr float kNoteHz = 220.0f;  // A3
+    constexpr float kOscBSemitones = 7.0f;
+    for (const float mix : {0.0f, 1.0f}) {
+        auto voice = std::make_unique<RuinaeVoice>();
+        voice->prepare(kRate, 512);
+        voice->setOscAType(OscType::PolyBLEP);
+        voice->setOscBType(OscType::PolyBLEP);
+        voice->setOscAParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBParam(OscParam::Waveform, static_cast<float>(OscWaveform::Sawtooth));
+        voice->setOscBTuneSemitones(kOscBSemitones);
+        voice->setFilterCutoff(20000.0f);
+        voice->setMixMode(MixMode::SpectralMorph);
+        voice->setMixPosition(mix);
+        voice->getAmpEnvelope().setAttack(0.1f);
+        voice->getAmpEnvelope().setSustain(1.0f);
+        voice->noteOn(kNoteHz, 1.0f);
+        const auto out = processNSamples(*voice, static_cast<size_t>(3.0 * kRate));
+
+        const double f0 = static_cast<double>(kNoteHz) *
+                          (mix > 0.5f ? std::pow(2.0, static_cast<double>(kOscBSemitones) / 12.0) : 1.0);
+        std::vector<double> partials;
+        for (int h = 1; h * f0 < 0.5 * kRate; ++h) partials.push_back(h * f0);
+        const auto spectrum = TestUtils::toneSpectrumOfEnd(out, kRate);
+        const double share = spectrum.shareNear(partials, 3.5);
+        INFO("mix " << mix << ": " << 100.0 * share << " % of the energy on the partials of " << f0
+                    << " Hz, strongest line " << spectrum.strongestHz() << " Hz");
+        REQUIRE(computeRMS(out.data() + out.size() - 65536, 65536) > 0.01f);
+        CHECK(share >= 0.95);
+    }
+}
+
+// A saw and a square at one pitch are in antiphase and the morph blends them with one of the
+// two turned over. That has to end when the waveform changes under a held note: the voice then
+// sounds like one that had the new waveform from the start, and the OSC B end is OSC B itself.
+TEST_CASE("RuinaeVoice: Spectral Morph follows a waveform change under a held note",
+          "[ruinae-voice][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr auto kSaw = static_cast<float>(OscWaveform::Sawtooth);
+    constexpr auto kSquare = static_cast<float>(OscWaveform::Square);
+    const auto samples = static_cast<size_t>(0.5 * kRate);
+    for (const float note : {55.0f, 220.0f}) {
+        for (const float mix : {0.25f, 0.5f, 1.0f}) {
+            // OSC B is a saw throughout in the first voice, from half a second on in the second
+            std::array<std::vector<float>, 2> outs;
+            for (size_t v = 0; v < outs.size(); ++v) {
+                auto voice = std::make_unique<RuinaeVoice>();
+                voice->prepare(kRate, 512);
+                voice->setOscAType(OscType::PolyBLEP);
+                voice->setOscBType(OscType::PolyBLEP);
+                voice->setOscAParam(OscParam::Waveform, kSaw);
+                voice->setOscBParam(OscParam::Waveform, v == 0 ? kSaw : kSquare);
+                voice->setFilterCutoff(20000.0f);
+                voice->setMixMode(MixMode::SpectralMorph);
+                voice->setMixPosition(mix);
+                voice->getAmpEnvelope().setSustain(1.0f);
+                voice->noteOn(note, 1.0f);
+                (void)processNSamples(*voice, samples);
+                voice->setOscBParam(OscParam::Waveform, kSaw);
+                (void)processNSamples(*voice, samples);
+                outs[v] = processNSamples(*voice, samples);
+            }
+            std::vector<float> difference(samples);
+            for (size_t i = 0; i < samples; ++i) difference[i] = outs[1][i] - outs[0][i];
+            const float level = computeRMS(outs[0].data(), samples);
+            const float residual = computeRMS(difference.data(), samples);
+            INFO(note << " Hz, mix " << mix << ": residual " << residual << " against a level of " << level);
+            REQUIRE(level > 0.01f);
+            CHECK(residual < 0.001f * level);
         }
     }
 }

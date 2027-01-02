@@ -531,11 +531,9 @@ void Controller::syncWindow(EditorWindows::Window& window) {
         int numSteps = paramInt(kTranceGateNumStepsId, 30.0, 2.0, 2, 32);
         views.arp.stepPatternEditor->setNumSteps(numSteps);
         bool eucEnabled = paramNorm(kTranceGateEuclideanEnabledId) >= 0.5;
-        views.arp.stepPatternEditor->setEuclideanEnabled(eucEnabled);
         int eucHits = paramInt(kTranceGateEuclideanHitsId, 32.0, 0.0, 0, 32);
-        views.arp.stepPatternEditor->setEuclideanHits(eucHits);
         int eucRot = paramInt(kTranceGateEuclideanRotationId, 31.0, 0.0, 0, 31);
-        views.arp.stepPatternEditor->setEuclideanRotation(eucRot);
+        views.arp.stepPatternEditor->setEuclideanState(eucEnabled, eucHits, eucRot);
         views.arp.stepPatternEditor->setPhaseOffset(
             static_cast<float>(paramNorm(kTranceGatePhaseOffsetId)));
 

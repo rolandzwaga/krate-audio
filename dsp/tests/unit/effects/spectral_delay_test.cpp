@@ -20,6 +20,7 @@
 
 #include <allocation_detector.h>
 #include <octave_band_energy.h>
+#include <tone_spectrum.h>
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,7 @@
 #include <cstdio>
 #include <functional>
 #include <numeric>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -4497,6 +4499,135 @@ TEST_CASE("SpectralDelay frame fits the 192 kHz / 64 block share of Ruinae's bud
     CHECK(n == 4096);
     CHECK(defaultWorst <= kSpectralShareUs192k64);
     CHECK(featureWorst <= kSpectralShareUs192k64);
+}
+
+// =============================================================================
+// RUI-019: Freeze holds the pitch of the sound
+// =============================================================================
+// A frame repeated unchanged at every hop is periodic in the hop: it can only sound at
+// multiples of sample rate / hop (86.1 Hz at 1024 points), whatever was frozen. Between
+// two frames the phase of a partial has to advance by its frequency times the hop
+// (J. Laroche, M. Dolson, "New phase-vocoder techniques for pitch-shifting, harmonizing
+// and other exotic effects", IEEE WASPAA 1999, sections 3.1 and 3.5).
+TEST_CASE("SpectralDelay freeze holds the pitch of the frozen sound",
+          "[effects][spectral-delay][freeze][.][parked]") {
+    constexpr double kRate = 44100.0;
+    constexpr std::size_t kBlock = 512;
+    constexpr auto kSecond = static_cast<std::size_t>(kRate);
+    const auto ctx = makeTestContext(kRate);
+    for (const std::size_t fftSize : {std::size_t{1024}, std::size_t{2048}, std::size_t{4096}}) {
+        for (const double hz : {220.0, 440.0, 1000.0}) {
+            SpectralDelay delay;
+            delay.setFFTSize(fftSize);
+            delay.prepare(kRate, kBlock);
+            delay.setBaseDelayMs(100.0f);
+            delay.setSpreadMs(0.0f);
+            delay.setFeedback(0.0f);
+            delay.setDiffusion(0.0f);
+            delay.setStereoWidth(0.0f);
+            delay.setDryWetMix(1.0f);
+            delay.snapParameters();
+            REQUIRE(delay.getFFTSize() == fftSize);
+
+            // The tone plays for 1 s, Freeze goes on, and the tone stops 0.2 s later: what
+            // sounds at the end is the held spectrum, not the input.
+            std::vector<float> left(4 * kSecond, 0.0f);
+            const double step = 2.0 * 3.14159265358979323846 * hz / kRate;
+            for (std::size_t i = 0; i < kSecond + kSecond / 5; ++i) {
+                left[i] = static_cast<float>(0.3 * std::sin(step * static_cast<double>(i)));
+            }
+            std::vector<float> right = left;
+            for (std::size_t pos = 0; pos < left.size(); pos += kBlock) {
+                if (pos >= kSecond && !delay.isFreezeEnabled()) delay.setFreezeEnabled(true);
+                delay.process(left.data() + pos, right.data() + pos, std::min(kBlock, left.size() - pos), ctx);
+            }
+
+            for (const auto* channel : {&left, &right}) {
+                const auto spectrum = TestUtils::toneSpectrumOfEnd(*channel, kRate);
+                const double share = spectrum.shareNear(std::array{hz}, 3.5);
+                const float rms = calculateRMS(channel->data() + channel->size() - 65536, 65536);
+                INFO("FFT " << fftSize << ", " << hz << " Hz, " << (channel == &left ? "left" : "right") << ": "
+                            << 100.0 * share << " % of the held energy at the tone, strongest line "
+                            << spectrum.strongestHz() << " Hz, RMS " << rms);
+                CHECK(share >= 0.90);
+                CHECK(rms > 0.05f);  // the tone's own RMS is 0.212: something has to be held
+            }
+        }
+    }
+}
+
+// The first frame after the spectral state was cleared has no frame before it, so nothing
+// says how far its partials turn per hop: taken as the turn, its phase alone holds each of
+// them anywhere within sample rate / hop of its pitch. Freeze is on in every section while
+// the state is cleared and the tone plays on.
+TEST_CASE("SpectralDelay freeze holds the pitch when its state is cleared with Freeze on",
+          "[effects][spectral-delay][freeze][.][parked]") {
+    constexpr double kRate = 44100.0;
+    constexpr std::size_t kBlock = 512;
+    constexpr auto kSecond = static_cast<std::size_t>(kRate);
+    const auto ctx = makeTestContext(kRate);
+
+    // 1 s of the tone with Freeze on, @p clear, 1 s more of it, then 2 s of silence: what
+    // sounds at the end was frozen after the clear
+    const auto check = [&](std::size_t sizeBefore, std::size_t sizeAfter, double hz, auto clear) {
+        SpectralDelay delay;
+        delay.setFFTSize(sizeBefore);
+        delay.prepare(kRate, kBlock);
+        delay.setBaseDelayMs(100.0f);
+        delay.setSpreadMs(0.0f);
+        delay.setFeedback(0.0f);
+        delay.setDiffusion(0.0f);
+        delay.setStereoWidth(0.0f);
+        delay.setDryWetMix(1.0f);
+        delay.setFreezeEnabled(true);
+        delay.snapParameters();
+
+        std::vector<float> left(4 * kSecond, 0.0f);
+        const double step = 2.0 * 3.14159265358979323846 * hz / kRate;
+        for (std::size_t i = 0; i < 2 * kSecond; ++i) {
+            left[i] = static_cast<float>(0.3 * std::sin(step * static_cast<double>(i)));
+        }
+        std::vector<float> right = left;
+        bool cleared = false;
+        for (std::size_t pos = 0; pos < left.size(); pos += kBlock) {
+            if (pos >= kSecond && !cleared) {
+                clear(delay);
+                cleared = true;
+            }
+            delay.process(left.data() + pos, right.data() + pos, std::min(kBlock, left.size() - pos), ctx);
+        }
+        REQUIRE(delay.getFFTSize() == sizeAfter);
+
+        for (const auto* channel : {&left, &right}) {
+            const auto spectrum = TestUtils::toneSpectrumOfEnd(*channel, kRate);
+            const double share = spectrum.shareNear(std::array{hz}, 3.5);
+            const float rms = calculateRMS(channel->data() + channel->size() - 65536, 65536);
+            INFO("FFT " << sizeBefore << " to " << sizeAfter << ", " << hz << " Hz, "
+                        << (channel == &left ? "left" : "right") << ": " << 100.0 * share
+                        << " % of the held energy at the tone, strongest line " << spectrum.strongestHz()
+                        << " Hz, RMS " << rms);
+            CHECK(share >= 0.90);
+            CHECK(rms > 0.05f);  // the tone's own RMS is 0.212: something has to be held
+        }
+    };
+
+    for (const double hz : {220.0, 440.0, 1000.0}) {
+        SECTION("Freeze on from the first sample, " + std::to_string(static_cast<int>(hz)) + " Hz") {
+            check(1024, 1024, hz, [](SpectralDelay&) {});
+        }
+        SECTION("reset(), " + std::to_string(static_cast<int>(hz)) + " Hz") {
+            check(1024, 1024, hz, [](SpectralDelay& d) { d.reset(); });
+        }
+        SECTION("prepare(), " + std::to_string(static_cast<int>(hz)) + " Hz") {
+            check(1024, 1024, hz, [](SpectralDelay& d) { d.prepare(kRate, kBlock); });
+        }
+        SECTION("FFT size switch, " + std::to_string(static_cast<int>(hz)) + " Hz") {
+            for (const auto& [before, after] : {std::pair<std::size_t, std::size_t>{1024, 2048},
+                                                std::pair<std::size_t, std::size_t>{4096, 1024}}) {
+                check(before, after, hz, [after](SpectralDelay& d) { d.setFFTSize(after); });
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

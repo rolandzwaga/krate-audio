@@ -582,9 +582,13 @@ inline Steinberg::tresult formatOscParam(
             UString(string, 128).fromAscii(text);
             return kResultOk;
         }
-        case kOscLevelOffset:
-        case kOscPhaseOffset: {
+        case kOscLevelOffset: {
             snprintf(text, sizeof(text), "%.0f%%", value * 100.0);
+            UString(string, 128).fromAscii(text);
+            return kResultOk;
+        }
+        case kOscPhaseOffset: {
+            snprintf(text, sizeof(text), "%.0f deg", value * 360.0);
             UString(string, 128).fromAscii(text);
             return kResultOk;
         }

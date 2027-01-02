@@ -259,7 +259,10 @@ public:
         }
 
         const float sampleRateF = static_cast<float>(sampleRate_);
-        const float voiceScale = 1.0f / static_cast<float>(voices_);
+        // The taps read different delays, so they add in power: 1/sqrt(voices) keeps the wet level. Inside the
+        // feedback loop they can add in phase, so there 1/voices keeps the loop gain at the feedback amount.
+        const float feedbackScale = 1.0f / static_cast<float>(voices_);
+        const float wetScale = std::sqrt(feedbackScale);
 
         for (size_t i = 0; i < numSamples; ++i) {
             // Smooth parameters
@@ -310,10 +313,10 @@ public:
                 const float safeDelay = std::max(delaySamples, 1.0f);
                 wetSumL += delayL_.readCubic(safeDelay);
             }
-            const float wetL = wetSumL * voiceScale;
+            const float wetL = wetSumL * wetScale;
 
             left[i] = (1.0f - smoothedMix) * dryL + smoothedMix * wetL;
-            feedbackStateL_ = detail::flushDenormal(wetL);
+            feedbackStateL_ = detail::flushDenormal(wetSumL * feedbackScale);
 
             // ---- Right channel ----
             float dryR = right[i];
@@ -332,10 +335,10 @@ public:
                 const float safeDelay = std::max(delaySamples, 1.0f);
                 wetSumR += delayR_.readCubic(safeDelay);
             }
-            const float wetR = wetSumR * voiceScale;
+            const float wetR = wetSumR * wetScale;
 
             right[i] = (1.0f - smoothedMix) * dryR + smoothedMix * wetR;
-            feedbackStateR_ = detail::flushDenormal(wetR);
+            feedbackStateR_ = detail::flushDenormal(wetSumR * feedbackScale);
         }
     }
 
@@ -348,13 +351,15 @@ private:
     }
 
     /// Voice v is offset by v/voices of a cycle; the right channel adds the
-    /// stereo spread on top.
+    /// stereo spread on top, scaled to the distance between two voices: 180
+    /// degrees puts the right taps halfway between the left ones. Unscaled, a
+    /// spread of a multiple of 360/voices only permuted the left taps (mono).
     void updateVoicePhaseOffsets() noexcept {
         const float voiceStepDeg = 360.0f / static_cast<float>(voices_);
         for (int v = 0; v < kMaxVoices; ++v) {
             const float voiceDeg = static_cast<float>(v) * voiceStepDeg;
             lfoL_[static_cast<size_t>(v)].setPhaseOffset(voiceDeg);
-            lfoR_[static_cast<size_t>(v)].setPhaseOffset(stereoSpread_ + voiceDeg);
+            lfoR_[static_cast<size_t>(v)].setPhaseOffset(stereoSpread_ / static_cast<float>(voices_) + voiceDeg);
         }
     }
 

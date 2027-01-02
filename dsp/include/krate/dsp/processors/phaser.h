@@ -500,7 +500,7 @@ public:
         // Set allpass filter frequencies. Every stage is swept to the same
         // frequency, so the coefficient -- which costs a std::tan -- is derived
         // once and shared rather than recomputed per stage.
-        const float coeff = OnePoleAllpass::coeffFromFrequency(sweepFreq, sampleRate_);
+        const float coeff = stageCoefficient(sweepFreq, sampleRate_);
         for (int i = 0; i < numStages_; ++i) {
             stagesL_[static_cast<size_t>(i)].setCoefficient(coeff);
         }
@@ -585,7 +585,7 @@ public:
                 feedbackHistoryL_.fill(0.0f);
             }
 
-            const float coeffL = OnePoleAllpass::coeffFromFrequency(sweepFreqL, sampleRate_);
+            const float coeffL = stageCoefficient(sweepFreqL, sampleRate_);
             for (int s = 0; s < numStages_; ++s) {
                 stagesL_[static_cast<size_t>(s)].setCoefficient(coeffL);
             }
@@ -609,7 +609,7 @@ public:
                 feedbackHistoryR_.fill(0.0f);
             }
 
-            const float coeffR = OnePoleAllpass::coeffFromFrequency(sweepFreqR, sampleRate_);
+            const float coeffR = stageCoefficient(sweepFreqR, sampleRate_);
             for (int s = 0; s < numStages_; ++s) {
                 stagesR_[static_cast<size_t>(s)].setCoefficient(coeffR);
             }
@@ -633,6 +633,17 @@ private:
     // =========================================================================
     // Internal Helpers
     // =========================================================================
+
+    /// @brief The coefficient at which a stage breaks (-90 degrees) at @p hz (RUI-021).
+    ///
+    /// A stage runs y[n] = a x[n] + x[n-1] - a y[n-1], so H(z) = (a + z^-1) / (1 + a z^-1).
+    /// Its phase is -90 degrees at hz for a = (t - 1) / (t + 1), t = tan(pi hz / fs) (J. O.
+    /// Smith, "Physical Audio Signal Processing", "Phasing with First-Order Allpass Filters").
+    /// OnePoleAllpass::coeffFromFrequency returns the negative, which breaks at fs / 2 - hz;
+    /// the waveguide and Karplus-Strong dispersion filters are tuned around that sign.
+    [[nodiscard]] static float stageCoefficient(float hz, double sampleRate) noexcept {
+        return -OnePoleAllpass::coeffFromFrequency(hz, sampleRate);
+    }
 
     /// Feedback history length per channel (a power of two): holds the
     /// 1 / 44100 s feedback delay up to 14 x 44.1 kHz.

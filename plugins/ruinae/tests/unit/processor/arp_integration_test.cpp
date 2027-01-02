@@ -4705,4 +4705,108 @@ TEST_CASE("ArpIntegration_RetriggerBeat_WithoutPpq_StillWalksThePattern",
     }
 }
 
+// =============================================================================
+// RUI-008: a falling host tempo is not a transport loop
+// =============================================================================
+// The host gives the tempo of a block's first sample only. When the tempo falls
+// inside the block, the next block starts earlier than that tempo predicts. The
+// arp took that for a loop: it restarted the pattern and fired a step at once.
+TEST_CASE("Ruinae_Arp_TempoDropDoesNotRestartThePattern", "[arp][integration]") {
+    struct ArpNote {
+        int pitch;
+        double ppq;  ///< the host's true position at the note's sample
+    };
+    static constexpr double kFs = 44100.0;
+
+    ArpIntegrationFixture f;
+    ArpTestEventList out;
+    f.data.outputEvents = &out;
+
+    // The arp on 1/8 steps, Up over 60 64 67, from the transport's start at ppq 0.
+    // `tempoAt` and `ppqAt` are the host's tempo and position at a sample.
+    auto play = [&](const auto& tempoAt, const auto& ppqAt, size_t blocks) {
+        f.setTransportPlaying(false);
+        ArpTestParamChanges params;
+        params.addChange(Ruinae::kArpOperatingModeId, 1.0 / 3.0);  // MIDI
+        params.addChange(Ruinae::kArpModeId, 0.0);                 // Up
+        params.addChange(Ruinae::kArpTempoSyncId, 1.0);
+        params.addChange(Ruinae::kArpNoteValueId,
+                         10.0 / static_cast<double>(Krate::DSP::kNoteValueDropdownCount - 1));  // 1/8
+        params.addChange(Ruinae::kArpMidiOutId, 1.0);
+        f.processBlockWithParams(params);
+        out.clear();
+
+        f.setTransportPlaying(true);
+        f.processContext.state |= Steinberg::Vst::ProcessContext::kProjectTimeMusicValid;
+        f.events.addNoteOn(60, 0.8f);
+        f.events.addNoteOn(64, 0.8f);
+        f.events.addNoteOn(67, 0.8f);
+        std::vector<ArpNote> notes;
+        for (size_t b = 0; b < blocks; ++b) {
+            const double start = static_cast<double>(b * ArpIntegrationFixture::kBlockSize);
+            f.processContext.tempo = tempoAt(start);
+            f.processContext.projectTimeMusic = ppqAt(start);
+            f.processContext.projectTimeSamples = static_cast<Steinberg::int64>(b * ArpIntegrationFixture::kBlockSize);
+            f.processBlock();
+            f.clearEvents();
+            for (Steinberg::int32 i = 0; i < out.getEventCount(); ++i) {
+                Steinberg::Vst::Event e{};
+                if (out.getEvent(i, e) != Steinberg::kResultTrue) continue;
+                if (e.type == Steinberg::Vst::Event::kNoteOnEvent && e.noteOn.velocity > 0.0f)
+                    notes.push_back({.pitch = e.noteOn.pitch, .ppq = ppqAt(start + e.sampleOffset)});
+            }
+            out.clear();
+        }
+        return notes;
+    };
+
+    // One note per 1/8 of the host's grid, in the Up order, and nothing else.
+    auto checkPattern = [](const std::vector<ArpNote>& notes, double endPpq) {
+        constexpr std::array<int, 3> kUp{60, 64, 67};
+        constexpr double kStepQuarters = 0.5;
+        std::string text;
+        for (const ArpNote& n : notes) text += std::to_string(n.pitch) + "@" + std::to_string(n.ppq) + " ";
+        INFO("NoteOns: " << text);
+        CHECK(notes.size() == static_cast<size_t>(endPpq / kStepQuarters) + 1);
+        size_t offGrid = 0;
+        size_t wrongPitch = 0;
+        for (size_t i = 0; i < notes.size(); ++i) {
+            const double grid = std::round(notes[i].ppq / kStepQuarters) * kStepQuarters;
+            if (std::abs(notes[i].ppq - grid) > 0.002) ++offGrid;  // 1 ms at 120 BPM
+            if (notes[i].pitch != kUp[i % 3]) ++wrongPitch;
+        }
+        CHECK(offGrid == 0);
+        CHECK(wrongPitch == 0);
+    };
+
+    SECTION("120 to 90 BPM in mid-block and mid-step") {
+        // Block 30 starts at sample 15360: ppq 0.708 at the drop, between the steps at 0.5 and 1.0.
+        static constexpr double kDrop = 30.0 * 512.0 + 256.0;
+        auto tempoAt = [](double s) { return s < kDrop ? 120.0 : 90.0; };
+        auto ppqAt = [](double s) {
+            return (std::min(s, kDrop) * 120.0 + std::max(s - kDrop, 0.0) * 90.0) / kFs / 60.0;
+        };
+        constexpr size_t kBlocks = 250;  // 2.9 s
+        checkPattern(play(tempoAt, ppqAt, kBlocks), ppqAt(static_cast<double>(kBlocks * 512 - 1)));
+    }
+
+    SECTION("a ritardando from 120 to 60 BPM over 4 beats") {
+        static constexpr double kRampStart = 30000.0;
+        static constexpr double kRampSamples = 4.0 * 60.0 / 90.0 * kFs;  // 4 beats at a mean of 90 BPM
+        static constexpr double kFallPerSample = 60.0 / kRampSamples;
+        auto tempoAt = [](double s) {
+            return 120.0 - kFallPerSample * std::clamp(s - kRampStart, 0.0, kRampSamples);
+        };
+        auto ppqAt = [](double s) {
+            const double ramp = std::clamp(s - kRampStart, 0.0, kRampSamples);
+            const double beatSamples = std::min(s, kRampStart) * 120.0 + ramp * 120.0
+                                       - 0.5 * kFallPerSample * ramp * ramp
+                                       + std::max(s - kRampStart - kRampSamples, 0.0) * 60.0;
+            return beatSamples / kFs / 60.0;
+        };
+        constexpr size_t kBlocks = 430;  // 5 s
+        checkPattern(play(tempoAt, ppqAt, kBlocks), ppqAt(static_cast<double>(kBlocks * 512 - 1)));
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

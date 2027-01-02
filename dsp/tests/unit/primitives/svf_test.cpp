@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdint>
 #include <random>
 #include <string>
 #include <vector>
@@ -2443,6 +2445,265 @@ TEST_CASE("SVF_MixFollowsTargetResonanceInEveryOrder", "[primitives][svf]") {
                                + ", expected " + std::to_string(expected[firstMismatch]) + ")"
                          : std::string{}));
             CHECK(firstMismatch == kImpulseSamples);
+        }
+    }
+}
+
+// ==============================================================================
+// RUI-011 / RUI-075: the shelves and the bell against their published form
+// ==============================================================================
+// Julius O. Smith III, "Digital State-Variable Filters", CCRMA, Stanford
+// (https://ccrma.stanford.edu/~jos/svf/svf.pdf), Table 1, with A = 10^(dB/40):
+//   low shelf   g / sqrt(A), k = 1/Q,     output = in + k(A-1) band + (A^2-1) low
+//   high shelf  g * sqrt(A), k = 1/Q,     output = A^2 in + k(1-A)A band + (1-A^2) low
+//   bell        g,           k = 1/(QA),  output = in + k(A^2-1) band
+// The g scale keeps the half-gain point of a shelf at the cutoff, and the bell's k
+// makes the cut curve the mirror image of the boost curve.
+// ==============================================================================
+
+namespace {
+
+constexpr double kShelfTestRate = 48000.0;
+constexpr double kShelfTestCutoff = 1000.0;
+constexpr int kShelfTestPoints = 25;      // 62.5 Hz to 16 kHz in third octaves
+constexpr int kShelfTestCutoffIndex = 12;  // the point at 1 kHz
+
+double shelfTestHz(int point) {
+    return 62.5 * std::pow(2.0, static_cast<double>(point) / 3.0);
+}
+
+/// Gain in dB of the published form at `hz`, bilinear with the cutoff prewarped.
+double publishedGainDb(SVFMode mode, double gainDb, double q, double hz) {
+    constexpr double pi = 3.14159265358979323846;
+    const double A = std::pow(10.0, gainDb / 40.0);
+    double g = std::tan(pi * kShelfTestCutoff / kShelfTestRate);
+    double k = 1.0 / q;
+    if (mode == SVFMode::LowShelf) g /= std::sqrt(A);
+    if (mode == SVFMode::HighShelf) g *= std::sqrt(A);
+    if (mode == SVFMode::Peak) k /= A;
+    const std::complex<double> s(0.0, std::tan(pi * hz / kShelfTestRate) / g);
+    const std::complex<double> low = 1.0 / (s * s + k * s + 1.0);
+    const std::complex<double> band = s * low;
+    std::complex<double> out(1.0, 0.0);
+    if (mode == SVFMode::LowShelf) out = 1.0 + k * (A - 1.0) * band + (A * A - 1.0) * low;
+    if (mode == SVFMode::HighShelf) out = A * A + k * (1.0 - A) * A * band + (1.0 - A * A) * low;
+    if (mode == SVFMode::Peak) out = 1.0 + k * (A * A - 1.0) * band;
+    return 20.0 * std::log10(std::abs(out));
+}
+
+/// Gain in dB of the settled filter `f` (a copy) for a sine of amplitude 0.01 at `hz`:
+/// Hann-windowed quadrature of output over input.
+double settledSineGainDb(SVF f, double hz) {
+    constexpr int kSettle = 4800;
+    constexpr int kWindow = 9600;
+    const double w = 2.0 * 3.14159265358979323846 * hz / kShelfTestRate;
+    std::complex<double> in(0.0, 0.0);
+    std::complex<double> out(0.0, 0.0);
+    for (int i = 0; i < kSettle + kWindow; ++i) {
+        const double phase = w * static_cast<double>(i);
+        const auto x = static_cast<float>(0.01 * std::sin(phase));
+        const auto y = static_cast<double>(f.process(x));
+        if (i < kSettle) continue;
+        const double hann = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846
+                                                 * static_cast<double>(i - kSettle) / kWindow);
+        const std::complex<double> probe(hann * std::cos(phase), -hann * std::sin(phase));
+        in += static_cast<double>(x) * probe;
+        out += y * probe;
+    }
+    return 20.0 * std::log10(std::max(std::abs(out) / std::abs(in), 1e-9));
+}
+
+/// The ways a filter reaches one setting: every setter that can change the curve is
+/// once the last one, with smoothing off and on.
+enum class SvfArm : uint8_t { Off, OffModeLast, OffBeforePrepare, OnSnap, OnSnapCutoffLast, OnGainRamped, OnModeRamped };
+
+struct SvfArmName {
+    SvfArm arm;
+    const char* name;
+};
+
+constexpr std::array<SvfArmName, 7> kSvfArms{{
+    {SvfArm::Off, "smoothing off, setGain last"},
+    {SvfArm::OffModeLast, "smoothing off, setMode last"},
+    {SvfArm::OffBeforePrepare, "smoothing off, setters before prepare"},
+    {SvfArm::OnSnap, "smoothing on, setGain last, snapToTarget"},
+    {SvfArm::OnSnapCutoffLast, "smoothing on, setCutoff last, snapToTarget"},
+    {SvfArm::OnGainRamped, "smoothing on, setGain ramped in"},
+    {SvfArm::OnModeRamped, "smoothing on, setMode ramped in"},
+}};
+
+SVF configuredSvf(SvfArm arm, SVFMode mode, float gainDb, float q) {
+    constexpr auto kCutoff = static_cast<float>(kShelfTestCutoff);
+    SVF f;
+    const auto settle = [&f] {
+        for (int i = 0; i < 9600; ++i) (void)f.process(0.0f);  // 200 ms of silence: only the coefficients move
+    };
+    if (arm == SvfArm::OffBeforePrepare) {
+        f.setMode(mode);
+        f.setGain(gainDb);
+        f.setResonance(q);
+        f.setCutoff(kCutoff);
+        f.prepare(kShelfTestRate);
+        return f;
+    }
+    f.prepare(kShelfTestRate);
+    if (arm != SvfArm::Off && arm != SvfArm::OffModeLast) f.enableSmoothing(true);
+    switch (arm) {
+        case SvfArm::Off:
+        case SvfArm::OnSnap:
+            f.setCutoff(kCutoff);
+            f.setResonance(q);
+            f.setMode(mode);
+            f.setGain(gainDb);
+            break;
+        case SvfArm::OffModeLast:
+            f.setGain(gainDb);
+            f.setCutoff(kCutoff);
+            f.setResonance(q);
+            f.setMode(mode);
+            break;
+        case SvfArm::OnSnapCutoffLast:
+            f.setMode(mode);
+            f.setGain(gainDb);
+            f.setResonance(q);
+            f.setCutoff(kCutoff);
+            break;
+        case SvfArm::OnGainRamped:
+            f.setCutoff(kCutoff);
+            f.setResonance(q);
+            f.setMode(mode);
+            f.snapToTarget();
+            settle();
+            f.setGain(gainDb);
+            settle();
+            return f;
+        case SvfArm::OnModeRamped:
+            f.setCutoff(kCutoff);
+            f.setResonance(q);
+            f.setGain(gainDb);
+            f.snapToTarget();
+            settle();
+            f.setMode(mode);
+            settle();
+            return f;
+        case SvfArm::OffBeforePrepare:
+            break;
+    }
+    if (arm == SvfArm::OnSnap || arm == SvfArm::OnSnapCutoffLast) f.snapToTarget();
+    return f;
+}
+
+}  // namespace
+
+TEST_CASE("SVF shelves are monotonic with the half-gain point at the cutoff", "[primitives][svf][shelf]") {
+    constexpr float kQ = 0.7071f;
+    for (const SVFMode mode : {SVFMode::LowShelf, SVFMode::HighShelf}) {
+        for (const float gainDb : {-24.0f, -12.0f, -8.4f, -6.0f, 6.0f, 12.0f, 24.0f}) {
+            for (const auto& [arm, armName] : kSvfArms) {
+                const SVF f = configuredSvf(arm, mode, gainDb, kQ);
+                const double lo = std::min(0.0, static_cast<double>(gainDb));
+                const double hi = std::max(0.0, static_cast<double>(gainDb));
+                // +1 when the gain rises with frequency
+                const double direction = ((mode == SVFMode::HighShelf) == (gainDb > 0.0f)) ? 1.0 : -1.0;
+
+                double atCutoff = 0.0;
+                double outside = 0.0;
+                double outsideHz = 0.0;
+                double wrongWay = 0.0;
+                double wrongWayHz = 0.0;
+                double offPublished = 0.0;
+                double offPublishedHz = 0.0;
+                double previous = 0.0;
+                for (int i = 0; i < kShelfTestPoints; ++i) {
+                    const double hz = shelfTestHz(i);
+                    const double db = settledSineGainDb(f, hz);
+                    if (i == kShelfTestCutoffIndex) atCutoff = db;
+                    const double out = std::max(lo - db, db - hi);
+                    if (out > outside) {
+                        outside = out;
+                        outsideHz = hz;
+                    }
+                    const double back = direction * (previous - db);
+                    if (i > 0 && back > wrongWay) {
+                        wrongWay = back;
+                        wrongWayHz = hz;
+                    }
+                    const double off = std::abs(db - publishedGainDb(mode, gainDb, kQ, hz));
+                    if (off > offPublished) {
+                        offPublished = off;
+                        offPublishedHz = hz;
+                    }
+                    previous = db;
+                }
+
+                INFO((mode == SVFMode::LowShelf ? "LowShelf " : "HighShelf ") << gainDb << " dB, " << armName);
+                INFO("at the cutoff " << atCutoff << " dB, outside 0..gain by " << outside << " dB at " << outsideHz
+                                      << " Hz, turns back by " << wrongWay << " dB at " << wrongWayHz
+                                      << " Hz, off the published curve by " << offPublished << " dB at "
+                                      << offPublishedHz << " Hz");
+                CHECK(std::abs(atCutoff - 0.5 * static_cast<double>(gainDb)) <= 0.2);
+                CHECK(outside <= 0.1);
+                CHECK(wrongWay <= 0.05);
+                CHECK(offPublished <= 0.1);
+            }
+        }
+    }
+}
+
+TEST_CASE("SVF peak boost and cut are mirror images", "[primitives][svf][peak]") {
+    SECTION("boost plus cut is 0 dB at every frequency, and both are the published bell") {
+        for (const float q : {0.7071f, 2.0f}) {
+            for (const float gainDb : {6.0f, 12.0f, 24.0f}) {
+                for (const auto& [arm, armName] : kSvfArms) {
+                    const SVF boost = configuredSvf(arm, SVFMode::Peak, gainDb, q);
+                    const SVF cut = configuredSvf(arm, SVFMode::Peak, -gainDb, q);
+                    double asymmetry = 0.0;
+                    double boostThere = 0.0;
+                    double cutThere = 0.0;
+                    double asymmetryHz = 0.0;
+                    double offPublished = 0.0;
+                    for (int i = 0; i < kShelfTestPoints; ++i) {
+                        const double hz = shelfTestHz(i);
+                        const double up = settledSineGainDb(boost, hz);
+                        const double down = settledSineGainDb(cut, hz);
+                        if (std::abs(up + down) > asymmetry) {
+                            asymmetry = std::abs(up + down);
+                            boostThere = up;
+                            cutThere = down;
+                            asymmetryHz = hz;
+                        }
+                        offPublished = std::max({offPublished,
+                                                 std::abs(up - publishedGainDb(SVFMode::Peak, gainDb, q, hz)),
+                                                 std::abs(down - publishedGainDb(SVFMode::Peak, -gainDb, q, hz))});
+                    }
+                    INFO("Peak +-" << gainDb << " dB, Q " << q << ", " << armName);
+                    INFO("worst at " << asymmetryHz << " Hz: boost " << boostThere << " dB, cut " << cutThere
+                                     << " dB; off the published curve by " << offPublished << " dB");
+                    CHECK(asymmetry <= 0.1);
+                    CHECK(offPublished <= 0.1);
+                }
+            }
+        }
+    }
+
+    // Guard for the fix: the gain may reach g and k of the three gain modes only.
+    SECTION("the gain leaves the other modes bit-identical") {
+        for (const SVFMode mode : {SVFMode::Lowpass, SVFMode::Highpass, SVFMode::Bandpass, SVFMode::Notch,
+                                   SVFMode::Allpass}) {
+            for (const auto& [arm, armName] : kSvfArms) {
+                SVF plain = configuredSvf(arm, mode, 0.0f, 2.0f);
+                for (const float gainDb : {-24.0f, 12.0f}) {
+                    SVF f = configuredSvf(arm, mode, gainDb, 2.0f);
+                    SVF reference = plain;
+                    int differing = 0;
+                    for (int i = 0; i < 2048; ++i) {
+                        const float x = (i == 0) ? 1.0f : 0.0f;
+                        if (f.process(x) != reference.process(x)) ++differing;
+                    }
+                    INFO("mode " << static_cast<int>(mode) << ", gain " << gainDb << " dB, " << armName);
+                    CHECK(differing == 0);
+                }
+            }
         }
     }
 }

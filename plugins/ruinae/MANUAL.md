@@ -90,7 +90,7 @@ These four knobs are available regardless of which oscillator type is selected:
 | **Tune** | -24 to +24 st | Coarse tuning in semitones relative to the played note |
 | **Detune** | -100 to +100 ct | Fine tuning in cents for subtle detuning effects |
 | **Level** | 0–100% | Output level of this oscillator before the mixer |
-| **Phase** | 0–360° | Starting phase of the oscillator waveform on each note |
+| **Phase** | 0–360° | Starting phase of the oscillator waveform on each note. A note that takes over a voice that still sounds (a repeated key, a slide) continues from the current phase, so it does not click. Chaos, Particle, Formant, Spectral Freeze and Noise have no starting phase. |
 
 #### Oscillator Types
 
@@ -744,7 +744,7 @@ A stereo chorus: several slowly modulated delay voices that thicken and widen th
 | **Depth** | Modulation amount |
 | **Feedback** | Signal fed back into the voices (−1 to +1) |
 | **Mix** | Dry/wet blend |
-| **Spread** | Phase offset between left and right (0–360°) |
+| **Spread** | Phase offset between left and right (0–360°); 180° is the widest, at every number of voices |
 | **Voices** | Number of chorus voices: 1 to 4 |
 | **Waveform** | Modulation shape: Sine or Triangle |
 
@@ -808,6 +808,8 @@ Models the warm, wobbly character of analog tape echo machines with three indepe
 | **Splice Intensity** | Intensity of splice artifacts |
 
 Tape adds hiss only when Wear or Age is above 0; at Wear 0 and Age 0 it is silent with no input.
+
+The common **Feedback** is the gain of all enabled heads together, so the repeats die away below 100% however many heads play and whatever their levels.
 
 Each of the **three tape heads** has:
 

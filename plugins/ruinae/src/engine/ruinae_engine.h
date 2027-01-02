@@ -958,8 +958,9 @@ public:
         for (auto& voice : voices_) { voice.setOscALevel(level); }
     }
 
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscAPhaseMode(mode); }
+    void setOscAStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscAStartPhase(cycles); }
     }
 
     void setOscBTuneSemitones(float semitones) noexcept {
@@ -977,8 +978,9 @@ public:
         for (auto& voice : voices_) { voice.setOscBLevel(level); }
     }
 
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscBPhaseMode(mode); }
+    void setOscBStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscBStartPhase(cycles); }
     }
 
     // --- Mixer ---
@@ -2258,25 +2260,25 @@ private:
                 : from + offsetStep * static_cast<float>(cellPos);
             const float effectiveGain = std::clamp(
                 masterGainSmoother_.process() + offset * 2.0f, kMinMasterGain, kMaxMasterGain);
-            float l = mixL[s] * effectiveGain;
-            float r = mixR[s] * effectiveGain;
+            float sampleL = mixL[s] * effectiveGain;
+            float sampleR = mixR[s] * effectiveGain;
 
             // Step 12: Soft limiter (FR-030)
             // Uses threshold-based soft limiting: linear below 0.85,
             // tanh saturation above. Transparent for normal signals,
             // only compresses peaks that would otherwise clip.
             if (softLimitEnabled_) {
-                l = Sigmoid::softLimit(l);
-                r = Sigmoid::softLimit(r);
+                sampleL = Sigmoid::softLimit(sampleL);
+                sampleR = Sigmoid::softLimit(sampleR);
             }
 
             // Step 13: NaN/Inf flush (FR-031)
-            if (detail::isNaN(l) || detail::isInf(l)) l = 0.0f;
-            if (detail::isNaN(r) || detail::isInf(r)) r = 0.0f;
+            if (detail::isNaN(sampleL) || detail::isInf(sampleL)) sampleL = 0.0f;
+            if (detail::isNaN(sampleR) || detail::isInf(sampleR)) sampleR = 0.0f;
 
             // Step 14: Write to output
-            left[start + s] = l;
-            right[start + s] = r;
+            left[start + s] = sampleL;
+            right[start + s] = sampleR;
         }
     }
 

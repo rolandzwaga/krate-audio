@@ -10,12 +10,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <krate/dsp/processors/spectral_morph_filter.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/primitives/fft.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -653,24 +655,34 @@ TEST_CASE("SpectralMorphFilter +12 semitones doubles frequency (SC-005)", "[spec
     REQUIRE(peakFreq <= expectedFreq + tolerance);
 }
 
+// Spectral Shift copies bins with their phases (ruled to stay, 2027-01-01), so its output
+// does not hold the exact half: it holds tones at the input frequency plus whole multiples
+// of the hop rate (43 Hz here), the strongest normally the one nearest to the half. 880 Hz
+// is an exception: its two strongest bins land side by side with phases that cancel in the
+// middle of the frame, the part that the synthesis window keeps. The nearest tone (449.5 Hz)
+// drops out, and the next one down, 406.4 Hz, is the strongest: still less than one hop rate
+// from the half.
 TEST_CASE("SpectralMorphFilter -12 semitones halves frequency", "[spectral_morph][shift][us4]") {
-    SpectralMorphFilter filter;
     constexpr double sampleRate = 44100.0;
     constexpr size_t fftSize = 2048;
     constexpr size_t numSamples = fftSize * 4;
+    constexpr float kHopRate = static_cast<float>(sampleRate) / static_cast<float>(fftSize / 2);
+
+    const float inputFreq = GENERATE(860.0f, 870.0f, 880.0f, 890.0f);
+    CAPTURE(inputFreq);
+
+    SpectralMorphFilter filter;
 
     filter.prepare(sampleRate, fftSize);
     filter.setMorphAmount(0.0f);
     filter.setPhaseSource(PhaseSource::A);
     filter.setSpectralShift(-12.0f);  // -12 semitones = half frequency
 
-    // Input: 880 Hz
-    // Expected output: ~440 Hz
     std::vector<float> inputA(numSamples);
     std::vector<float> inputB(numSamples, 0.0f);
     std::vector<float> output(numSamples);
 
-    generateSine(inputA.data(), numSamples, 880.0f, static_cast<float>(sampleRate));
+    generateSine(inputA.data(), numSamples, inputFreq, static_cast<float>(sampleRate));
 
     filter.processBlock(inputA.data(), inputB.data(), output.data(), numSamples);
 
@@ -684,8 +696,8 @@ TEST_CASE("SpectralMorphFilter -12 semitones halves frequency", "[spectral_morph
     size_t peakBin = findPeakBin(spectrum);
     float peakFreq = binToFrequency(peakBin, fftSize, sampleRate);
 
-    float expectedFreq = 440.0f;
-    float tolerance = expectedFreq * 0.05f;
+    float expectedFreq = 0.5f * inputFreq;
+    float tolerance = (inputFreq == 880.0f) ? kHopRate : expectedFreq * 0.05f;
 
     REQUIRE(peakFreq >= expectedFreq - tolerance);
     REQUIRE(peakFreq <= expectedFreq + tolerance);
@@ -1075,6 +1087,173 @@ TEST_CASE("SpectralMorphFilter performance (SC-001)", "[spectral_morph][performa
     // SC-001: < 50ms for two 1-second mono buffers
     INFO("Processing time: " << duration.count() << "ms");
     REQUIRE(duration.count() < 50);
+}
+
+// ==============================================================================
+// RUI-020 / RUI-056: no steps at the frame edges
+// ==============================================================================
+// An edited frame no longer fits its neighbours, and without a synthesis window the
+// misfit is a step at every hop: an 86 Hz buzz at 1024 points and 44.1 kHz. The window
+// fades the error out at the frame's ends (J. O. Smith, "Spectral Audio Signal
+// Processing", Weighted Overlap Add).
+
+namespace {
+
+/// How much rougher the output is at one place of the hop than elsewhere: the mean
+/// |second difference| per sample position modulo the hop, its largest value over its
+/// median. 1 for a tone without frame edges.
+double hopEdgeRoughness(SpectralMorphFilter& filter, double hzA, double hzB) {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr std::size_t kTotal = 4 * 44100;
+    constexpr std::size_t kSkip = 22528;  // 0.5 s in whole hops
+    const std::size_t hop = filter.getFftSize() / 2;
+    std::vector<float> a(kTotal);
+    std::vector<float> b(kTotal);
+    std::vector<float> out(kTotal, 0.0f);
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        a[i] = static_cast<float>(0.5 * std::sin(kTau * hzA * static_cast<double>(i) / kRate));
+        b[i] = static_cast<float>(0.5 * std::sin(kTau * hzB * static_cast<double>(i) / kRate));
+    }
+    filter.processBlock(a.data(), b.data(), out.data(), kTotal);
+
+    const std::size_t hops = (kTotal - 1 - kSkip) / hop;
+    std::vector<double> curvature(hop, 0.0);
+    for (std::size_t i = kSkip; i < kSkip + hops * hop; ++i) {
+        const double second = static_cast<double>(out[i + 1]) - 2.0 * static_cast<double>(out[i])
+                            + static_cast<double>(out[i - 1]);
+        curvature[i % hop] += std::abs(second) / static_cast<double>(hops);
+    }
+    std::sort(curvature.begin(), curvature.end());
+    REQUIRE(curvature[hop / 2] > 1e-6);  // the filter sounds
+    return curvature.back() / curvature[hop / 2];
+}
+
+}  // namespace
+
+TEST_CASE("SpectralMorphFilter has no hop-edge steps with two different tones", "[processors][spectral-morph]") {
+    SpectralMorphFilter filter;
+    filter.prepare(44100.0, 1024);
+    filter.setPhaseSource(PhaseSource::Blend);
+    filter.setMorphAmount(0.5f);
+    filter.reset();  // the morph starts at its target
+    const double roughness = hopEdgeRoughness(filter, 220.0, 329.63);
+    INFO("largest over median curvature in the hop: " << roughness);
+    CHECK(roughness < 2.0);
+}
+
+// A saw and a square at one pitch are in antiphase: on the way from one to the other the
+// blend of their spectra passes through zero and its phase flips. Two frames either side of
+// the flip cancelled where they overlap, a dropout of one hop (RUI-020 follow-up). The half
+// turn from one polarity to the other is now spread over the morph, so that both ends still
+// play their own source exactly.
+TEST_CASE("SpectralMorphFilter morph between sources in antiphase has no dropout", "[processors][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr std::size_t kBlock = 64;
+    constexpr std::size_t kTotal = 2 * 44160;
+    constexpr std::size_t kPeriods = 401;  // two periods of 220 Hz
+    SpectralMorphFilter filter;
+    filter.prepare(kRate, 1024);
+    filter.setPhaseSource(PhaseSource::Blend);
+    filter.setMorphAmount(0.0f);
+    filter.reset();
+    std::vector<float> a(kTotal);
+    std::vector<float> b(kTotal);
+    std::vector<float> out(kTotal, 0.0f);
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        a[i] = static_cast<float>(0.5 * std::sin(kTau * 220.0 * static_cast<double>(i) / kRate));
+        b[i] = -a[i];
+    }
+    for (std::size_t i = 0; i < kTotal; i += kBlock) {
+        // 0 to 1 between 0.5 and 1.5 s
+        const double t = static_cast<double>(i) / kRate;
+        filter.setMorphAmount(static_cast<float>(std::clamp(t - 0.5, 0.0, 1.0)));
+        filter.processBlock(a.data() + i, b.data() + i, out.data() + i, kBlock);
+    }
+    float lowest = 1.0f;
+    for (std::size_t i = 4096; i + kPeriods < kTotal; i += 32) {
+        lowest = std::min(lowest, calculateRMS(out.data() + i, kPeriods));
+    }
+    INFO("lowest level against the sources: " << linearToDb(lowest / calculateRMS(a.data(), kPeriods)) << " dB");
+    CHECK(lowest > 0.8f * calculateRMS(a.data(), kPeriods));
+    // and the far end is B itself, its polarity included
+    const std::size_t latency = filter.getLatencySamples();
+    float worst = 0.0f;
+    for (std::size_t i = kTotal - 4096; i < kTotal; ++i) worst = std::max(worst, std::abs(out[i] - b[i - latency]));
+    INFO("largest difference from source B at the end: " << worst);
+    CHECK(worst < 1e-4f);
+}
+
+// The half turn must not turn into the dropout it replaces when the morph jumps, and a
+// source that stops being in antiphase must lose it again.
+TEST_CASE("SpectralMorphFilter antiphase sources survive morph jumps and a waveform change",
+          "[processors][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr std::size_t kBlock = 64;
+    constexpr std::size_t kSection = 22016;  // 0.5 s in whole blocks
+    constexpr std::size_t kPeriods = 401;    // two periods of 220 Hz
+    constexpr std::array<float, 5> kMorphs{0.0f, 1.0f, 0.0f, 1.0f, 0.5f};
+    constexpr std::size_t kTotal = kMorphs.size() * kSection;
+    constexpr std::size_t kChange = kTotal - kSection / 2;  // source B then equals source A
+    SpectralMorphFilter filter;
+    filter.prepare(kRate, 1024);
+    filter.setPhaseSource(PhaseSource::Blend);
+    filter.setMorphAmount(0.0f);
+    filter.reset();
+    std::vector<float> a(kTotal);
+    std::vector<float> b(kTotal);
+    std::vector<float> out(kTotal, 0.0f);
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        a[i] = static_cast<float>(0.5 * std::sin(kTau * 220.0 * static_cast<double>(i) / kRate));
+        b[i] = i < kChange ? -a[i] : a[i];
+    }
+    for (std::size_t i = 0; i < kTotal; i += kBlock) {
+        filter.setMorphAmount(kMorphs[i / kSection]);
+        if (i == kChange) filter.sourceWaveformChanged();
+        filter.processBlock(a.data() + i, b.data() + i, out.data() + i, kBlock);
+    }
+    const float level = calculateRMS(a.data(), kPeriods);
+    float lowest = 1.0f;
+    for (std::size_t i = 4096; i + kPeriods < kChange; i += 32) {
+        lowest = std::min(lowest, calculateRMS(out.data() + i, kPeriods));
+    }
+    INFO("lowest level against the sources: " << linearToDb(lowest / level) << " dB");
+    CHECK(lowest > 0.8f * level);
+    const std::size_t latency = filter.getLatencySamples();
+    float worst = 0.0f;
+    for (std::size_t i = kTotal - 4096; i < kTotal; ++i) worst = std::max(worst, std::abs(out[i] - a[i - latency]));
+    INFO("largest difference from the two equal sources at the end: " << worst);
+    CHECK(worst < 1e-4f);
+}
+
+// Spectral Shift copies bins with their phases, which gives its inharmonic, metallic
+// sound. The user ruled (2027-01-01) that this stays and that the synthesis window is the
+// whole fix, so the steps get smaller and do not vanish. The bar of each case is 1.25
+// times what the sqrt-Hann analysis and synthesis pair measures with the shift untouched;
+// without a synthesis window the same cases read 1657, 837, 162, 1733, 361 and 136.
+TEST_CASE("SpectralMorphFilter spectral shift steps less at the hop edges", "[processors][spectral-morph]") {
+    struct ShiftCase {
+        double hz;
+        float semitones;
+        double windowed;  ///< roughness measured with the sqrt-Hann pair
+    };
+    constexpr std::array<ShiftCase, 6> kCases{{{220.0, -12.0f, 24.8},
+                                               {220.0, -5.0f, 8.49},
+                                               {220.0, 7.0f, 1.86},
+                                               {440.0, -12.0f, 8.49},
+                                               {440.0, -5.0f, 2.17},
+                                               {440.0, 7.0f, 1.17}}};
+    for (const ShiftCase& c : kCases) {
+        SpectralMorphFilter filter;
+        filter.prepare(44100.0, 1024);
+        filter.setSpectralShift(c.semitones);
+        filter.reset();
+        const double roughness = hopEdgeRoughness(filter, c.hz, c.hz);
+        INFO(c.hz << " Hz at " << c.semitones << " st: largest over median curvature in the hop: " << roughness);
+        CHECK(roughness <= 1.25 * c.windowed);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

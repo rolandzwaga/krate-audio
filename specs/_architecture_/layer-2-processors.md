@@ -459,13 +459,11 @@ Scans `magnitude_[1..numBins-2]` for 3-point local maxima using strict inequalit
 **Stage B -- Region-of-Influence Assignment** (analysis domain):
 Assigns every analysis bin (0 to numBins-1) to its nearest detected peak. Boundaries between regions are placed at midpoints between adjacent peaks: `midpoint = (peak_i + peak_{i+1}) / 2` (integer division, which rounds toward the lower-frequency peak when equidistant). Single-peak case: all bins assigned to that peak. Zero-peaks case: falls back to basic per-bin phase accumulation.
 
-**Stage C -- Two-Pass Synthesis** (synthesis domain):
-The synthesis loop is split into two passes to resolve an ordering dependency (non-peak bins need peak synthesis phases that may not yet be computed in a single forward pass during pitch-up shifts):
+**Stage C -- Region Shifting** (Laroche & Dolson, WASPAA 1999):
+Each region moves as a whole, so its bins keep their relative magnitudes and phases -- hence "identity" phase locking. Per peak at bin `p`:
 
-- **Pass 1 (peak bins):** For each synthesis bin `k` whose source analysis bin (via `srcBin = k / pitchRatio`) is a peak, apply standard horizontal phase propagation: `synthPhase_[k] += freq; synthPhase_[k] = wrapPhase(synthPhase_[k])`. Compute Cartesian output from the accumulated phase.
-- **Pass 2 (non-peak bins):** For each synthesis bin `k` whose source analysis bin is NOT a peak, look up the controlling analysis peak via `regionPeak_[srcBinRounded]`. Compute the rotation angle: `rotationAngle = synthPhase_[synthPeakBin] - prevPhase_[analysisPeak]`. Apply to the interpolated analysis phase: `phi_out[k] = analysisPhaseAtSrc + rotationAngle`. Store the locked phase in `synthPhase_[k]` for formant step compatibility and compute Cartesian output.
-
-This ensures that within each spectral lobe (region of influence), the phase relationships between bins are identical to the input -- hence "identity" phase locking.
+- Rotation: `peakRotation_[i] = wrapPhase(synthPhase_[p] + frequency_[p] * (pitchRatio - 1))`, the phase the frequency shift accumulates per hop. All rotations are computed before any region is written. In the locked path `synthPhase_[k]` holds the rotation of analysis bin `k`, not an output phase.
+- Shift: `d` bins (the peak's true frequency times `pitchRatio - 1`), rounded to `sh` whole bins. The region is turned by `peakRotation_[i] + pi * (d - sh)`, which keeps the centre of the frame in phase when `sh` changes, and ADDED at `k + sh`. A bin below 0 Hz lands on its mirror image as its conjugate; bins above Nyquist are dropped.
 
 #### New Member Variables
 
@@ -476,7 +474,8 @@ This ensures that within each spectral lobe (region of influence), the phase rel
 | `numPeaks_` | `std::size_t` | 8 B | Count of detected peaks in current frame |
 | `regionPeak_` | `std::array<uint16_t, kMaxBins>` | 8194 B | Region-peak assignment per analysis bin |
 | `phaseLockingEnabled_` | `bool` | 1 B | Phase locking toggle (default: enabled) |
-| `wasLocked_` | `bool` | 1 B | Previous frame's locking state for toggle re-init |
+| `peakRotation_` | `std::array<float, kMaxPeaksCapacity>` | 8192 B | This frame's rotation per peak |
+| `wasLocked_` | `bool` | 1 B | Whether the previous frame shifted regions, for re-init |
 
 **Constants:** `kMaxBins = 4097` (8192/2+1, max supported FFT), `kMaxPeaks = 512`.
 
@@ -484,11 +483,11 @@ This ensures that within each spectral lobe (region of influence), the phase rel
 
 #### Formant Preservation Compatibility
 
-The existing formant preservation step (Step 3 in `processFrame()`) recomputes `cos(synthPhase_[k])` / `sin(synthPhase_[k])` for all bins. Phase locking is compatible because non-peak bins write their locked phase to `synthPhase_[k]` in Pass 2, ensuring the formant step always has the correct phase for every bin. The formant preservation code itself is unchanged.
+In the locked path each bin gets `originalEnvelope_[target] / originalEnvelope_[source]` (clamped to 0.01 .. 100) while it is copied. Re-measuring an envelope on the shifted spectrum would fail there: the empty bins between the regions pull the cepstral mean down. Step 3 in `processFrame()` (original over re-measured envelope) serves the basic path only.
 
 #### Toggle Behavior
 
-Toggling from locked to basic (`setPhaseLocking(false)`) re-initializes `synthPhase_[k] = prevPhase_[k]` for all bins on the next processed frame (detected via the `wasLocked_` flag). This prevents phase jumps from stale accumulator values. A brief single-frame artifact is acceptable. Toggling from basic to locked requires no special handling -- the rotation angle is derived fresh from the current analysis frame.
+A frame whose path differs from the previous one (a toggle, or a frame without peaks, which takes the basic path) starts from the phases of the input: rotation 0 in the locked path, `synthPhase_[k] = prevPhase_[k]` in the basic path. A brief single-frame artifact is acceptable.
 
 #### Dependencies
 
@@ -503,7 +502,7 @@ Layer 0 (math_constants.h), Layer 1 (spectral_utils.h `wrapPhase()`, spectral_bu
 
 **Path:** [pitch_shift_processor.h](../../dsp/include/krate/dsp/processors/pitch_shift_processor.h) | **Since:** 0.18.0 | **Spec:** [062-spectral-transient-detector](../062-spectral-transient-detector/spec.md)
 
-The `PhaseVocoderPitchShifter` integrates a `SpectralTransientDetector` (Layer 1) for transient-aware phase reset. When a transient is detected in the magnitude spectrum during `processFrame()`, synthesis phases are reset to match analysis phases (`synthPhase_[k] = prevPhase_[k]`), preserving transient sharpness instead of smearing them across STFT frames. Phase reset is disabled by default to maintain backward compatibility.
+The `PhaseVocoderPitchShifter` integrates a `SpectralTransientDetector` (Layer 1) for transient-aware phase reset. When a transient is detected in the magnitude spectrum during `processFrame()`, synthesis phases are reset to match analysis phases (rotation 0 in the locked path, `synthPhase_[k] = prevPhase_[k]` in the basic one), preserving transient sharpness instead of smearing them across STFT frames. Phase reset is disabled by default to maintain backward compatibility.
 
 #### API
 
@@ -534,7 +533,7 @@ class PitchShiftProcessor {
 
 #### Integration Point in processFrame()
 
-Phase reset is inserted as **Step 1b-reset** in `processFrame()`, after magnitude extraction (Step 1a, formant envelope) and before phase locking setup (Step 1c). This placement ensures:
+Detection is **Step 1b-reset** in `processFrame()`, after magnitude extraction (Step 1a, formant envelope); the reset follows in **Step 1d**, after phase locking setup (Step 1c), where the path of the frame is known. This placement ensures:
 
 1. The `magnitude_[]` array is already populated for `detect()` input
 2. `prevPhase_[k]` already holds the current frame's analysis phase (updated before Step 1a)
@@ -543,10 +542,11 @@ Phase reset is inserted as **Step 1b-reset** in `processFrame()`, after magnitud
 ```
 processFrame() flow:
   Step 1a: Magnitude extraction + formant envelope
-  Step 1b-reset: Transient detection and phase reset (NEW)
+  Step 1b-reset: Transient detection
   Step 1c: Phase locking setup (peak detection, region assignment)
+  Step 1d: Phase reset (transient, or the path changed)
   Step 2: Synthesis phase computation (basic or phase-locked)
-  Step 3: Formant preservation (optional)
+  Step 3: Formant preservation (optional; basic path only)
 ```
 
 #### New Member Variables
@@ -2665,7 +2665,7 @@ Spectral morphing processor that blends two audio signals by interpolating their
 - Phase source selection: A, B, or Blend (complex vector interpolation)
 - Spectral pitch shift (+/-24 semitones) via bin rotation
 - Spectral tilt (+/-12 dB/octave) with 1 kHz pivot for brightness control
-- COLA-compliant overlap-add synthesis (50% overlap with Hann window)
+- COLA-compliant overlap-add synthesis (50% overlap, sqrt-Hann window at analysis and synthesis)
 - Parameter smoothing (50ms) for click-free automation
 - Real-time safe processing (noexcept, pre-allocated buffers)
 
@@ -2702,6 +2702,7 @@ class SpectralMorphFilter {
     // Morphing parameters
     void setMorphAmount(float amount) noexcept;        // [0, 1]
     void setPhaseSource(PhaseSource source) noexcept;  // A, B, Blend
+    void sourceWaveformChanged() noexcept;             // Blend: settle the polarity of the sources again
 
     // Spectral effects
     void setSpectralShift(float semitones) noexcept;   // [-24, +24]
@@ -5155,7 +5156,7 @@ class SyncOscillator {
 | Mode | Behavior | Correction | Sound Character |
 |------|----------|------------|-----------------|
 | Hard | Reset slave phase on master wrap | minBLEP (step) | Bright, vocal, classic sync lead |
-| Reverse | Reverse slave direction on master wrap | minBLAMP (derivative) | Warm, wavefolder-like, analog soft sync |
+| Reverse | Reverse slave direction on master wrap | 2-point polyBLAMP (derivative) | Warm, wavefolder-like, analog soft sync |
 | PhaseAdvance | Nudge slave phase toward alignment | minBLEP (proportional) | Subtle detuning, ensemble, chorusing |
 
 **SyncAmount (0.0 to 1.0):**
@@ -5164,7 +5165,7 @@ class SyncOscillator {
 - Intermediate = Smooth crossfade between free-running and synced behavior
 
 **Architecture Notes:**
-- The slave uses a PhaseAccumulator (not PolyBlepOscillator). The naive waveform is evaluated directly at each sample, and ALL discontinuity corrections (sync-induced and natural wraps) go through the MinBLEP residual. This avoids PolyBLEP/minBLEP double-correction at slave phase wrap boundaries.
+- The slave uses a PhaseAccumulator (not PolyBlepOscillator). The naive waveform is evaluated directly at each sample, and ALL step corrections (sync-induced, natural wraps, and the pulse edge of Square and Pulse; each with the sign of its direction of travel) go through the MinBLEP residual. This avoids PolyBLEP/minBLEP double-correction at slave phase wrap boundaries.
 - Master oscillator is a lightweight PhaseAccumulator (no waveform output). Its sole purpose is providing timing for sync events.
 - At integer frequency ratios (e.g., 1:1, 2:1), the slave naturally reaches the correct phase, making sync a no-op (clean pass-through).
 - Master frequency clamped to sampleRate/2, ensuring at most one sync event per sample.
@@ -5172,6 +5173,7 @@ class SyncOscillator {
 **Gotchas:**
 - Mono-only design. For stereo, use two instances
 - SyncAmount is NOT internally smoothed. Caller must smooth to avoid clicks
+- The output is one sample late in every mode (the polyBLAMP of Reverse corrects the sample before a corner)
 - Reverse sync at 1:1 ratio still toggles direction (not a pass-through)
 - Constructor takes `const MinBlepTable*` (caller owns lifetime). Table must be prepared before `SyncOscillator::prepare()`
 - NaN/Inf inputs sanitized to safe defaults (0.0 for frequencies)
@@ -5520,6 +5522,7 @@ class AdditiveOscillator {
 
     void prepare(double sampleRate, size_t fftSize = kDefaultFFTSize) noexcept;
     void reset() noexcept;
+    void startNote(double cycles) noexcept;           // reset() at a start phase, without the overlap-add's fade-in
     void processBlock(float* output, size_t numSamples) noexcept;
 
     // Fundamental frequency

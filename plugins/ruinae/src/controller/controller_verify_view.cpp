@@ -115,20 +115,14 @@ VSTGUI::CView* Controller::verifyView(
         }
 
         auto* euclEnabledParam = getParameterObject(kTranceGateEuclideanEnabledId);
-        if (euclEnabledParam) {
-            spe->setEuclideanEnabled(euclEnabledParam->getNormalized() >= 0.5);
-        }
         auto* euclHitsParam = getParameterObject(kTranceGateEuclideanHitsId);
-        if (euclHitsParam) {
+        auto* euclRotParam = getParameterObject(kTranceGateEuclideanRotationId);
+        if (euclEnabledParam && euclHitsParam && euclRotParam) {
             int hits = std::clamp(
                 static_cast<int>(std::round(euclHitsParam->getNormalized() * 32.0)), 0, 32);
-            spe->setEuclideanHits(hits);
-        }
-        auto* euclRotParam = getParameterObject(kTranceGateEuclideanRotationId);
-        if (euclRotParam) {
             int rot = std::clamp(
                 static_cast<int>(std::round(euclRotParam->getNormalized() * 31.0)), 0, 31);
-            spe->setEuclideanRotation(rot);
+            spe->setEuclideanState(euclEnabledParam->getNormalized() >= 0.5, hits, rot);
         }
         auto* phaseParam = getParameterObject(kTranceGatePhaseOffsetId);
         if (phaseParam) {

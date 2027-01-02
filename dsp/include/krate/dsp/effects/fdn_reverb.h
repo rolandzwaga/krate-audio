@@ -336,18 +336,18 @@ public:
 
             // -- Inner loop: process blockLen samples with held values --
             for (size_t s = 0; s < blockLen; ++s) {
-                float& l = left[offset + s];
-                float& r = right[offset + s];
+                float& sampleL = left[offset + s];
+                float& sampleR = right[offset + s];
 
                 // -- Step 1: NaN/Inf input guard (FR-019) --
-                if (detail::isNaN(l) || detail::isInf(l)) l = 0.0f;
-                if (detail::isNaN(r) || detail::isInf(r)) r = 0.0f;
+                if (detail::isNaN(sampleL) || detail::isInf(sampleL)) sampleL = 0.0f;
+                if (detail::isNaN(sampleR) || detail::isInf(sampleR)) sampleR = 0.0f;
 
-                const float dryL = l;
-                const float dryR = r;
+                const float dryL = sampleL;
+                const float dryR = sampleR;
 
                 // -- Step 2: Mono sum + pre-delay --
-                float mono = (l + r) * 0.5f;
+                float mono = (sampleL + sampleR) * 0.5f;
                 if (subBlockFreeze) mono = 0.0f;
 
                 preDelay_.write(mono);
@@ -457,8 +457,8 @@ public:
                 wetL = mid + subBlockWidth * side;
                 wetR = mid - subBlockWidth * side;
 
-                l = subBlockDryGain * dryL + subBlockWetGain * wetL;
-                r = subBlockDryGain * dryR + subBlockWetGain * wetR;
+                sampleL = subBlockDryGain * dryL + subBlockWetGain * wetL;
+                sampleR = subBlockDryGain * dryR + subBlockWetGain * wetR;
             }
 
             offset += blockLen;

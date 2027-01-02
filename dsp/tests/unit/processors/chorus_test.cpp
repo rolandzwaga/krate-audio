@@ -5,11 +5,13 @@
 // Tests for the Chorus class (Layer 2 processor)
 // ==============================================================================
 
+#include <krate/dsp/core/random.h>
 #include <krate/dsp/processors/chorus.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -29,14 +31,14 @@ using namespace Krate::DSP;
 // =============================================================================
 // Helpers
 // =============================================================================
-static void fillStereo(float* left, float* right, size_t n, float value) {
+void fillStereo(float* left, float* right, size_t n, float value) {
     for (size_t i = 0; i < n; ++i) {
         left[i] = value;
         right[i] = value;
     }
 }
 
-static float rmsLevel(const float* buf, size_t n) {
+float rmsLevel(const float* buf, size_t n) {
     double sum = 0.0;
     for (size_t i = 0; i < n; ++i) {
         sum += static_cast<double>(buf[i]) * static_cast<double>(buf[i]);
@@ -44,7 +46,7 @@ static float rmsLevel(const float* buf, size_t n) {
     return static_cast<float>(std::sqrt(sum / static_cast<double>(n)));
 }
 
-static bool hasNaNOrInf(const float* buf, size_t n) {
+bool hasNaNOrInf(const float* buf, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         if (std::isnan(buf[i]) || std::isinf(buf[i])) return true;
     }
@@ -813,9 +815,128 @@ TEST_CASE("Chorus multi-voice delay modulation is continuous", "[processors][cho
     REQUIRE(singleVoiceStep > 0.0f);
 
     for (int voices : {2, 3}) {
-        const float step = maxStepWithVoices(voices);
-        INFO("voices=" << voices << " max step " << step);
+        // The wet sum is scaled by 1/sqrt(voices) (RUI-080); dividing by sqrt(voices) gives the mean of the
+        // voices, the quantity this bar was set for. A jumping tap shows in it as before.
+        const float step = maxStepWithVoices(voices) / std::sqrt(static_cast<float>(voices));
+        INFO("voices=" << voices << " max step of the voices' mean " << step);
         CHECK(step <= 1.5f * singleVoiceStep);
+    }
+}
+
+// =============================================================================
+// RUI-016 / RUI-080: image and level of the wet signal at every voice count
+// =============================================================================
+
+namespace {
+
+struct ChorusNoiseRender {
+    std::vector<float> dry;
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+/// 6 s of white noise, identical in both channels, through the 100 % wet chorus
+/// (depth 0.5, 0.5 Hz triangle, no feedback).
+ChorusNoiseRender renderChorusNoise(int voices, float spreadDeg) {
+    Chorus chorus;
+    chorus.prepare(44100.0);
+    chorus.setMix(1.0f);
+    chorus.setDepth(0.5f);
+    chorus.setRate(0.5f);
+    chorus.setWaveform(Waveform::Triangle);
+    chorus.setVoices(voices);
+    chorus.setStereoSpread(spreadDeg);
+    chorus.reset();
+
+    ChorusNoiseRender r;
+    r.dry.resize(size_t{6} * 44100);
+    Xorshift32 rng(20270101u);
+    for (float& x : r.dry) x = 0.25f * rng.nextFloat();
+    r.left = r.dry;
+    r.right = r.dry;
+    constexpr size_t kBlock = 512;
+    for (size_t pos = 0; pos < r.left.size(); pos += kBlock) {
+        chorus.processStereo(r.left.data() + pos, r.right.data() + pos, std::min(kBlock, r.left.size() - pos));
+    }
+    return r;
+}
+
+constexpr size_t kChorusSettleSamples = 5000;  // the delay line fills
+
+double dbRatio(double a, double b) { return 20.0 * std::log10(std::max(a, 1e-12) / std::max(b, 1e-12)); }
+
+}  // namespace
+
+// The right channel's taps must not be a permutation of the left channel's: then both
+// channels get the same wet signal and the chorus is mono (2 voices at 180 degrees, the default).
+TEST_CASE("Chorus spread widens the image at every voice count", "[chorus][stereo]") {
+    for (const int voices : {1, 2, 3, 4}) {
+        for (const float spread : {90.0f, 120.0f, 180.0f}) {
+            const auto r = renderChorusNoise(voices, spread);
+            double ll = 0.0;
+            double rr = 0.0;
+            double lr = 0.0;
+            double side = 0.0;
+            for (size_t i = kChorusSettleSamples; i < r.left.size(); ++i) {
+                const double l = r.left[i];
+                const double q = r.right[i];
+                ll += l * l;
+                rr += q * q;
+                lr += l * q;
+                side += 0.25 * (l - q) * (l - q);
+            }
+            const double correlation = lr / std::sqrt(ll * rr);
+            const double sideDb = dbRatio(std::sqrt(side), std::sqrt(ll));
+            INFO(voices << " voices, spread " << spread << " degrees: correlation " << correlation << ", side "
+                        << sideDb << " dB re left");
+            CHECK(correlation < 0.5);
+            CHECK(sideDb > -6.0);
+        }
+
+        const auto mono = renderChorusNoise(voices, 0.0f);
+        INFO(voices << " voices, spread 0");
+        CHECK(mono.left == mono.right);
+    }
+}
+
+// Taps at different delays add in power: n of them need 1 / sqrt(n), not 1 / n, to keep the level.
+TEST_CASE("Chorus wet level does not fall with the voice count", "[chorus][voices]") {
+    SECTION("the wet level of 2 to 4 voices is that of one voice") {
+        const auto wetDb = [](int voices) {
+            const auto r = renderChorusNoise(voices, 180.0f);
+            const size_t n = r.dry.size() - kChorusSettleSamples;
+            const double dry = rmsLevel(r.dry.data() + kChorusSettleSamples, n);
+            const double left = rmsLevel(r.left.data() + kChorusSettleSamples, n);
+            const double right = rmsLevel(r.right.data() + kChorusSettleSamples, n);
+            return dbRatio(std::sqrt(0.5 * (left * left + right * right)), dry);
+        };
+        const double one = wetDb(1);
+        for (const int voices : {2, 3, 4}) {
+            const double db = wetDb(voices);
+            INFO(voices << " voices: wet " << db << " dB re dry, one voice " << one << " dB");
+            CHECK(std::abs(db - one) <= 1.0);
+        }
+    }
+
+    // Guard for the fix: the output scale must not enter the feedback loop, where four taps at one
+    // delay (depth 0) would make 0.9 feedback a loop gain of 1.8.
+    SECTION("the feedback loop of four voices stays below unity gain") {
+        Chorus chorus;
+        chorus.prepare(44100.0);
+        chorus.setMix(1.0f);
+        chorus.setDepth(0.0f);
+        chorus.setFeedback(0.9f);
+        chorus.setVoices(4);
+        chorus.reset();
+        std::vector<float> left(size_t{3} * 44100, 0.0f);
+        Xorshift32 rng(7u);
+        for (size_t i = 0; i < 22050; ++i) left[i] = 0.25f * rng.nextFloat();
+        std::vector<float> right = left;
+        chorus.processStereo(left.data(), right.data(), left.size());
+        const double during = rmsLevel(left.data() + 11025, 11025);
+        const double after = rmsLevel(left.data() + size_t{2} * 44100, 44100);  // 1.5 s after the noise stopped
+        INFO("during the noise " << during << ", 1.5 to 2.5 s after it " << after);
+        CHECK(dbRatio(after, during) < -40.0);
     }
 }
 

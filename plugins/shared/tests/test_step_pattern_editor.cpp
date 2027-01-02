@@ -544,4 +544,65 @@ TEST_CASE("barAreaTopOffset default 0.0 preserves existing bar area (backward-co
     REQUIRE(static_cast<float>(barArea.top) == Approx(expectedTop).margin(0.01f));
 }
 
+// ==============================================================================
+// RUI-071: every step the Euclidean controls write is one host edit
+// (beginEdit, the value, endEdit), or the host cannot record or undo it.
+// ==============================================================================
+
+TEST_CASE("Euclidean step writes are enclosed in beginEdit and endEdit", "[step_pattern_editor][euclidean]") {
+    constexpr uint32_t kBase = 1000;
+    constexpr int kSteps = 8;
+    auto editor = makeEditor(kSteps);
+    editor.setStepLevelBaseParamId(kBase);
+
+    struct Entry {
+        char kind;  // 'b' beginEdit, 'v' value, 'e' endEdit
+        uint32_t id;
+    };
+    std::vector<Entry> log;
+    editor.setBeginEditCallback([&log](uint32_t id) { log.push_back({'b', id}); });
+    editor.setParameterCallback([&log](uint32_t id, float) { log.push_back({'v', id}); });
+    editor.setEndEditCallback([&log](uint32_t id) { log.push_back({'e', id}); });
+
+    const auto muteAll = [&editor] {
+        for (int i = 0; i < kSteps; ++i) editor.setStepLevel(i, 0.0f);
+    };
+    // The values written since the last call, and how many of them had no edit around them.
+    const auto checkEdits = [&log](const char* control, int expectedWrites) {
+        int writes = 0;
+        int bare = 0;
+        int edits = 0;
+        for (size_t i = 0; i < log.size(); ++i) {
+            if (log[i].kind == 'b') ++edits;
+            if (log[i].kind != 'v') continue;
+            ++writes;
+            const bool enclosed = i > 0 && i + 1 < log.size() && log[i - 1].kind == 'b' && log[i + 1].kind == 'e'
+                                  && log[i - 1].id == log[i].id && log[i + 1].id == log[i].id;
+            if (!enclosed) ++bare;
+        }
+        INFO(control << ": " << writes << " step writes, " << bare << " of them outside an edit");
+        CHECK(writes == expectedWrites);
+        CHECK(bare == 0);
+        CHECK(edits == writes);
+        log.clear();
+    };
+
+    // E(4,8,0) opens four muted steps, and so on for every control that writes the pattern.
+    muteAll();
+    editor.setEuclideanEnabled(true);
+    checkEdits("Euclidean on", 4);
+
+    muteAll();
+    editor.setEuclideanHits(5);
+    checkEdits("Hits 5", 5);
+
+    muteAll();
+    editor.setEuclideanRotation(1);
+    checkEdits("Rotation 1", 5);
+
+    // Regen writes every step, hits and rests.
+    editor.regenerateEuclidean();
+    checkEdits("Regen", kSteps);
+}
+
 }} // namespace KRATE_UNITY_ID

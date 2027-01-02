@@ -608,17 +608,17 @@ public:
 
             // -- Process the piece's samples with the held values --
             for (size_t i = 0; i < length; ++i) {
-                float& l = left[offset + i];
-                float& r = right[offset + i];
+                float& sampleL = left[offset + i];
+                float& sampleR = right[offset + i];
 
                 // NaN/Inf input validation
-                if (detail::isNaN(l) || detail::isInf(l)) l = 0.0f;
-                if (detail::isNaN(r) || detail::isInf(r)) r = 0.0f;
+                if (detail::isNaN(sampleL) || detail::isInf(sampleL)) sampleL = 0.0f;
+                if (detail::isNaN(sampleR) || detail::isInf(sampleR)) sampleR = 0.0f;
 
-                const float dryL = l;
-                const float dryR = r;
+                const float dryL = sampleL;
+                const float dryR = sampleR;
 
-                processOneSample(l, r, dryL, dryR, heldDecay_, heldDryGain_, heldWetGain_,
+                processOneSample(sampleL, sampleR, dryL, dryR, heldDecay_, heldDryGain_, heldWetGain_,
                                  heldWidth_, heldInputGain_, heldPreDelaySamples_, heldModDepth_);
             }
         });

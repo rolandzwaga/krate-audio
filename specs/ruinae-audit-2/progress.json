@@ -1,0 +1,677 @@
+{
+ "version": 1,
+ "blocked": {
+  "T1.12": "Ruling needed on four rows of Iterum's nightly block-rate baseline. The fix is complete (851acd88 + 54aa9e63 + 2683b528, reverted): Freeze holds the pitch in every case, now also when it is already on at a reset, a prepare or an FFT Size change, which 851acd88 alone left out of tune. With it, preset Spectral Freeze no longer needs the nine rows ruled on 2027-01-02 (echo_ms[1] to [3]), and its three correlation rows pass too, but four rows fail that the ruling does not name: peak_db at 48 / 96 / 192 kHz (+0.68 / +0.67 / +0.69 dB, bar 0.5) and release_ms at 48 kHz (7.4 against 23.8 ms). Cause: the 4096-point frame lasts 92.9 ms at 44.1 kHz and 85.3 ms at the other rates (BR-165); at rates with equal frames the peaks agree within 0.02 dB. Question: may these four rows be listed instead of the nine? Recommended: yes; take the three commits back, un-park the two tests, add the four rows as ruled (BR-165), remove the three correlation rows."
+ },
+ "batches": [
+  {
+   "n": 1,
+   "tasks": [
+    "T1.2",
+    "T1.5",
+    "T1.6",
+    "T1.7",
+    "T1.9"
+   ],
+   "base": "e65484e79a1999def5940e4fb3d6288452742d00",
+   "cases": [
+    {
+     "task": "T1.2",
+     "findings": [
+      "RUI-002"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Opening the editor keeps muted Euclidean trance-gate steps",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp:465: FAILED:\n  CHECK( controller.getParamNormalized(id) == kMutedGateLevels[i] )\nwith expansion:\n  1.0 == 0.0\nwith message:\n  step 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp:466: FAILED:\n  CHECK( std::count(host.performed.begin(), host.performed.end(), id) == 0 )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "f61863071970091f04aefc3eb06119af1f5409f3"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Opening the editor keeps muted Euclidean trance-gate steps\"\nRandomness seeded to: 453000804\n===============================================================================\nAll tests passed (134 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.2",
+     "findings": [
+      "RUI-071"
+     ],
+     "exe": "shared_tests",
+     "name": "Euclidean step writes are enclosed in beginEdit and endEdit",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/shared/tests/test_step_pattern_editor.cpp:585: FAILED:\n  CHECK( bare == 0 )\nwith expansion:\n  4 == 0\nwith message:\n  Euclidean on: 4 step writes, 4 of them outside an edit\n\n/home/user/krate-audio/plugins/shared/tests/test_step_pattern_editor.cpp:586: FAILED:\n  CHECK( edits == writes )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "69ccfe789e81993107e98e840e239bae0b4608d5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Euclidean step writes are enclosed in beginEdit and endEdit\"\nRandomness seeded to: 2710497420\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.5",
+     "findings": [
+      "RUI-006"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEffectsChain_TapeFeedback_DecaysAtDefault",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3360: FAILED:\n  CHECK( level.lateDb <= level.earlyDb - 6.0f )\nwith expansion:\n  3.835810661f <= -27.206293106f\nwith message:\n  feedback 0.4: -21.2063 dBFS at 1-2 s, 3.83581 dBFS at 10-11 s\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3360: FAILED:\n  CHECK( level.lateDb <= level.earlyDb - 6.0f )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "d8fd1973b09c523ba64e524396d185bc5cbe0177"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RuinaeEffectsChain_TapeFeedback_DecaysAtDefault\"\nRandomness seeded to: 69403365\n===============================================================================\nAll tests passed (17 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.5",
+     "findings": [
+      "RUI-006"
+     ],
+     "exe": "ruinae_tests",
+     "name": "State v9 loads the Tape feedback that keeps its tail (RUI-006)",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/state_migration_test.cpp:2220: FAILED:\n  CHECK( std::abs(got[0] - c.expected) < 1e-5 )\nwith expansion:\n  0.50000000596046446 < 0.00001\nwith message:\n  three heads at 0 dB, stored 0.25: processor 0.25, controller 0.25\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/state_migration_test.cpp:2221: FAILED:\n  CHECK( std::abs(got[1] - c.expected) < 1e-5 )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "cc13c1596b53598e5da48996ba90d8002756ec8c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"State v9 loads the Tape feedback that keeps its tail (RUI-006)\"\nRandomness seeded to: 3647073458\n===============================================================================\nAll tests passed (96 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.6",
+     "findings": [
+      "RUI-011"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "SVF shelves are monotonic with the half-gain point at the cutoff",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2644: FAILED:\n  CHECK( std::abs(atCutoff - 0.5 * static_cast<double>(gainDb)) <= 0.2 )\nwith expansion:\n  9.00688133854081308 <= 0.20000000000000001\nwith messages:\n  LowShelf -24 dB, smoothing off, setGain last\n  at the cutoff -2.99312 dB, outside 0..gain by 0 dB at 0 Hz, turns back by 0\n  dB at 0 Hz, off the published curve by 10.0596 dB at 793.701 Hz\n\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2647: FAILED:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "42944032317ea1e09246debe9855b80b46e22ca7"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SVF shelves are monotonic with the half-gain point at the cutoff\"\nRandomness seeded to: 1595624907\n===============================================================================\nAll tests passed (392 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.6",
+     "findings": [
+      "RUI-075"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "SVF peak boost and cut are mirror images",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2682: FAILED:\n  CHECK( asymmetry <= 0.1 )\nwith expansion:\n  1.92014229583676355 <= 0.10000000000000001\nwith messages:\n  Peak +-6 dB, Q 0.7071, smoothing off, setGain last\n  worst at 500 Hz: boost 3.80251 dB, cut -1.88237 dB; off the published curve\n  by 0.97841 dB\n\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2683: FAILED:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "fe9e64c02cc84240f93c77ef7ccd56cfd31036c9"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SVF peak boost and cut are mirror images\"\nRandomness seeded to: 2828635101\n===============================================================================\nAll tests passed (154 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.7",
+     "findings": [
+      "RUI-013"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "PhaseDistortionOscillator: resonant waveforms resonate over the whole period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp:2016: FAILED:\n  CHECK( std::sqrt(errorSq / idealSq) < 0.01 )\nwith expansion:\n  0.26095871209765448 < 0.01\nwith message:\n  ResonantSaw at distortion 0.5: RMS 0.38801, ideal 0.392991\n\n/home/user/krate-audio/dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp:2016: FAILED:\n  CHECK( std::sqrt(errorSq / idealSq) < 0.01 )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "d9137250902892605f57648c04c2291484ec8eff"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"PhaseDistortionOscillator: resonant waveforms resonate over the whole period\"\nRandomness seeded to: 1214231286\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.9",
+     "findings": [
+      "RUI-016"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Chorus spread widens the image at every voice count",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:890: FAILED:\n  CHECK( correlation < 0.5 )\nwith expansion:\n  1.0 < 0.5\nwith message:\n  2 voices, spread 180 degrees: correlation 1, side -273.433 dB re left\n\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:891: FAILED:\n  CHECK( sideDb > -6.0 )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "2d0b64680bf4b1727656847ef25182955d4ec028"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Chorus spread widens the image at every voice count\"\nRandomness seeded to: 2316859941\n===============================================================================\nAll tests passed (28 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.9",
+     "findings": [
+      "RUI-080"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Chorus wet level does not fall with the voice count",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:915: FAILED:\n  CHECK( std::abs(db - one) <= 1.0 )\nwith expansion:\n  2.99938719251846475 <= 1.0\nwith message:\n  2 voices: wet -3.89044 dB re dry, one voice -0.891057 dB\n\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:915: FAILED:\n  CHECK( std::abs(db - one) <= 1.0 )\nwith expansion:",
+      "head": "e65484e79a1999def5940e4fb3d6288452742d00",
+      "body": "c8f1098a02211c4edf9ff9dd3a955a8b99a2a355"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Chorus wet level does not fall with the voice count\"\nRandomness seeded to: 2526785947\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "2ded7003b188ad00ace44b1dc659be0fcebb7f77",
+    "done": [
+     "T1.2",
+     "T1.5",
+     "T1.6",
+     "T1.7",
+     "T1.9"
+    ],
+    "checked_with": "validator"
+   }
+  },
+  {
+   "n": 2,
+   "tasks": [
+    "T1.8",
+    "T1.10",
+    "T1.11",
+    "T1.12",
+    "T1.13"
+   ],
+   "base": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+   "cases": [
+    {
+     "task": "T1.8",
+     "findings": [
+      "RUI-014"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SyncOscillator: reverse sync is alias-suppressed",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:\n  -31.04085362254753022 <= -40.0\nwith message:\n  sine, ratio 2: strongest alias -31.0409 dBc at 905.74 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1855: FAILED:\n  CHECK( worst.dbc <= -40.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "0ccc2f09366e4f6a5b67d91753cfd21c4e9c9fe0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SyncOscillator: reverse sync is alias-suppressed\"\nRandomness seeded to: 72973962\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.8",
+     "findings": [
+      "RUI-048"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SyncOscillator: both edges of square and pulse slaves are band-limited",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )\nwith expansion:\n  -46.0843995618322495 <= -80.0\nwith message:\n  square, ratio 1: strongest line under the fundamental -46.0844 dBc at 416.533\n  Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/sync_oscillator_test.cpp:1881: FAILED:\n  CHECK( worst.dbc <= -80.0 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "38a6cbcb1d8f7bb71e45ab30e717c79af454f66e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SyncOscillator: both edges of square and pulse slaves are band-limited\"\nRandomness seeded to: 2542963003\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.10",
+     "findings": [
+      "RUI-017"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine phase vocoder puts the energy at the shifted pitch",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )\nwith expansion:\n  4.03793507053796574 <= 1.5\nwith message:\n  MIDI 45 at -12 st: 99.9991 % of the energy at 55 Hz, strongest line 54.9979\n  Hz, level -4.03794 dB\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6214: FAILED:\n  CHECK( std::abs(tone.levelDb) <= 1.5 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "76234de4442fdb8a611cd5d6dbea31b0e6650c58"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine phase vocoder puts the energy at the shifted pitch\"\nRandomness seeded to: 3147553752\n===============================================================================\nAll tests passed (144 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.10",
+     "findings": [
+      "RUI-057"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Formant preservation keeps the level of the shifted voice",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:\n  6.493901719073774 <= 3.0\nwith message:\n  110 Hz at -7 st: partials below 4 kHz at -6.4939 dB against the envelope\n\n/home/user/krate-audio/dsp/tests/unit/processors/pitch_shift_processor_test.cpp:4264: FAILED:\n  CHECK( std::abs(levelDb) <= 3.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "ee15fa0604fc780acc0e2a565f1fea3d9c12529c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Formant preservation keeps the level of the shifted voice\"\nRandomness seeded to: 3372529278\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-018"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync is in tune for every note at an octave and above",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6231: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync is in tune for every note at an octave and above\"\nRandomness seeded to: 3956130370\n===============================================================================\nAll tests passed (290 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-083"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync splices at the true period, not at whole samples",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6250: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync splices at the true period\\, not at whole samples\"\nRandomness seeded to: 3371231956\n===============================================================================\nAll tests passed (160 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the frozen sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the frozen sound\"\nRandomness seeded to: 2175847294\n===============================================================================\nAll tests passed (45 assertions in 1 test case)",
+      "head": "4f465a395b4c309e2422603af53db3c1d338e895",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-020"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeVoice: Spectral Morph at the OSC B end plays OSC B",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_voice_test.cpp:3726: FAILED:\n  CHECK( share >= 0.95 )\nwith expansion:\n  0.21071733163505665 >= 0.94999999999999996\nwith message:\n  mix 1: 21.0717 % of the energy on the partials of 329.628 Hz, strongest line\n  353.866 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "fe6189c5ac3b267e145f73a6c85b077c3e6ec5c8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RuinaeVoice: Spectral Morph at the OSC B end plays OSC B\"\nRandomness seeded to: 1790820401\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-020"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SpectralMorphFilter has no hop-edge steps with two different tones",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1131: FAILED:\n  CHECK( roughness < 2.0 )\nwith expansion:\n  40.40800448915769039 < 2.0\nwith message:\n  largest over median curvature in the hop: 40.408\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 2 | 1 passed | 1 failed",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "22b340c15ec9a0981107a2ebdb4d9feab5d06929"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralMorphFilter has no hop-edge steps with two different tones\"\nRandomness seeded to: 4253798590\n===============================================================================\nAll tests passed (2 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.13",
+     "findings": [
+      "RUI-056"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SpectralMorphFilter spectral shift steps less at the hop edges",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:\n  1657.45026184290532001 <= 31.0\nwith message:\n  220 Hz at -12 st: largest over median curvature in the hop: 1657.45\n\n/home/user/krate-audio/dsp/tests/unit/processors/spectral_morph_filter_test.cpp:1158: FAILED:\n  CHECK( roughness <= 1.25 * c.windowed )\nwith expansion:",
+      "head": "9073164ac9cc45a1f160480d351b57a05901a7d3",
+      "body": "ead4d785cbe161dcc12f4fed42f603a8e3d8c2c0"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralMorphFilter spectral shift steps less at the hop edges\"\nRandomness seeded to: 3191508204\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "ce96fdcac307f4d7068483fdf72192ef8aae738d",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "e6bc5da0c9b6d42b20f0be450a3209b27307ac9d",
+    "done": [
+     "T1.8",
+     "T1.10",
+     "T1.13"
+    ],
+    "checked_with": "validator"
+   }
+  },
+  {
+   "n": 3,
+   "tasks": [
+    "T1.4",
+    "T1.11",
+    "T1.12",
+    "T1.14",
+    "T1.15"
+   ],
+   "base": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+   "cases": [
+    {
+     "task": "T1.4",
+     "findings": [
+      "RUI-008"
+     ],
+     "exe": "shared_tests",
+     "name": "HostTransport_TempoDropInsideABlockIsNotALoop",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:500: FAILED:\n  CHECK_FALSE( loopedAt(90.0, next, 512) )\nwith expansion:\n  !true\n\n-------------------------------------------------------------------------------\nHostTransport_TempoDropInsideABlockIsNotALoop\n  a ramp from 120 to 60 BPM, and a jump back inside it\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:510",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "f877638034115459bf77cae142febb50dd41951a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HostTransport_TempoDropInsideABlockIsNotALoop\"\nRandomness seeded to: 3399275733\n===============================================================================\nAll tests passed (16 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.4",
+     "findings": [
+      "RUI-008"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Ruinae_Arp_TempoDropDoesNotRestartThePattern",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4769: FAILED:\n  CHECK( notes.size() == static_cast<size_t>(endPpq / kStepQuarters) + 1 )\nwith expansion:\n  11 == 10\nwith message:\n  NoteOns: 60@0.000000 64@0.500000 60@0.716916 64@1.000011 67@1.500011 60@2.\n  000011 64@2.500011 67@3.000011 60@3.500011 64@4.000011 67@4.500011 \n\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4777: FAILED:\n  CHECK( offGrid == 0 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "830a7681e7dd3b09a90d51a60d54b29e9f23c0bd"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Ruinae_Arp_TempoDropDoesNotRestartThePattern\"\nRandomness seeded to: 2908157959\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-018"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync is in tune for every note at an octave and above",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync is in tune for every note at an octave and above\"\nRandomness seeded to: 683402498\n===============================================================================\nAll tests passed (290 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "RUI-083"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine PitchSync splices at the true period, not at whole samples",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync splices at the true period\\, not at whole samples\"\nRandomness seeded to: 2526381379\n===============================================================================\nAll tests passed (160 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "RUI-019"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the frozen sound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the frozen sound\"\nRandomness seeded to: 3795625271\n===============================================================================\nAll tests passed (45 assertions in 1 test case)",
+      "head": "412d1a03fe341c784220fef8557dd4a9fd2de3a3",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - two-stage notch sits at the centre frequency",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1988: FAILED:\n  CHECK( notch.monoDb <= -20.0 )\nwith expansion:\n  6.02059626498762945 <= -20.0\nwith message:\n  44100 Hz, centre 300 Hz: at the centre 6.0206 dB mono, 6.0206 / 6.0206 dB\n  stereo; at 20 kHz 5.65368 dB mono, 5.65368 / 5.65368 dB stereo\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1989: FAILED:\n  CHECK( notch.leftDb <= -20.0 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "ae0b3298f7c52e0316da574df3d2719b317a35c1"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - two-stage notch sits at the centre frequency\"\nRandomness seeded to: 3767938936\n===============================================================================\nAll tests passed (54 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - Sweep range covers sufficient octaves",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1657: FAILED:\n  CHECK( notchAtMin == Approx(expectedFirstNotch(expectedMinFreq)).margin(kBinHz) )\nwith expansion:\n  0.0f == Approx( 123.1616668701171875 )\nwith messages:\n  At min center (297.302 Hz): first notch at 0 Hz\n  At max center (3363.59 Hz): first notch at 14567.2 Hz\n  At 1000 Hz center: first notch at 0 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1658: FAILED:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "f385be42f6a58b6a0fdac020faa582be345f8cfe"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - Sweep range covers sufficient octaves\"\nRandomness seeded to: 2267319131\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.14",
+     "findings": [
+      "RUI-021"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Phaser - Sweep range symmetric in octaves around center",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1729: FAILED:\n  REQUIRE( notchLow > 0.0f )\nwith expansion:\n  0.0f > 0.0f\nwith message:\n  Notch at LFO=-1: 0 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "1f8f46876ac1bde32d53195ae3121b526bb68180"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - Sweep range symmetric in octaves around center\"\nRandomness seeded to: 4164560367\n===============================================================================\nAll tests passed (3 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC Phase sets the start phase of a note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:424: FAILED:\n  CHECK( worst <= 1e-4f )\nwith expansion:\n  0.256095588f <= 0.0001f\n\n-------------------------------------------------------------------------------\nOSC Phase sets the start phase of a note\n  Phase 0.25 starts the sine elsewhere than Phase 0\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:427",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "d9a340e280163ef60e1b905974c4aaff06c99391"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC Phase sets the start phase of a note\"\nRandomness seeded to: 839964343\n===============================================================================\nAll tests passed (279 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC A and B Phase parameters set the start phase of every note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )\nwith expansion:\n  0.25 <= 0.01\nwith message:\n  OSC A, Phase knob at 0.25: the note starts 0 degrees further than with the\n  knob at 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "15080088e558a4d61fb34fec626a658254d5115d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC A and B Phase parameters set the start phase of every note\"\nRandomness seeded to: 1063588888\n===============================================================================\nAll tests passed (22 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T1.15",
+     "findings": [
+      "RUI-022"
+     ],
+     "exe": "ruinae_tests",
+     "name": "OSC Phase displays in degrees",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:265: FAILED:\n  CHECK( quarter.starts_with(\"90\") )\nwith expansion:\n  false\nwith message:\n  parameter 104: \"25%\", \"100%\"\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:266: FAILED:\n  CHECK( quarter.find('%') == std::string::npos )\nwith expansion:",
+      "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
+      "body": "0f0db8dcbd6c306f18b570a4c1916d3f9e7abef7"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC Phase displays in degrees\"\nRandomness seeded to: 2242945507\n===============================================================================\nAll tests passed (8 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+    "done": [
+     "T1.4",
+     "T1.11",
+     "T1.14",
+     "T1.15"
+    ],
+    "checked_with": "validator"
+   }
+  }
+ ]
+}
