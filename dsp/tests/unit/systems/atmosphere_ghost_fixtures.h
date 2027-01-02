@@ -791,20 +791,40 @@ inline constexpr std::size_t kBaseCommitLatencySamples = 1115u;
 //                  windows-x64-release; enableFTZDAZ() via dsp_test_main.cpp
 //   Non-vacuous    rms = 0.089588424807581696 and
 //                  peak = 0.28974407911300659 are both NON-ZERO.
+// PROVENANCE (ELEVENTH harvest - Seraphis audit T1.1, specs/seraphis-audit, 2027-01-02;
+// supersedes the tenth above, kept for the record):
+//   Why            HarmonicCloud measures inharmonicity against partial 1, so the
+//                  fundamental stays at the played pitch. Vorago's default
+//                  inharmonicity (0.015) had raised the whole cloud by 12.8 cents;
+//                  it now sounds at the note and nearer to the body tuned to it. A
+//                  DELIBERATE change to what Fixture B renders: against the tenth
+//                  constant, worst metric relative error 0.0959 (bound 0.005): rms
+//                  0.089588 -> 0.098181 (+9.6 %), meanAbs 0.065739 -> 0.071927
+//                  (+9.4 %), totalVariation 1245.87 -> 1334.68 (+7.1 %), peak
+//                  0.289744 -> 0.292398 (+0.9 %).
+//   Harvested      INSIDE dsp_systems_tests by clause (a)'s own paste-ready
+//                  printer, run twice on the same binary; the two printed
+//                  literals are byte-identical.
+//   Machine        Linux container, Intel Xeon 2.10 GHz
+//   Toolchain      GCC 13.3.0, preset linux-release; enableFTZDAZ() via
+//                  dsp_test_main.cpp. The FIRST harvest off Windows, at unchanged
+//                  bounds; not yet re-checked with MSVC.
+//   Non-vacuous    rms and peak are both NON-ZERO; checkpoint 0 is exactly 0
+//                  (silent engine at sample 0), as before.
 inline constexpr Krate::DSP::TestUtils::RenderFingerprint kBaseCommitVoragoFingerprint{
-    .rms = 0.089588424807581696,
-    .peak = 0.28974407911300659,
-    .meanAbs = 0.065739253692480168,
-    .totalVariation = 1245.8695088834156,
+    .rms = 0.098181048648246019,
+    .peak = 0.2923983633518219,
+    .meanAbs = 0.071927446610728793,
+    .totalVariation = 1334.6793499276064,
     .checkpoints = {
-        0.00000000f, 2.31438207e-06f, 9.97973530e-06f, -0.000248011289f,
-        -0.00177753414f, -0.000394895906f, -0.00897187740f, 0.0277526751f,
-        -0.0298653841f, 0.109294049f, 0.145873189f, 0.0800015554f,
-        0.000820515270f, -0.177834079f, 0.0158628765f, -0.150784910f,
-        0.0403377824f, -0.0524944998f, 0.129567981f, 0.0737003982f,
-        -0.118257411f, -0.0470192134f, -0.194859415f, 0.0498292558f,
-        -0.136673421f, 0.0130775543f, 0.108772963f, 0.121365286f,
-        0.151952863f, 0.0382159092f, 0.146167979f, -0.109008856f,}};
+        0.00000000f, 2.15531031e-06f, -4.72119391e-05f, -0.000516832806f,
+        -0.00220421562f, 0.00194107206f, 0.000197901230f, 0.0441532992f,
+        -0.0222839247f, 0.0624698773f, -0.0414302982f, -0.120337479f,
+        -0.0791965723f, -0.0918215141f, 0.212610453f, 0.0847472325f,
+        0.135560244f, -0.0981320888f, -0.0123352511f, -0.0271757189f,
+        -0.179689661f, -0.0726934895f, -0.133312076f, 0.175426483f,
+        0.0596229918f, 0.0911699682f, 0.0208525155f, -0.126020655f,
+        -0.0581979454f, -0.0883554369f, 0.177360728f, 0.0180531554f,}};
 
 // -----------------------------------------------------------------------------
 // 6.3 Fixture C - SC-011 (c)'s forward arm at the SHORT (filling-ring) pre-roll
