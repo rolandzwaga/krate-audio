@@ -159,7 +159,8 @@ private:
     void takeFirstSample() noexcept {
         if (!firstSamplePending_) return;
         firstSamplePending_ = false;
-        heldValue_ = sampleCurrentInput();
+        heldValue_ = (inputType_ == SampleHoldInputType::Random) ? Xorshift32{kFirstValueSeed}.nextFloat()
+                                                                 : sampleCurrentInput();
         outputSmoother_.snapTo(heldValue_);
     }
 
@@ -196,6 +197,8 @@ private:
     float externalLevel_ = 0.0f;
 
     static constexpr uint32_t kSeed = 54321;  ///< restored by prepare() and reset()
+    /// The value of the first period comes from a draw of its own, so every step after it is the one it always was.
+    static constexpr uint32_t kFirstValueSeed = kSeed ^ 0x9E3779B9u;
     Xorshift32 rng_{kSeed};
     OnePoleSmoother outputSmoother_;
     double sampleRate_ = 44100.0;

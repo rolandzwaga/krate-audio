@@ -64,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A harmonizer voice that comes back no longer plays old sound** — Raising a voice from -60 dB in Phase Vocoder mode began with up to 80 ms of sound from before it was muted, however long ago that was, and a click. A voice removed with Num Voices and added again did the same in every pitch mode, more quietly.
 - **Synced Sample & Hold and Random step on the beat** — With Sync on, their steps fell at a fixed but arbitrary distance from the beat, another one each time playback started. They now follow the song position, also after a jump or a loop.
 - **Sample & Hold and Random keep the tempo at long and very short note values** — 4/1 at 90 BPM stepped every 10 s instead of every 10.67 s, and 1/64 triplets above 125 BPM were too slow, as were all note values at tempos above 300 BPM.
-- **Sample & Hold and Random modulate from the start** — They gave 0 until their first step: for 10 s at 0.1 Hz. Patches that use them play another random sequence than before, with the same range and rate.
+- **Sample & Hold and Random modulate from the start** — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step is the one it was.
 
 ## [1.3.2] - 2026-12-28
 
