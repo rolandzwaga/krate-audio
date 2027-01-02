@@ -5,12 +5,6 @@ All notable changes to Iterum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- **Shimmer and Freeze's Harmonic Drones shift to the right pitch** *(shared pitch shifter)* — Notes from about C4 to E4 came out up to more than a semitone off when shifted up by 11 semitones or more, which includes the default octave. Every other shifted note was up to 6 cents off and is now exact. This changes the sound of both modes slightly, and clearly for those notes.
-
 ## [1.2.5] - 2026-12-28
 
 ### Fixed
