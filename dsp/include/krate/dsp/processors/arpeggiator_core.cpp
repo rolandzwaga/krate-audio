@@ -143,6 +143,16 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             syncAfterFirstStep = hostSynced;
         }
 
+        // A new step length without a host sync reaches the running step now, not at its end, which may be seconds
+        // away (GRA-057). swingStepCounter_ names the next step, so the running one is the other half of the pair.
+        // A step that has run for the new length already is over: the next one starts here. Waiting for its next
+        // multiple would lose a step whenever a rising rate passes the running step's end.
+        if (std::exchange(stepLengthDirty_, false) && !hostSynced && !stepDueNow()) {
+            const auto running = stepClock_.stepIndex();
+            stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 != 0));
+            if (stepClock_.stepIndex() != running) restartStepClock();
+        }
+
         // Empty buffer with latch Off: emit NoteOff for current arp notes,
         // flush all pending NoteOffs, then return (FR-007, FR-024).
         // Spec 142: in Sequencer mode the pattern (lane 9) is the source,
@@ -156,6 +166,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
             idle_ = true;
+            appliedSwing_ = swing_;  // no step plays: a changed Swing has no pair to wait for
             // Time passes for the clock while idle, so a host sync finds it on the grid.
             stepClock_.advance(ctx.blockSize);
             stepEdgeFired_ = false;
@@ -343,7 +354,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 // If step boundary also fires at this exact sample, process it
                 if (stepDueNow()) {
                     // The step starts after the swing reset: the long half
-                    beginStepAtEdge();
+                    beginStepAtEdge(hostSynced);
                     fireStep(ctx, sampleOffset, outputEvents, eventCount,
                              maxEvents, samplesProcessed, blockSize);
                 } else {
@@ -369,7 +380,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 if (stepDueNow() && !heldForLoopStart(samplesProcessed)) {
                     // Step fires at same offset -- process it
                     // 074-ratcheting: size the step before fireStep (FR-025)
-                    beginStepAtEdge();
+                    beginStepAtEdge(hostSynced);
                     fireStep(ctx, sampleOffset, outputEvents, eventCount, maxEvents,
                              samplesProcessed, blockSize);
                 }
@@ -385,7 +396,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
                 // step's fireStep() already advanced swingStepCounter_ to this
                 // step, so this step lasts its own swung length and fireStep()
                 // sizes its gate and sub-steps from it. (FR-025, R-199)
-                beginStepAtEdge();
+                beginStepAtEdge(hostSynced);
 
                 // First emit any pending NoteOffs that are also due at this sample
                 emitDuePendingNoteOffs(sampleOffset, outputEvents, eventCount, maxEvents);

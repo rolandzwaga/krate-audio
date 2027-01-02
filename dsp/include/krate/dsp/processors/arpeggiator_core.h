@@ -335,6 +335,8 @@ public:
         hostSyncedThisBlock_ = false;
         pendingSyncScaledPpq_ = 0.0;
         swingStepCounter_ = 0;
+        appliedSwing_ = swing_;
+        stepLengthDirty_ = false;
         wasPlaying_ = false;
         firstStepPending_ = true;
         transportLoopPending_ = false;
@@ -483,12 +485,16 @@ public:
     }
 
     /// @brief Toggle tempo sync vs free rate mode (FR-012).
+    /// Without a host position the running step takes its new length in the next processBlock (GRA-057); so for
+    /// setNoteValue and setFreeRate. With one, the host sync moves the clock.
     void setTempoSync(bool sync) noexcept {
+        if (sync != tempoSync_) stepLengthDirty_ = true;
         tempoSync_ = sync;
     }
 
     /// @brief Set tempo-synced step rate (FR-013).
     void setNoteValue(NoteValue val, NoteModifier mod) noexcept {
+        if (tempoSync_ && (val != noteValue_ || mod != noteModifier_)) stepLengthDirty_ = true;
         noteValue_ = val;
         noteModifier_ = mod;
     }
@@ -497,7 +503,9 @@ public:
     /// A non-finite rate keeps the previous one (it feeds a size_t cast).
     void setFreeRate(float hz) noexcept {
         if (!detail::isFinite(hz)) return;
-        freeRateHz_ = std::clamp(hz, kMinFreeRate, kMaxFreeRate);
+        const float rate = std::clamp(hz, kMinFreeRate, kMaxFreeRate);
+        if (!tempoSync_ && rate != freeRateHz_) stepLengthDirty_ = true;
+        freeRateHz_ = rate;
     }
 
     /// @brief Speed factor for the tempo-synced step, clamped 0.25-4 (default 1).
@@ -518,6 +526,7 @@ public:
 
     /// @brief Set swing as percentage 0-75% (FR-016).
     /// Stored internally as 0.0-0.75 (divided by 100).
+    /// A change applies from the next swing pair on (appliedSwing_).
     void setSwing(float percent) noexcept {
         float clamped = std::clamp(percent, kMinSwing, kMaxSwing);
         swing_ = clamped / 100.0f;
@@ -1283,8 +1292,8 @@ private:
     double exactStepSamplesFor(double tempoBPM, double ctxSampleRate, bool evenStep) const noexcept {
         const double base = tempoSync_ ? exactBaseStepSamples(tempoBPM, ctxSampleRate)
                                        : sampleRate_ / static_cast<double>(freeRateHz_);
-        if (swing_ <= 0.0f) return base;
-        const double longHalf = base * (1.0 + static_cast<double>(swing_));
+        if (appliedSwing_ <= 0.0f) return base;
+        const double longHalf = base * (1.0 + static_cast<double>(appliedSwing_));
         return evenStep ? longHalf : 2.0 * base - longHalf;
     }
 
@@ -1301,7 +1310,16 @@ private:
 
     /// @brief A step starts on the clock's current edge: give the clock its exact length (the half named by
     /// swingStepCounter_) and size the running step from the edges, llround(next edge) - llround(this edge).
-    void beginStepAtEdge() noexcept {
+    /// A changed Swing is taken over here, where a pair starts: a pair's start does not depend on the swing, so no
+    /// onset moves into the past (lost) or comes a second time (GRA-056).
+    void beginStepAtEdge(bool hostSynced) noexcept {
+        if (swing_ != appliedSwing_) {
+            // The straight sync does not set the swing parity: on the host's grid the clock's step index names it.
+            if (hostSynced && appliedSwing_ <= 0.0f && stepClock_.stepIndex() % 2 != swingStepCounter_ % 2) {
+                ++swingStepCounter_;
+            }
+            if (swingStepCounter_ % 2 == 0) appliedSwing_ = swing_;
+        }
         sampleCounter_ = 0;
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));
         currentStepDuration_ = stepClock_.currentStepSamples();
@@ -1312,6 +1330,7 @@ private:
     /// R-071's idle restart without host sync). Unsynced until a host sync re-anchors it: on a host-synced call,
     /// processBlock applies the sync right after that step, in the same call (RULE-1203-ARP-PLAY-EDGE).
     void restartStepClock() noexcept {
+        appliedSwing_ = swing_;
         stepClock_.reset();
         stepClock_.setStepSamples(exactStepSamplesFor(syncTempoBPM_, syncSampleRate_, swingStepCounter_ % 2 == 0));
         stepEdgeFired_ = false;
@@ -1324,7 +1343,7 @@ private:
         const double scale = static_cast<double>(rateScale_);
         const double quartersPerStep = static_cast<double>(getBeatsForNote(noteValue_, noteModifier_)) / scale;
         const double clockPpq = pendingSyncScaledPpq_ / scale;
-        if (swing_ > 0.0f) {
+        if (appliedSwing_ > 0.0f) {
             syncSwingPair(clockPpq, quartersPerStep);
             return;
         }
@@ -1345,7 +1364,7 @@ private:
         grid.syncToPpq(clockPpq, 2.0 * quartersPerStep, syncTempoBPM_);
         if (grid.currentStepSamples() == 0) return;  // invalid tempo: no grid
         const double base = quartersPerStep * (60.0 / syncTempoBPM_) * sampleRate_;
-        const double longHalf = base * (1.0 + static_cast<double>(swing_));
+        const double longHalf = base * (1.0 + static_cast<double>(appliedSwing_));
         const size_t toPair = grid.samplesToNextStep();
         const size_t sincePair = toPair == 0 ? 0 : grid.currentStepSamples() - toPair;
         grid.setStepSamples(longHalf);
@@ -2245,6 +2264,7 @@ private:
     double syncSampleRate_ = 0.0;  ///< Sample rate of the current processBlock (the step lengths)
     float gateLengthPercent_ = 80.0f;
     float swing_ = 0.0f;  ///< Stored as 0.0-0.75 (user-facing 0-75% divided by 100)
+    float appliedSwing_ = 0.0f;  ///< The swing the running pair of steps plays with (beginStepAtEdge takes swing_ over)
 
     // =========================================================================
     // Timing State
@@ -2256,6 +2276,8 @@ private:
     MusicalStepClock stepClock_;
     /// The step on the clock's current edge has fired (cleared when the clock moves on).
     bool stepEdgeFired_ = false;
+    /// Note value, tempo sync or free rate changed the step length since the last processBlock.
+    bool stepLengthDirty_ = false;
     /// Scaled PPQ recorded by syncToMusicalPosition; processBlock syncs the clock to it at its own tempo.
     double pendingSyncScaledPpq_ = 0.0;
     size_t sampleCounter_ = 0;      ///< Samples since the running step fired
