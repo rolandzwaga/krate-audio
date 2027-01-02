@@ -18,9 +18,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -1549,6 +1551,187 @@ TEST_CASE("MidiNoteDelay: an echo that gives way frees its slot at once", "[Midi
                      << describeEvent(reference, diff) << ", plan " << describeEvent(stream, diff));
         CHECK(diff == -1);
     }
+}
+
+// =============================================================================
+// Long echo chains, tempo changes and the gate limit (Gradus audit T2.10, T2.11: GRA-003, GRA-023, GRA-004)
+// =============================================================================
+
+TEST_CASE("MidiNoteDelay: a 4-note chord at 1/16 keeps all 8 repeats", "[MidiNoteDelay][overflow]")
+{
+    // 120 BPM: a 1/16 is 5512.5 samples, the delay (1/4) four of them. Every step's chord is held for four steps, and
+    // nine chords without a common pitch follow each other, so no echo finds its pitch taken.
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Synced;
+    config.noteValueIndex = 13;  // 1/4
+    config.feedbackCount = 8;
+    config.velocityDecay = 0.1f;
+    config.gateScaling = 0.1f;
+
+    constexpr double kStepSamples = 5512.5;
+    constexpr int kSteps = 128;  // 16 s
+    constexpr uint8_t kSourceVelocity = 127;  // the echoes are quieter
+    std::vector<ArpEvent> input;
+    for (int step = 0; step < kSteps; ++step) {
+        const auto at = static_cast<int32_t>(std::llround(step * kStepSamples));
+        const int chord = (step / 4) % 9;
+        for (const auto& [type, offset] : {std::pair{ArpEvent::Type::NoteOn, 0}, std::pair{ArpEvent::Type::NoteOff, 2000}}) {
+            for (int note = 0; note < 4; ++note) {
+                const auto velocity = type == ArpEvent::Type::NoteOn ? kSourceVelocity : uint8_t{0};
+                input.push_back(ArpEvent{type, static_cast<uint8_t>(40 + 9 * note + chord), velocity, at + offset, false});
+            }
+        }
+    }
+
+    // 16 s of notes, the last one's eight quarters and the last gate
+    const auto stream = renderMidiDelayStream(config, input, 21 * 44100, {512});
+
+    const auto noteOnsBetween = [&stream](double fromSeconds, double toSeconds, bool echoes) {
+        return std::count_if(stream.begin(), stream.end(), [=](const ArpEvent& e) {
+            const double at = e.sampleOffset / 44100.0;
+            return e.type == ArpEvent::Type::NoteOn && at >= fromSeconds && at < toSeconds
+                && (e.velocity != kSourceVelocity) == echoes;
+        });
+    };
+    const auto sources = noteOnsBetween(8.0, 12.0, false);
+    REQUIRE(sources == 4 * 32);
+    CHECK(noteOnsBetween(8.0, 12.0, true) == 8 * sources);
+    CHECK(noteOnsBetween(0.0, 21.0, true) == 8 * 4 * kSteps);  // the whole run, its end too
+
+    checkEachPitchAlternates(stream);  // one NoteOff per NoteOn
+}
+
+namespace {
+
+/// One key at 0 with four echoes, a quarter (or 500 ms) apart, a tone higher each time; the tempo of a call follows
+/// from its start. Returns every event, at absolute samples.
+std::vector<ArpEvent> echoesUnderTempo(TimeMode timeMode, size_t blockSize, int64_t totalSamples,
+                                       const std::function<double(int64_t)>& tempoAt, int64_t cutAt)
+{
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = timeMode;
+    config.noteValueIndex = 13;  // 1/4
+    config.delayTimeMs = 500.0f;
+    config.feedbackCount = 4;
+    config.velocityDecay = 0.1f;
+    config.pitchShiftPerRepeat = 2;
+    config.gateScaling = 1.0f;
+    MidiNoteDelay delay;
+    delay.setStepConfig(0, config);
+
+    const std::vector<ArpEvent> strike{makeNoteOn(60, 100), {ArpEvent::Type::NoteOff, 60, 0, 1, false}};
+    std::vector<ArpEvent> stream;
+    std::array<ArpEvent, 64> output{};
+    int64_t start = 0;
+    while (start < totalSamples) {
+        auto n = static_cast<int64_t>(blockSize);
+        if (start < cutAt) n = std::min(n, cutAt - start);  // the host cuts its block at the tempo change
+        const auto ctx = makeCtx(44100.0, static_cast<size_t>(n), tempoAt(start));
+        const size_t count = delay.process(ctx, std::span<const ArpEvent>(strike), start == 0 ? strike.size() : 0,
+                                           std::span<ArpEvent>(output));
+        for (size_t i = 0; i < count; ++i) {
+            stream.push_back(output[i]);
+            stream.back().sampleOffset += static_cast<int32_t>(start);
+        }
+        start += n;
+    }
+    return stream;
+}
+
+/// The echoes' NoteOns (or NoteOffs) come at these samples, each within two.
+void checkEchoTimes(const std::vector<ArpEvent>& stream, ArpEvent::Type type, const std::vector<double>& expected)
+{
+    std::vector<ArpEvent> events = filterByType(stream, type);
+    REQUIRE(events.size() == expected.size() + 1);  // the key's own event comes first
+    for (size_t k = 0; k < expected.size(); ++k) {
+        INFO((type == ArpEvent::Type::NoteOn ? "NoteOn" : "NoteOff") << " of echo " << k + 1 << ": "
+             << events[k + 1].sampleOffset / 44100.0 << " s, expected " << expected[k] / 44100.0 << " s");
+        CHECK(static_cast<int>(events[k + 1].note) == 60 + 2 * static_cast<int>(k + 1));
+        CHECK(std::abs(static_cast<double>(events[k + 1].sampleOffset) - expected[k]) <= 2.0);
+    }
+}
+
+} // namespace
+
+TEST_CASE("MidiNoteDelay: waiting synced echoes follow a tempo change", "[MidiNoteDelay][tempo]")
+{
+    constexpr double kRate = 44100.0;
+    const size_t blockSize = GENERATE(size_t{64}, size_t{512}, size_t{4096});
+    INFO("block size " << blockSize);
+
+    constexpr int64_t kChange = 33075;  // 0.75 s
+    const auto halved = [](int64_t at) { return at < kChange ? 120.0 : 60.0; };
+
+    SECTION("Synced 1/4, 120 to 60 BPM at 0.75 s") {
+        const auto stream = echoesUnderTempo(TimeMode::Synced, blockSize, 6 * 44100, halved, kChange);
+        checkEchoTimes(stream, ArpEvent::Type::NoteOn, {0.5 * kRate, 1.25 * kRate, 2.25 * kRate, 3.25 * kRate});
+        // The gate is 0.8 quarters. Echo 1 sounds at the change: 0.15 s of it are left, which become 0.3 s.
+        checkEchoTimes(stream, ArpEvent::Type::NoteOff, {1.05 * kRate, 2.05 * kRate, 3.05 * kRate, 4.05 * kRate});
+    }
+
+    SECTION("Free 500 ms: the tempo does not matter") {
+        const auto stream = echoesUnderTempo(TimeMode::Free, blockSize, 6 * 44100, halved, kChange);
+        checkEchoTimes(stream, ArpEvent::Type::NoteOn, {0.5 * kRate, 1.0 * kRate, 1.5 * kRate, 2.0 * kRate});
+        checkEchoTimes(stream, ArpEvent::Type::NoteOff, {0.9 * kRate, 1.4 * kRate, 1.9 * kRate, 2.4 * kRate});
+    }
+
+    SECTION("Synced 1/4, a ramp from 120 down to 60 BPM over two seconds") {
+        // A new tempo in every call: many small changes add up to no error.
+        const auto ramp = [](int64_t at) { return 120.0 - 60.0 * std::min(1.0, static_cast<double>(at) / (2.0 * kRate)); };
+        const auto stream = echoesUnderTempo(TimeMode::Synced, blockSize, 6 * 44100, ramp, 0);
+        // The sample at which the song has gone on by k quarters, the tempo constant within each call
+        std::vector<double> quarters;
+        double beats = 0.0;
+        for (int64_t start = 0; quarters.size() < 4; start += static_cast<int64_t>(blockSize)) {
+            const double beatsPerSample = ramp(start) / 60.0 / kRate;
+            const double next = beats + static_cast<double>(blockSize) * beatsPerSample;
+            while (quarters.size() < 4 && next > static_cast<double>(quarters.size() + 1)) {
+                quarters.push_back(static_cast<double>(start)
+                                   + (static_cast<double>(quarters.size() + 1) - beats) / beatsPerSample);
+            }
+            beats = next;
+        }
+        checkEchoTimes(stream, ArpEvent::Type::NoteOn, quarters);
+    }
+}
+
+TEST_CASE("MidiNoteDelay: echo gate stops growing at the gate scale limit", "[MidiNoteDelay][gate]")
+{
+    // Gate scale 200 % doubled the gate with every repeat: repeat 16 was 52429 delay times long.
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Synced;
+    config.noteValueIndex = 10;  // 1/8 at 120 BPM: 11025 samples
+    config.feedbackCount = 16;
+    config.velocityDecay = 0.0f;
+    config.gateScaling = 2.0f;
+    config.pitchShiftPerRepeat = 1;  // every echo on its own pitch
+    MidiNoteDelay delay;
+    delay.setStepConfig(0, config);
+
+    constexpr int32_t kLongestGate = 17640;  // 0.8 x 2 x 11025
+    auto ctx = makeCtx(44100.0, 512, 120.0);
+    const auto key = makeNoteOn(60, 127);
+    const auto events = collectEchoes(delay, ctx, 30 * 44100 / 512 + 1, &key);
+
+    size_t echoes = 0;
+    for (const auto& on : filterByType(events, ArpEvent::Type::NoteOn)) {
+        if (on.note == 60) continue;
+        ++echoes;
+        const auto off = std::find_if(events.begin(), events.end(), [&on](const ArpEvent& e) {
+            return e.type == ArpEvent::Type::NoteOff && e.note == on.note;
+        });
+        INFO("repeat " << on.note - 60 << " struck at " << on.sampleOffset);
+        CHECK(off != events.end());
+        if (off == events.end()) continue;
+        INFO("its gate is " << off->sampleOffset - on.sampleOffset << " samples");
+        CHECK(off->sampleOffset - on.sampleOffset <= kLongestGate + 1);
+        if (on.note == 61) CHECK(off->sampleOffset - on.sampleOffset == kLongestGate);
+    }
+    CHECK(echoes == 16);
+    CHECK(delay.pendingCount() == 0);
 }
 
 }} // namespace KRATE_UNITY_ID

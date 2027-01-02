@@ -93,6 +93,9 @@ add_executable(gradus_tests
     # The playhead parameters name the step that sounds (Gradus audit GRA-053)
     unit/processor/playhead_step_test.cpp
 
+    # Automated Speed Curve Depth reaches the engine (Gradus audit GRA-043)
+    unit/processor/speed_curve_depth_test.cpp
+
     # MIDI boundary representation guards (MIDI-flow audit GMF-013/015/017)
     unit/processor/boundary_metadata_test.cpp
 
