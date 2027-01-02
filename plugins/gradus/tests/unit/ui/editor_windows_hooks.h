@@ -483,7 +483,7 @@ inline void addVisibleChildren(DescriptionText& text, const char* name, const VS
 /// The lane that a window shows, by everything that follows the choice: the strip, its tabs and the ring; the controls
 /// of the lane, which are children of the template; its curve, which is one of the frame; and the bar of the curve.
 [[nodiscard]] inline std::string laneChoiceText(VSTGUI::CFrame& window) {
-    constexpr std::uint32_t kCurveBar = 10;  // behind the template, the Markov matrix and the eight curves
+    constexpr std::uint32_t kCurveBar = 11;  // behind the template, the Markov matrix and the nine curves
     const auto& strip = only<::Gradus::DetailStrip>(window);
     DescriptionText text("lane");
     text.add("strip", strip.selectedLane())
@@ -600,10 +600,10 @@ inline void showPresetOverlays(VSTGUI::CFrame& window) {
 // order in which didOpen adds to it, or of a preset overlay.
 // ------------------------------------------------------------------------------
 
-/// The labels that come and go with their lane, and the bar of the speed curves with its label and its menu.
+/// The labels that come and go with their lane, and the label and the menu in the bar of the speed curves, which shows on
+/// every lane.
 [[nodiscard]] inline std::vector<std::string> namedViews() {
-    std::vector<std::string> paths = {"10:CViewContainer", "10:CViewContainer/2:CTextLabel",
-                                      "10:CViewContainer/11:COptionMenu"};
+    std::vector<std::string> paths = {"11:CViewContainer/2:CTextLabel", "11:CViewContainer/12:COptionMenu"};
     for (const int label : {23, 25, 27, 29, 31, 33, 35, 37, 40, 42})
         paths.push_back("0:CViewContainer/" + std::to_string(label) + ":CTextLabel");
     return paths;
@@ -622,12 +622,12 @@ inline void showPresetOverlays(VSTGUI::CFrame& window) {
          .showsOnly = "the notice of a newer version, for which no test sends a request"}};
 
     // Delete, 6, is a live view: it is dim while no preset is selected.
-    const std::string browser = "11:PresetBrowserView/";
+    const std::string browser = "12:PresetBrowserView/";
     all.push_back({.path = browser + "4:OutlineBrowserButton", .showsOnly = "the fixed face of the Save button"});
     all.push_back({.path = browser + "5:OutlineBrowserButton", .showsOnly = "the fixed face of the Import button"});
     all.push_back({.path = browser + "7:OutlineBrowserButton", .showsOnly = "the fixed face of the Close button"});
-    std::vector<std::string> dialogButtons = {"12:SavePresetDialogView/0:CViewContainer/4:OutlineBrowserButton",
-                                              "12:SavePresetDialogView/0:CViewContainer/5:OutlineBrowserButton"};
+    std::vector<std::string> dialogButtons = {"13:SavePresetDialogView/0:CViewContainer/4:OutlineBrowserButton",
+                                              "13:SavePresetDialogView/0:CViewContainer/5:OutlineBrowserButton"};
     for (const char* const dialog : {"8:CViewContainer/", "9:CViewContainer/", "10:CViewContainer/"}) {
         for (const char* const button : {"2:OutlineBrowserButton", "3:OutlineBrowserButton"})
             dialogButtons.push_back(browser + dialog + button);

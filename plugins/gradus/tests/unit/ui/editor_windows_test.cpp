@@ -323,8 +323,10 @@ TEST_CASE("Gradus_SpeedCurveDepthKnobs", "[gradus][controller][ui][editor-window
     REQUIRE(host.gestures == 1);
     REQUIRE(editsOfABoundKnob >= 3);
 
-    for (ParamID id = ::Gradus::kArpVelocityLaneSpeedCurveDepthId;
-         id <= ::Gradus::kArpInversionLaneSpeedCurveDepthId; ++id) {
+    std::vector<ParamID> depthIds{::Gradus::kArpMidiDelayLaneSpeedCurveDepthId};
+    for (ParamID id = ::Gradus::kArpVelocityLaneSpeedCurveDepthId; id <= ::Gradus::kArpInversionLaneSpeedCurveDepthId; ++id)
+        depthIds.push_back(id);
+    for (const ParamID id : depthIds) {
         INFO("parameter " << id);
         VSTGUI::CControl& knob = controlIn(window, id);
 

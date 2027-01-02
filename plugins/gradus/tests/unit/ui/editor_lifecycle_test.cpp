@@ -287,11 +287,11 @@ TEST_CASE("Gradus_SpeedCurveInEveryEditorWindow", "[gradus][controller][ui][life
     REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
     const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
 
-    /// How many of the window's 8 curve editors show.
+    /// How many of the window's 9 curve editors show: one per lane of the strip.
     const auto curvesShown = [](const ProbeEditor& window) {
         std::vector<::Gradus::SpeedCurveEditor*> curves;
         window.frame().getChildViewsOfType<::Gradus::SpeedCurveEditor>(curves, true);
-        REQUIRE(curves.size() == 8);
+        REQUIRE(curves.size() == 9);
         return std::ranges::count_if(curves, [](const auto* curve) { return curve->isVisible(); });
     };
     /// The switch of the window's Speed Curve bar: the bar lies directly in the frame.
@@ -342,7 +342,7 @@ TEST_CASE("Gradus_EditedSpeedCurveSurvivesReopening", "[gradus][controller][ui][
     const auto curvesOf = [](const ProbeEditor& window) {
         std::vector<::Gradus::SpeedCurveEditor*> curves;
         window.frame().getChildViewsOfType<::Gradus::SpeedCurveEditor>(curves, true);
-        REQUIRE(curves.size() == 8);
+        REQUIRE(curves.size() == 9);
         return curves;
     };
     constexpr auto kPreset = ::Gradus::SpeedCurvePreset::Triangle;
@@ -412,7 +412,7 @@ TEST_CASE("Gradus: pin strip cells are not covered by the speed curve bar", "[gr
 {
     using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
     constexpr int kPitchLane = 2;
-    constexpr int kSpeedCurveLanes = 8;  // every lane but MIDI Delay
+    constexpr int kSpeedCurveLanes = 9;  // every lane of the strip
     Krate::TestSupport::ensureVstguiInitialized();
     ::Gradus::Controller controller;
     REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
@@ -472,8 +472,6 @@ TEST_CASE("Gradus: pin strip cells are not covered by the speed curve bar", "[gr
             CHECK(under.empty());
         }
     }
-    strips.front()->selectLane(kSpeedCurveLanes);
-    CHECK_FALSE(bar->isVisible());  // the MIDI Delay lane has no speed curve
 
     window.close();
     controller.terminate();

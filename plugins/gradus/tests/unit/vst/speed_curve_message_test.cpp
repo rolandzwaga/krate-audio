@@ -6,6 +6,7 @@
 // (parameters/speed_curve_message.h); this case pins what the controller puts on the wire, so moving the encoder
 // cannot change a byte.
 
+#include <editor_windows_probe.h>
 #include <preset_browser_probe.h>
 
 #include "controller/controller.h"
@@ -17,6 +18,7 @@
 #include "ui/speed_curve_presets.h"
 #include "ui/toggle_button.h"
 
+#include "base/source/updatehandler.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -206,10 +208,16 @@ TEST_CASE("Gradus: every lane with a Speed Curve Depth has a curve in the editor
         window.frame().getChildViewsOfType<Gradus::SpeedCurveEditor>(curves, true);
         return curves;
     };
+    // A headless frame attaches no view, so the container of the pages stays empty by itself (editor_windows_pages.h).
+    const auto showPageOfSource = [](const ProbeEditor& window) {
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        Krate::TestSupport::EditorWindowsProbeDetail::followControls(window.frame());
+    };
     // The page of Source = Live, then the one of Sequencer: on each, every lane of the strip in turn.
     for (const double source : {0.0, 1.0}) {
         ctrl->setParamNormalized(Gradus::kArpSourceModeId, source);
         ProbeEditor window(*ctrl, "editor", uidesc);
+        showPageOfSource(window);
         std::vector<Gradus::DetailStrip*> strips;
         window.frame().getChildViewsOfType<Gradus::DetailStrip>(strips, true);
         REQUIRE(strips.size() == 1);
@@ -254,6 +262,7 @@ TEST_CASE("Gradus: every lane with a Speed Curve Depth has a curve in the editor
     reopened->setParamNormalized(Gradus::kArpSourceModeId, 1.0);  // with the page of the Sequencer Note lane
     {
         ProbeEditor window(*reopened, "editor", uidesc);
+        showPageOfSource(window);
         const auto curves = curveEditorsOf(window);
         const auto shown = std::ranges::count_if(curves, [](const Gradus::SpeedCurveEditor* curve) {
             return curve->curveData().enabled && curve->curveData().presetIndex == static_cast<int>(kPreset);
