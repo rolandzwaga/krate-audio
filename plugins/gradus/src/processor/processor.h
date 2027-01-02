@@ -104,10 +104,10 @@ public:
     void snapToParameters() noexcept;
 
     /// At least every parameter the controller registers: every ID lies in [kArpBaseId, kArpSequencerNoteLaneEndId]
-    /// or in [kAuditionEnabledId, kAuditionDecayId].
+    /// or in [kAuditionEnabledId, kAuditionDecayId], or is kMidiPanicId.
     static constexpr std::size_t kMaxParamQueues = 1024;
     static_assert(static_cast<std::size_t>(kArpSequencerNoteLaneEndId - kArpBaseId + 1)
-                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1)
+                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1) + 1
                       <= kMaxParamQueues,
                   "one automation queue per registered parameter");
 

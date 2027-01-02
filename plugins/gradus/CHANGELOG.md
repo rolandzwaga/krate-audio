@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Transpose shows steps** — Its value read "st" for semitones, but with a scale it moves scale degrees: +7 in a major scale is an octave.
 - **Swing shows its ratio** — The value now reads, for example, "33% (2.0:1)", the length of the long step to the short one. 33 % is the triplet feel and 50 % the dotted one. A percentage typed in the host now sets that swing; before, every number above 1 set the maximum.
 - **Two instances make their own random choices** — Two Gradus tracks with 50 % Probability played and rested on the same steps, and Random, Humanize, Length Jitter and the first Dice were alike too. Each new instance now has its own, saved with the project: a project plays the same each time you start it and after you reopen it. Projects from before sound as they did, and a preset from the browser leaves the instance its own choices. A duplicated track makes the same choices as its original.
+- **All Sound Off and All Notes Off stop the arpeggiator** — A panic from the keyboard or the host (CC 120 or 123) did not reach Gradus: a latched arp and the waiting echoes played on. Both now end every note, the held and latched keys and the echoes. A Sequencer pattern goes on with the transport.
 
 ## [1.12.2] - 2026-12-28
 

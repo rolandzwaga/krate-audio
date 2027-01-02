@@ -939,7 +939,8 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
 {
     // Block-rate adoption step 3 (T3.23, design 2.7 and 5.1). The class follows the controller's registration
     // (registerArpParams, registerSequencerNoteLaneParams, Controller::initialize): stepCount > 0 is Discrete (a step
-    // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice Trigger.
+    // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice and the MIDI panic
+    // Trigger.
     // Gradus_BlockRate_PolicyFollowsStepCount compares this table with the controller.
     using Krate::Plugins::AutomationPolicy;
     constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
@@ -990,6 +991,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
         {.lo = kAuditionVolumeId, .hi = kAuditionVolumeId, .is = kContinuous},  // 0-1
         {.lo = kAuditionWaveformId, .hi = kAuditionWaveformId, .is = kDiscrete},  // 3-entry list
         {.lo = kAuditionDecayId, .hi = kAuditionDecayId, .is = kContinuous},  // 10-2000 ms
+        {.lo = kMidiPanicId, .hi = kMidiPanicId, .is = AutomationPolicy::Trigger},  // CC 123 sends 0 again and again
     };
     for (const Range& r : kTable) {
         if (id >= r.lo && id <= r.hi) {
@@ -1012,6 +1014,14 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
         (id >= kArpMidiDelayLaneLengthId && id <= kArpMidiDelayPlayheadId) ||
         (id >= kArpSourceModeId && id <= kArpSequencerNoteLaneEndId)) {
         handleArpParamChange(arpParams_, id, value);
+        return;
+    }
+
+    // All Sound Off or All Notes Off, 0 included: the keys, the latch and the waiting echoes are gone, and the slice
+    // that starts here sends the NoteOffs (GRA-F302).
+    if (id == kMidiPanicId) {
+        arpCore_.allNotesOff();
+        midiDelay_.flushWithNoteOffs();
         return;
     }
 

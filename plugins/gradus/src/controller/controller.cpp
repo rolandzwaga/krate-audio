@@ -89,6 +89,10 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
             STR16("ms"), 10.0, 2000.0, 200.0,
             0, ParameterInfo::kCanAutomate));
 
+    // What the host sends the MIDI controllers to (getMidiControllerAssignment): not for the user, never saved
+    parameters.addParameter(STR16("MIDI Panic"), nullptr, 0, 0.0,
+        ParameterInfo::kCanAutomate | ParameterInfo::kIsHidden, kMidiPanicId);
+
     // Preset manager
     createPresetManager({}, {});
 
@@ -267,6 +271,22 @@ tresult PLUGIN_API Controller::getParamStringByValue(
     }
 
     return EditControllerEx1::getParamStringByValue(id, valueNormalized, string);
+}
+
+// ==============================================================================
+// MIDI Controllers
+// ==============================================================================
+
+tresult PLUGIN_API Controller::getMidiControllerAssignment(
+    int32 busIndex, int16 /*channel*/, CtrlNumber midiControllerNumber, ParamID& id)
+{
+    if (busIndex != 0)
+        return kResultFalse;
+    if (midiControllerNumber == kCtrlAllSoundsOff || midiControllerNumber == kCtrlAllNotesOff) {
+        id = kMidiPanicId;
+        return kResultOk;
+    }
+    return kResultFalse;
 }
 
 // ==============================================================================

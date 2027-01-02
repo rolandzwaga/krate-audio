@@ -796,6 +796,16 @@ public:
         panicRequested_ = true;
     }
 
+    /// @brief All Notes Off (GRA-F302): no key counts as down any more, nothing stays latched, and the next
+    /// `processBlock` releases every note that sounds. The pattern of Sequencer mode goes on.
+    void allNotesOff() noexcept {
+        heldNotes_.clear();
+        physicalKeysHeld_ = 0;
+        keyDownCount_.fill(0);
+        latchActive_ = false;
+        requestPanicNoteOff();
+    }
+
     // =========================================================================
     // HeldNoteBuffer Accessor (read-only; spec 142 transposition root needs it)
     // =========================================================================
