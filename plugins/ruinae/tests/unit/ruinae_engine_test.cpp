@@ -3279,6 +3279,61 @@ TEST_CASE("RuinaeEngine: pitch bend moves a Poly slide", "[ruinae-engine][contro
 }
 
 // =============================================================================
+// Ruinae audit 2, T2.5: a note reads the trance gate where the song is
+// =============================================================================
+// A gate that is not "per voice" stands still on a silent voice until the engine sets it to the song position, at the
+// start of the next piece it renders. A note that reads it at the note-on gets its place at the last piece before the
+// note, which depends on where the host cuts its blocks.
+TEST_CASE("RuinaeEngine: a note start with a Gate Output route does not depend on the block size",
+          "[ruinae-engine][trance-gate][block-rate]") {
+    constexpr size_t kTotal = 12000;
+    constexpr size_t kNoteAt = 5800;  // 288 samples into the second step, which is closed
+    const auto render = [&](size_t blockSize) {
+        auto engine = std::make_unique<RuinaeEngine>();
+        engine->prepare(44100.0, 2048);
+        engine->setMode(VoiceMode::Poly);
+        engine->setDistortionType(RuinaeDistortionType::TapeSaturator);
+        engine->setDistortionMix(1.0f);
+        TranceGateParams params;
+        params.perVoice = false;  // as the processor sets it
+        params.depth = 0.5f;
+        engine->setTranceGateParams(params);
+        for (int i = 1; i < 16; i += 2) engine->setTranceGateStep(i, 0.0f);
+        engine->setTranceGateEnabled(true);
+        engine->setVoiceModRoute(0, {.source = VoiceModSource::GateOutput,
+                                     .destination = VoiceModDest::DistortionDrive,
+                                     .amount = 1.0f,
+                                     .smoothMs = 50.0f});
+        engine->setVoiceModRouteScale(VoiceModDest::DistortionDrive, 1.0f);
+        BlockContext ctx{.sampleRate = 44100.0, .tempoBPM = 120.0, .isPlaying = true};
+        ctx.projectTimeMusicValid = true;
+        std::vector<float> left(kTotal);
+        std::vector<float> right(kTotal);
+        for (size_t at = 0; at < kTotal;) {
+            if (at == kNoteAt) engine->noteOn(60, 100);
+            size_t end = std::min((at / blockSize + 1) * blockSize, kTotal);
+            if (at < kNoteAt) end = std::min(end, kNoteAt);  // the processor cuts its pieces at the events
+            ctx.projectTimeMusic = static_cast<double>(at) / 22050.0;
+            engine->setBlockContext(ctx);
+            engine->processBlock(left.data() + at, right.data() + at, end - at);
+            at = end;
+        }
+        return left;
+    };
+    const auto small = render(64);
+    const auto large = render(2048);
+    float peak = 0.0f;
+    float difference = 0.0f;
+    for (size_t i = 0; i < kTotal; ++i) {
+        peak = std::max(peak, std::abs(small[i]));
+        difference = std::max(difference, std::abs(small[i] - large[i]));
+    }
+    INFO("peak " << peak << ", largest difference " << difference);
+    REQUIRE(peak > 0.05f);
+    CHECK(difference < 1e-5f);
+}
+
+// =============================================================================
 // Ruinae audit 2, RUI-F101: one trance gate pattern for the whole chord
 // =============================================================================
 // A new note takes its gate position from a voice that sounds. That voice was chosen before the allocator picked the
