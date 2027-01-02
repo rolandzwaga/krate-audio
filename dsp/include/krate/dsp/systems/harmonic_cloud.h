@@ -232,6 +232,11 @@ public:
     /// Tail / masked-partial silence threshold (FR-043, `…bank.h:756`).
     static constexpr float kTailSilenceThreshold = 1.0e-8f;
 
+    /// Time constant of the pan glide after a setSeed() on a sounding cloud, and the
+    /// distance from the new gains (-80 dB) at which it ends.
+    static constexpr float kPanGlideSeconds = 0.02f;
+    static constexpr float kPanGlideEpsilon = 1.0e-4f;
+
     /// Default cloud seed. Plan §1.3:185 references this constant but §1.2 does not
     /// tabulate a value; 1u is chosen to match `Xorshift32`'s own default seed
     /// argument (`core/random.h:44`) so an unseeded cloud and an unseeded
@@ -671,6 +676,8 @@ public:
             // start at the correct level instead of sliding into it.
             normGain_.snapTo(currentNormGainTarget());
             gainSmoothed_ = normGain_.getCurrentValue();
+
+            finishPanGlide();  // nothing sounds, so nothing can step
         }
         gate_ = true;
         for (std::size_t i = 0; i < kMaxPartials; ++i) {
@@ -719,12 +726,21 @@ public:
     ///       scopes an override to "the next spread change, re-seed or reset()".
     /// @note The phases of a SOUNDING cloud are left alone: a preset load sets the
     ///       seed under held notes, and a redraw would step every partial at once.
-    ///       The next note from silence draws its phases from the new seed.
+    ///       The next note from silence draws its phases from the new seed. Its pan
+    ///       gains glide to the new scatter over kPanGlideSeconds for the same reason.
     void setSeed(std::uint32_t seed) noexcept {
+        const bool sounding = !isQuiescent();
+        const auto fromLeft = panLeft_;
+        const auto fromRight = panRight_;
         configuredSeed_ = seed;
         positionOverridden_.fill(false);
-        reseed(isQuiescent());
+        reseed(!sounding);
         recalculatePan();  // positionScatter_ moved
+        if (sounding) {
+            panLeft_ = fromLeft;
+            panRight_ = fromRight;
+            panGliding_ = true;
+        }
     }
 
     [[nodiscard]] std::uint32_t getSeed() const noexcept { return configuredSeed_; }
@@ -1759,6 +1775,10 @@ private:
         // de-zippering stage (FR-014) that cannot express per-partial timing at all.
         const float chunkSeconds = static_cast<float>(numSamples) * invSampleRate_;
 
+        if (panGliding_) {
+            advancePanGlide(chunkSeconds);
+        }
+
         for (std::size_t i = 0; std::cmp_less(i, kernelCount_); ++i) {
             // FR-033. The clamp is `BrownianDrift::getCurrentValue()`'s own shape
             // (`brownian_drift.h:212-214`) — the source range is fixed at [-1, +1]
@@ -1902,6 +1922,36 @@ private:
         // wider than nothing, and the bug it exists to reject produces -1.0.
         panLeft_[i] = std::max(panLeft_[i], 0.0f);
         panRight_[i] = std::max(panRight_[i], 0.0f);
+    }
+
+    /// @brief One chunk of the glide a setSeed() on a sounding cloud starts: every
+    ///        gain pair towards its panPosition_. The targets are computed here and
+    ///        not stored, so the glide costs nothing outside its 0.2 s.
+    void advancePanGlide(float chunkSeconds) noexcept {
+        const float k = 1.0f - std::exp(-chunkSeconds / kPanGlideSeconds);
+        float farthest = 0.0f;
+        for (std::size_t i = 0; i < kMaxPartials; ++i) {
+            const float fromLeft = panLeft_[i];
+            const float fromRight = panRight_[i];
+            updatePanGains(i);
+            const float left = panLeft_[i] - fromLeft;
+            const float right = panRight_[i] - fromRight;
+            panLeft_[i] = fromLeft + k * left;
+            panRight_[i] = fromRight + k * right;
+            farthest = std::max({farthest, std::abs(left), std::abs(right)});
+        }
+        if (farthest < kPanGlideEpsilon) {
+            finishPanGlide();
+        }
+    }
+
+    void finishPanGlide() noexcept {
+        if (panGliding_) {
+            for (std::size_t i = 0; i < kMaxPartials; ++i) {
+                updatePanGains(i);
+            }
+            panGliding_ = false;
+        }
     }
 
     // =========================================================================
@@ -2183,6 +2233,7 @@ private:
     std::uint32_t configuredSeed_ = kDefaultCloudSeed;
     bool prepared_ = false;
     bool gate_ = false;
+    bool panGliding_ = false;  ///< a setSeed() on a sounding cloud moves the pan gains over time
     float lastOutL_ = 0.0f;
     float lastOutR_ = 0.0f;
     float crossfadeOldL_ = 0.0f;

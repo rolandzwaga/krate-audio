@@ -5466,6 +5466,54 @@ TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases") {
         CHECK(moved == std::size_t{0});
     }
 
+    // The seed also scatters the partials over the stereo field: at full spread the
+    // gains of a channel jump by up to 1 unless they glide.
+    SECTION("sounding: the new stereo scatter does not step the output") {
+        HarmonicCloud cloud;
+        cloud.prepare(48000.0);
+        cloud.setSeed(kSeedA);
+        cloud.setFundamentalHz(65.4f);
+        cloud.setInharmonicity(0.0f);
+        cloud.setSpectralGravity(0.0f);
+        cloud.setDriftDepthCents(0.0f);
+        cloud.setMutation(0.0f);
+        cloud.setStereoSpread(1.0f);
+        cloud.noteOn();
+        std::vector<float> tap;
+        const auto render = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                cloud.processStereoBlock(left.data(), right.data(), kBlock);
+                tap.insert(tap.end(), left.begin(), left.end());
+            }
+        };
+        const auto largestStep = [&tap](std::size_t from, std::size_t to) {
+            float worst = 0.0f;
+            for (std::size_t i = from; i < to; ++i) {
+                worst = std::max(worst, std::abs(tap[i] - tap[i - 1]));
+            }
+            return worst;
+        };
+        render(100);
+        const std::size_t steadyFrom = tap.size() / 2;
+        const float panBefore = cloud.getPartialPanLeft(1);
+        const float steady = largestStep(steadyFrom, tap.size());
+        REQUIRE(steady > 0.0f);
+
+        for (int change = 0; change < 10; ++change) {
+            cloud.setSeed((change % 2) == 0 ? kSeedB : kSeedA);
+            const std::size_t at = tap.size();
+            render(50);
+            if (change == 0) {
+                CHECK(cloud.getPartialPanLeft(1) != panBefore);  // it did get the new scatter
+            }
+            const float after = largestStep(at, at + 2400);
+            const float around = std::max(steady, largestStep(at + 12000, tap.size()));
+            INFO("change " << change << ": largest left step in the 50 ms after it " << after
+                           << ", in the steady sound around it " << around);
+            CHECK(after < 1.5f * around);
+        }
+    }
+
     // The guard must not disarm the seed: from silence the next note still draws
     // its phases from the new one.
     SECTION("silent: the next note draws its phases from the new seed") {
