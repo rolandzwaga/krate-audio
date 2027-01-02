@@ -2416,6 +2416,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:776: FAILED:\n  CHECK( difference(stateOf(late), expected) == \"same\" )\nwith expansion:\n  \"3336 and 3336 bytes, different from byte 34 on\"\n  ==\n  \"same\"\nwith message:\n  the gate arrives in a call of 256 samples\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:783: FAILED:",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "a9166355f52868a945613602e089122016b060ab"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"A pending continuous value survives a deactivation\"\nRandomness seeded to: 3764478020\n===============================================================================\nAll tests passed (48 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2430,6 +2436,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:353: FAILED:\n  CHECK( shownText(Gradus::kArpTransposeId, (7.0 + 24.0) / 48.0) == \"+7 steps\" )\nwith expansion:\n  \"+7 st\" == \"+7 steps\"\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:354: FAILED:\n  CHECK( shownText(Gradus::kArpTransposeId, 1.0) == \"+24 steps\" )\nwith expansion:\n  \"+24 st\" == \"+24 steps\"\n",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "de0af4cc9426225ec80ff6bcd2b3539b3dafb618"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the Transpose value counts steps\\, not semitones\"\nRandomness seeded to: 4090984246\n===============================================================================\nAll tests passed (19 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2444,6 +2456,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:395: FAILED:\n  CHECK( std::sscanf(text.c_str(), \"%d%% (%lf:1)\", &shownPercent, &shownRatio) == 2 )\nwith expansion:\n  1 == 2\nwith message:\n  swing 0 % shows \"0%\" and plays 1:1\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:397: FAILED:\n  CHECK( shownRatio == Approx(played).margin(0.06) )\nwith expansion:",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "175bb9aaece8a0a791d889c03640744e01bf91ac"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the Swing value tells its ratio\"\nRandomness seeded to: 3716807805\n===============================================================================\nAll tests passed (51 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2458,6 +2476,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/instance_seed_test.cpp:282: FAILED:\n  CHECK( same < 0.7 )\nwith expansion:\n  1.0 < 0.69999999999999996\nwith message:\n  the instances play and rest alike on 100 % of the steps\n\n-------------------------------------------------------------------------------\nGradus: two new instances make their own random choices\n  Random note order",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "f7364d5a98a3fd84f50500b39b369959f51b82ff"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: two new instances make their own random choices\"\nRandomness seeded to: 2676484708\n===============================================================================\nAll tests passed (9828 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2472,6 +2496,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/instance_seed_test.cpp:368: FAILED:\n  CHECK( difference(used.play(setting), notesOfA) != \"same\" )\nwith expansion:\n  \"same\" != \"same\"\n\n-------------------------------------------------------------------------------\nGradus: the random choices of an instance are saved with the project\n  a preset leaves the instance its own choices\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/instance_seed_test.cpp:372",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "9b1529b402e220411331b4f6cc8cd7ac833e4758"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: the random choices of an instance are saved with the project\"\nRandomness seeded to: 812023187\n===============================================================================\nAll tests passed (5714 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2486,6 +2516,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:214: FAILED:\n  CHECK( rig.soundingNotes() == 0 )\nwith expansion:\n  4 == 0\nwith message:\n  CC 123, value 0\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:218: FAILED:\n  CHECK( rig.starts.empty() )\nwith expansion:",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "277d2b0812a038eac72bd6c3a7d8ed7a9f520f9f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: CC 123 ends a latched arp and its echoes\"\nRandomness seeded to: 1484892538\n===============================================================================\nAll tests passed (4103 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2500,6 +2536,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:877: FAILED:\n  CHECK( difference(playFromStart(h), starting) == \"same\" )\nwith expansion:\n  \"66 and 44 events, event 0 is on 60 velocity 90 at sample 0 and on 60\n  velocity 72 at sample 0\"\n  ==\n  \"same\"\n\n-------------------------------------------------------------------------------\nGradus: a state load puts the starting Spice pattern back",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "e1dbc03973ab121ee8b3ed1e34d0323858588f6a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: a state load puts the starting Spice pattern back\"\nRandomness seeded to: 3126695340\n===============================================================================\nAll tests passed (60 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2514,6 +2556,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/set_active_flush_test.cpp:561: FAILED:\n  CHECK( (liveEvents == freshEvents) == (m.kind == MoveKind::SetStateAfterSetup) )\nwith expansion:\n  false == true\n\n===============================================================================\ntest cases:  1 |  0 passed | 1 failed\nassertions: 22 | 21 passed | 1 failed\n\n",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "f74a0eb29ea5e9ee419b85b7f7d76b4221ad48a5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"BR-199: a moved instance keeps the performed Dice overlay\\, a fresh one given the same rolls matches it\"\nRandomness seeded to: 1467362764\n===============================================================================\nAll tests passed (22 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     },
     {
@@ -2528,10 +2576,29 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:3035: FAILED:\n  CHECK( firstDifference(restored, fresh) == -1 )\nwith expansion:\n  0 == -1\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 7 | 6 passed | 1 failed\n\n",
       "head": "240a580410203a0f041498d148043bcab2fd79a8",
       "body": "45674e12cb49e134777e5df0ac6e1d29ab9466b5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: the starting Spice pattern comes back after Dice\"\nRandomness seeded to: 1624148302\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "caf687aa424c12e0088994e65dd009afb4854e57",
+    "done": [
+     "T5.1",
+     "T5.5",
+     "T5.6",
+     "T5.7",
+     "T5.10"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "dsp_systems_tests": "no case affected by the change (0 of 1961, tools/affected-tests.js)"
+    }
+   }
   }
  ]
 }
