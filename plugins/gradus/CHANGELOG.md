@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Source Sequencer: no note hangs when the host re-activates the plug-in during playback** — For example after a change of the buffer size: the note that sounded at that moment never got its note-off.
 - **Turning Swing while the host plays loses or doubles no step** — A note could be missing or come twice, and the pattern then ran one step off the bar until the next restart. A new Swing now starts with the next pair of steps.
 - **A new Note Value, Tempo Sync or Rate acts at once while the host is stopped** — It waited for the end of the running step, so after a long note value the arp seemed dead for up to 11 seconds. Rate automation also moves the running step, not only the next one.
+- **Retrigger Beat restarts the pattern at a bar line that passes while no key is held** — A chord that came in just after the downbeat started in the middle of the pattern, with every lane in the middle too, and stayed out of line until the next bar.
+- **Retrigger Beat follows the bars of the host after a time signature change** — It counted bars of the present length from the start of the song, so after a change of meter the pattern could restart in the middle of every bar.
 
 ## [1.12.2] - 2026-12-28
 

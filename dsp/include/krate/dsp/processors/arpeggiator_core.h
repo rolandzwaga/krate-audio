@@ -1402,6 +1402,8 @@ private:
     ///         or SIZE_MAX if no bar boundary falls within this block.
     /// With a valid PPQ the bar lines are samplesToNextBoundary's: llround of k bars (numerator x 4 / denominator
     /// quarters) from ppq 0, rounded as the step clock rounds its edges, so a bar line and the step on it coincide.
+    /// When the host says where its bar started (barPositionMusic), the k bars count from there, by the same rounding:
+    /// multiples from ppq 0 are bar lines only in a song with one meter (GRA-054).
     /// Without one (a free-running count in ctx.transportPositionSamples) bar k is at llround(k x
     /// samplesPerBarExact()). The truncated samplesPerBar() put bar k k x 3.5 samples early at 128 BPM / 44.1 kHz.
     static size_t detectBarBoundary(const BlockContext& ctx) noexcept {
@@ -1413,8 +1415,23 @@ private:
         if (ctx.projectTimeMusicValid) {
             const double quartersPerBar = static_cast<double>(ctx.timeSignatureNumerator) * 4.0 /
                                           static_cast<double>(ctx.timeSignatureDenominator);
-            barBoundarySample = samplesToNextBoundary(ctx.projectTimeMusic, quartersPerBar, ctx.tempoBPM,
-                                                      ctx.sampleRate);
+            if (ctx.barPositionMusicValid) {
+                const int64_t blockStart = ppqToSamples(ctx.projectTimeMusic, ctx.tempoBPM, ctx.sampleRate);
+                // A bar INDEX estimate; the edges below are llround of their exact position
+                const double barIndex = std::floor((ctx.projectTimeMusic - ctx.barPositionMusic) / quartersPerBar);
+                for (int i = -1; i <= 2; ++i) {
+                    const int64_t edge =
+                        ppqToSamples(ctx.barPositionMusic + (barIndex + static_cast<double>(i)) * quartersPerBar,
+                                     ctx.tempoBPM, ctx.sampleRate);
+                    if (edge >= blockStart) {
+                        barBoundarySample = edge - blockStart;
+                        break;
+                    }
+                }
+            } else {
+                barBoundarySample = samplesToNextBoundary(ctx.projectTimeMusic, quartersPerBar, ctx.tempoBPM,
+                                                          ctx.sampleRate);
+            }
         } else {
             const double barSamples = ctx.samplesPerBarExact();
             const int64_t blockStart = ctx.transportPositionSamples;

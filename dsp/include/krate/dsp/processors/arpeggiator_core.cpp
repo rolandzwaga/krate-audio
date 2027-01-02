@@ -165,6 +165,12 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
             if (needsDisableNoteOff_) {
                 emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
+            // Retrigger Beat: a bar line that passes now still restarts the pattern; the step clock runs on (GRA-048).
+            if (retriggerMode_ == ArpRetriggerMode::Beat && detectBarBoundary(ctx) != SIZE_MAX) {
+                selector_.reset();
+                swingStepCounter_ = 0;
+                resetLanes();
+            }
             idle_ = true;
             appliedSwing_ = swing_;  // no step plays: a changed Swing has no pair to wait for
             // Time passes for the clock while idle, so a host sync finds it on the grid.

@@ -23,6 +23,9 @@
 //   Otherwise projectTimeMusicValid = false and transportPositionSamples = -1: a
 //   stopped transport gives no bar line (BR-139: Ruinae's frozen PPQ restarted a
 //   free-rate arp at every block).
+// - Bar start: barPositionMusic is valid only with a valid position, when
+//   kBarPositionValid is set and the value is finite. at() leaves it alone: it is
+//   the bar at the start of the call.
 // - at(offset, length): blockSize = length; a valid position advances by offset
 //   samples and the ppq by offset / fs x bpm / 60, Ruinae's segment rule
 //   (plugins/ruinae/src/processor/processor_midi.cpp, renderEngineSegments).
@@ -119,6 +122,11 @@ public:
                 && Krate::DSP::detail::isFinite(pc->projectTimeMusic)) {
                 ctx_.projectTimeMusic = pc->projectTimeMusic;
                 ctx_.projectTimeMusicValid = true;
+                if ((state & ProcessContext::kBarPositionValid) != 0
+                    && Krate::DSP::detail::isFinite(pc->barPositionMusic)) {
+                    ctx_.barPositionMusic = pc->barPositionMusic;
+                    ctx_.barPositionMusicValid = true;
+                }
             }
         }
         ctx_.tempoBPM = lastValidTempo_;
