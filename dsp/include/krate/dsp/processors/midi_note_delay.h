@@ -64,6 +64,13 @@ struct MidiDelayStepConfig {
 /// @par Real-Time Safety
 /// All methods are noexcept. Zero heap allocation. Fixed-size pending buffer
 /// with oldest-stealing overflow policy.
+///
+/// @par One owner per pitch
+/// The events carry no note id, so a receiver knows a note only by its pitch.
+/// The arp note has priority: an echo due on a pitch the arp is sounding is
+/// dropped, and an arp NoteOn first ends the echo that sounds on its pitch. An
+/// echo ends the one before it on its pitch; of several due at one sample the
+/// loudest plays. Overlaps the arp makes itself pass through unchanged.
 class MidiNoteDelay {
 public:
     // =========================================================================
@@ -101,6 +108,7 @@ public:
     {
         pendingCount_ = 0;
         emergencyNoteOffCount_ = 0;
+        arpSounding_.fill(false);
     }
 
     /// @brief Drop pending echoes but keep every outstanding NoteOff obligation.
@@ -110,8 +118,11 @@ public:
     /// reached the output, hanging those notes downstream. Echoes that never
     /// sounded owe nothing and are discarded; the rest are retained with their
     /// NoteOff immediately due, so the next process() emits it at offset 0.
+    /// The sounding arp notes are forgotten as in reset(): the arp may restart
+    /// without their NoteOffs, and a pitch left marked would never echo again.
     void flushWithNoteOffs() noexcept
     {
+        arpSounding_.fill(false);
         size_t writeIdx = 0;
         for (size_t i = 0; i < pendingCount_; ++i) {
             auto& echo = pendingEchoes_[i];
@@ -141,17 +152,19 @@ public:
     /// are emitted and their echoes leave the pool at once; (2) the input events
     /// at that sample pass through in input order, a NoteOn scheduling its echoes
     /// (a full pool steals its oldest echo, whose NoteOff goes out at that same
-    /// sample, ahead of the NoteOn that stole it); (3) the echo NoteOns due there
-    /// are emitted in pool order. The pool occupancy at every scheduling instant
-    /// is therefore a function of absolute time only.
+    /// sample, ahead of the NoteOn that stole it, as does the NoteOff of an echo
+    /// sounding on the NoteOn's pitch); (3) the echo NoteOns due there are emitted
+    /// in pool order, except those that give way on their pitch. The pool occupancy
+    /// at every scheduling instant is therefore a function of absolute time only.
     ///
     /// Last resorts, used only when the output span is full: input events keep
     /// their slots (pool events never take a slot a later input needs); a due
     /// echo event that does not fit stays pending and goes out at offset 0 of the
     /// next call; a stolen echo's NoteOff goes to the emergency queue, emitted at
-    /// offset 0 of the next call. A zero-length call passes its inputs through
-    /// and schedules their echoes at offset 0, but emits nothing from the pool and
-    /// advances nothing.
+    /// offset 0 of the next call; an echo sounding on the pitch of an arp NoteOn
+    /// keeps its own NoteOff. A zero-length call passes its inputs through (with
+    /// the NoteOffs they cause) and schedules their echoes at offset 0, but emits
+    /// no due echo and advances nothing.
     ///
     /// @param ctx              Block context (tempo, sample rate, block size)
     /// @param inputEvents      ArpEvent span from ArpeggiatorCore output
@@ -252,9 +265,10 @@ private:
     /// @brief Pass one input event through at sample `now` of the call; a NoteOn
     ///        schedules its echoes from `echoOrigin` (samples from the call start).
     ///
-    /// An input with no output slot left is dropped and echoes nothing. A
-    /// stolen echo's NoteOff goes out ahead of the NoteOn that stole it, in the
-    /// slots this input and the `inputsAfter` later inputs do not need.
+    /// An input with no output slot left is dropped and echoes nothing. The
+    /// NoteOffs of an echo sounding on a NoteOn's pitch and of the echoes it
+    /// steals go out ahead of it, in the slots this input and the `inputsAfter`
+    /// later inputs do not need.
     void passInput(
         const BlockContext& ctx,
         const ArpEvent& event,
@@ -268,7 +282,13 @@ private:
         if (outCount >= maxOutput) return;
         if (event.type == ArpEvent::Type::NoteOn) {
             const size_t stealLimit = maxOutput - std::min(maxOutput, inputsAfter + 1);
+            if (endSoundingEchoes(event.note, now, outputEvents, outCount, stealLimit)) {
+                removeFinishedEchoes();
+            }
             scheduleEchoes(ctx, event, event.delayStep, echoOrigin, now, outputEvents, outCount, stealLimit);
+        }
+        if (event.note < arpSounding_.size()) {
+            arpSounding_[event.note] = event.type == ArpEvent::Type::NoteOn;
         }
         outputEvents[outCount++] = event;
     }
@@ -396,9 +416,81 @@ private:
         pendingCount_ = writeIdx;
     }
 
-    /// @brief Emit, at sample `t`, the NoteOn of every echo due by then, in pool
-    ///        order. An echo whose NoteOff is overdue as well (both were starved
-    ///        by a full output span) closes right behind its NoteOn.
+    /// @brief Emit, at sample `t`, the NoteOff of each echo sounding on `note`
+    ///        and mark it finished; the caller then calls removeFinishedEchoes().
+    /// @return true when an echo was ended
+    bool endSoundingEchoes(
+        uint8_t note,
+        int32_t t,
+        std::span<ArpEvent> outputEvents,
+        size_t& outCount,
+        size_t outputLimit) noexcept
+    {
+        bool endedAny = false;
+        for (size_t i = 0; i < pendingCount_ && outCount < outputLimit; ++i) {
+            auto& echo = pendingEchoes_[i];
+            if (echo.note != note || !echo.noteOnEmitted || echo.noteOffEmitted) continue;
+            outputEvents[outCount++] = ArpEvent{
+                .type = ArpEvent::Type::NoteOff,
+                .note = echo.note,
+                .velocity = 0,
+                .sampleOffset = t,
+                .legato = false};
+            echo.noteOffEmitted = true;
+            endedAny = true;
+        }
+        return endedAny;
+    }
+
+    /// @brief Free the slots of the echoes whose NoteOff is out or that were
+    ///        dropped (pool order kept).
+    void removeFinishedEchoes() noexcept
+    {
+        size_t writeIdx = 0;
+        for (size_t i = 0; i < pendingCount_; ++i) {
+            if (pendingEchoes_[i].noteOffEmitted) continue;
+            if (writeIdx != i) {
+                pendingEchoes_[writeIdx] = pendingEchoes_[i];
+            }
+            ++writeIdx;
+        }
+        pendingCount_ = writeIdx;
+    }
+
+    /// @brief Settle who strikes the pitch of the echo `index`, due at sample
+    ///        `t`: the echoes that give way are finished without an event.
+    ///
+    /// An echo gives way to a sounding arp note, and to a louder echo due on the
+    /// same pitch (the older one on a tie). This runs before any of them is
+    /// struck: an echo already struck can no longer give way to a louder one.
+    /// @return true when this echo is the one to strike
+    bool claimPitch(size_t index, int64_t t) noexcept
+    {
+        const auto drop = [](PendingEcho& echo) {
+            echo.noteOnEmitted = true;
+            echo.noteOffEmitted = true;
+        };
+        auto& echo = pendingEchoes_[index];
+        if (arpSounding_[echo.note]) {
+            drop(echo);
+            return false;
+        }
+        for (size_t i = index + 1; i < pendingCount_; ++i) {
+            auto& other = pendingEchoes_[i];
+            if (other.note != echo.note || other.noteOnEmitted || other.noteOnRemaining > t) continue;
+            if (other.velocity > echo.velocity) {
+                drop(echo);
+                return false;
+            }
+            drop(other);
+        }
+        return true;
+    }
+
+    /// @brief Emit, at sample `t`, the NoteOn of every echo due by then that keeps
+    ///        its pitch (claimPitch), in pool order, behind the NoteOff of the echo
+    ///        it takes over from. An echo whose NoteOff is overdue as well (both
+    ///        were starved by a full output span) closes right behind its NoteOn.
     void emitDueNoteOns(
         int64_t t,
         std::span<ArpEvent> outputEvents,
@@ -409,6 +501,15 @@ private:
         for (size_t i = 0; i < pendingCount_ && outCount < outputLimit; ++i) {
             auto& echo = pendingEchoes_[i];
             if (echo.noteOnEmitted || echo.noteOnRemaining > t) continue;
+
+            if (!claimPitch(i, t)) {
+                closedAny = true;
+                continue;
+            }
+            if (endSoundingEchoes(echo.note, static_cast<int32_t>(t), outputEvents, outCount, outputLimit)) {
+                closedAny = true;
+            }
+            if (outCount >= outputLimit) break;  // the NoteOn stays due for the next call
 
             outputEvents[outCount++] = ArpEvent{
                 .type = ArpEvent::Type::NoteOn,
@@ -430,15 +531,7 @@ private:
             }
         }
         if (closedAny) {
-            size_t writeIdx = 0;
-            for (size_t i = 0; i < pendingCount_; ++i) {
-                if (pendingEchoes_[i].noteOffEmitted) continue;
-                if (writeIdx != i) {
-                    pendingEchoes_[writeIdx] = pendingEchoes_[i];
-                }
-                ++writeIdx;
-            }
-            pendingCount_ = writeIdx;
+            removeFinishedEchoes();
         }
     }
 
@@ -592,6 +685,7 @@ private:
     size_t pendingCount_{0};
     std::array<uint8_t, kMaxEmergencyNoteOffs> emergencyNoteOffs_{};
     size_t emergencyNoteOffCount_{0};
+    std::array<bool, 128> arpSounding_{};  ///< Per pitch: an arp note passed through and its NoteOff has not
 };
 
 } // namespace Krate::DSP

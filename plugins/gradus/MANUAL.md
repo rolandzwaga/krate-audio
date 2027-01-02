@@ -285,6 +285,7 @@ The active toggle at the top of each column controls whether echoes are generate
 3. If active, it schedules echo copies at intervals of the step's delay time
 4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling
 5. Echoes continue until the feedback count is exhausted or velocity drops below 1
+6. The arp note has priority: an echo that falls on a pitch the arp is holding at that moment is left out
 
 The echo scheduler is sample-accurate across process block boundaries. If the echo buffer fills (256 pending echoes), emergency note-off events are sent to prevent stuck notes.
 

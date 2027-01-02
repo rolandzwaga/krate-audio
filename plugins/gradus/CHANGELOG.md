@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. It could also sound twice, one sample apart, in a host that does split it there, at tempos where the loop is no whole number of samples. The pattern now restarts once, at the loop start.
 - **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
+- **Echoes no longer strike or cut a note that is still sounding** — An echo on a pitch the arp was playing struck that note again at the echo's velocity, and its note-off cut the next arp note short. The arp note now wins: an echo that falls on a pitch the arp is holding is left out, and an arp note ends an echo that still sounds on its pitch. Of two echoes on one pitch the later one takes over, at the same moment the louder one. With one held key and a delay on the grid, most echoes fall on the arp's own notes and are left out; a Pitch shift or an off-grid time keeps them apart.
 
 ## [1.12.2] - 2026-12-28
 
