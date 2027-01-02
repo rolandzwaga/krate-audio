@@ -4,6 +4,8 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <string>
+
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
 #define KRATE_UNITY_ID
@@ -2069,6 +2071,115 @@ TEST_CASE("FirstCondition_LongerLane_FiresOnFirstCycle",
     // Total = 7 noteOns
     INFO("noteOns count = " << noteOns.size());
     CHECK(noteOns.size() == 7);
+}
+
+// =============================================================================
+// The Condition lane counts its own cycles at every lane speed (Ruinae audit 2, RUI-030)
+// =============================================================================
+
+constexpr size_t kConditionLane = 5;  ///< setLaneSpeed() lane index
+
+/// The arp steps (1/8 at 120 BPM and 44.1 kHz, 11025 samples) that play a note, '1' or '.', with `condition` on every
+/// step of a Condition lane of four steps.
+inline std::string stepsThatPlay(TrigCondition condition, float laneSpeed, size_t steps, size_t callLength = 512) {
+    ArpeggiatorCore arp;
+    arp.prepare(44100.0, 2048);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    arp.setGateLength(50.0f);
+    arp.conditionLane().setLength(4);
+    for (size_t s = 0; s < 4; ++s) arp.conditionLane().setStep(s, static_cast<uint8_t>(condition));
+    arp.setLaneSpeed(kConditionLane, laneSpeed);
+    arp.noteOn(60, 100);
+    BlockContext ctx = makeLaneSpeedTestContext();
+    ctx.blockSize = callLength;
+    std::string played(steps, '.');
+    for (const ArpEvent& e : filterNoteOns(collectEvents(arp, ctx, steps * 11025 / callLength))) {
+        const auto step = static_cast<size_t>(std::lround(static_cast<double>(e.sampleOffset) / 11025.0));
+        if (step < steps) played[step] = '1';
+    }
+    return played;
+}
+
+/// What the steps play when a cycle lasts 4 / speed arp steps: `fires` says it for a cycle (counted from 0).
+template <typename Fires>
+inline std::string stepsOfCycles(float laneSpeed, size_t steps, const Fires& fires) {
+    std::string expected(steps, '.');
+    for (size_t k = 0; k < steps; ++k) {
+        if (fires(static_cast<size_t>(static_cast<double>(k) * static_cast<double>(laneSpeed) / 4.0))) expected[k] = '1';
+    }
+    return expected;
+}
+
+// A cycle was counted at every arp step that left the lane on step 0: at half speed two per cycle, the first of them
+// right at the start, and above 1x none when the lane jumped over step 0.
+TEST_CASE("LoopCount_ConditionLaneHalfSpeed_CountsWholeCycles", "[processors][arpeggiator_core][condition]") {
+    const auto first = [](size_t cycle) { return cycle == 0; };
+    const auto oneOfTwo = [](size_t cycle) { return cycle % 2 == 0; };
+    const auto twoOfThree = [](size_t cycle) { return cycle % 3 == 1; };
+
+    // The audit's case, written out: a cycle lasts 8 steps
+    CHECK(stepsThatPlay(TrigCondition::First, 0.5f, 32) == "11111111........................");
+    CHECK(stepsThatPlay(TrigCondition::Ratio_1_2, 0.5f, 32) == "11111111........11111111........");
+
+    for (const float speed : {0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f, 4.0f}) {
+        INFO("lane speed " << speed);
+        constexpr size_t kSteps = 64;
+        CHECK(stepsThatPlay(TrigCondition::First, speed, kSteps) == stepsOfCycles(speed, kSteps, first));
+        CHECK(stepsThatPlay(TrigCondition::Ratio_1_2, speed, kSteps) == stepsOfCycles(speed, kSteps, oneOfTwo));
+        CHECK(stepsThatPlay(TrigCondition::Ratio_2_3, speed, kSteps) == stepsOfCycles(speed, kSteps, twoOfThree));
+        CHECK(stepsThatPlay(TrigCondition::Ratio_2_3, speed, kSteps, 64) ==
+              stepsThatPlay(TrigCondition::Ratio_2_3, speed, kSteps, 2048));
+    }
+
+    SECTION("the Sequencer counts the same cycles from any song position") {
+        // Gradus starts the pattern where the host starts: each step plays what it plays in a run from the beginning.
+        constexpr size_t kSteps = 48;
+        const auto playFrom = [](float speed, size_t firstStep) {
+            ArpeggiatorCore arp;
+            arp.prepare(44100.0, 512);
+            arp.setEnabled(true);
+            arp.setSourceMode(SourceMode::Sequencer);
+            arp.setRetrigger(ArpRetriggerMode::Off);
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+            arp.setGateLength(50.0f);
+            arp.seqNoteLane().setLength(1);
+            arp.seqNoteLane().setStep(0, static_cast<uint8_t>(60));
+            arp.seqRestFlags()[0].store(0);
+            arp.conditionLane().setLength(4);
+            for (size_t s = 0; s < 4; ++s) {
+                arp.conditionLane().setStep(s, static_cast<uint8_t>(TrigCondition::Ratio_2_3));
+            }
+            arp.setLaneSpeed(kConditionLane, speed);
+            BlockContext ctx = makeLaneSpeedTestContext();
+            std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+            std::string played(kSteps, '.');
+            for (size_t at = firstStep * 11025; at < kSteps * 11025; at += ctx.blockSize) {
+                ctx.transportPositionSamples = static_cast<int64_t>(at);
+                ctx.projectTimeMusic = static_cast<double>(at) / 22050.0;
+                ctx.projectTimeMusicValid = true;
+                arp.syncToMusicalPosition(ctx.projectTimeMusic);
+                const size_t count = arp.processBlock(ctx, events);
+                for (size_t i = 0; i < count; ++i) {
+                    if (events[i].type != ArpEvent::Type::NoteOn) continue;
+                    const double position = static_cast<double>(at) + events[i].sampleOffset;
+                    const auto step = static_cast<size_t>(std::lround(position / 11025.0));
+                    if (step < kSteps) played[step] = '1';
+                }
+            }
+            return played.substr(firstStep);
+        };
+        for (const float speed : {0.25f, 0.5f, 1.0f, 1.5f, 3.0f}) {
+            const std::string fromStart = playFrom(speed, 0);
+            CHECK(fromStart == stepsOfCycles(speed, kSteps, twoOfThree));
+            for (const size_t start : {1u, 5u, 8u, 13u, 17u, 30u}) {
+                INFO("lane speed " << speed << ", playback starts at step " << start);
+                CHECK(playFrom(speed, start) == fromStart.substr(start));
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

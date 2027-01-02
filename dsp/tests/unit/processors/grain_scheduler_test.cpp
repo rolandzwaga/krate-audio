@@ -6,8 +6,10 @@
 
 #include <krate/dsp/processors/grain_scheduler.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -383,6 +385,138 @@ TEST_CASE("GrainScheduler seed produces reproducible sequence", "[processors][sc
 
         // At some point, counts should diverge
         REQUIRE(foundDifference);
+    }
+}
+
+// =============================================================================
+// A new density acts on the wait that is already running (Ruinae audit 2, RUI-F213)
+// =============================================================================
+
+/// A density that moves: the value for sample `i`.
+template <typename Density>
+std::vector<size_t> grainsOf(GrainScheduler& scheduler, size_t samples, size_t controlStep, const Density& density) {
+    std::vector<size_t> grains;
+    for (size_t i = 0; i < samples; ++i) {
+        if (i % controlStep == 0) scheduler.setDensity(density(i));
+        if (scheduler.process()) grains.push_back(i);
+    }
+    return grains;
+}
+
+/// How many grains the density asks for between two samples: the sum of density / rate.
+template <typename Density>
+double grainsDue(size_t from, size_t to, size_t controlStep, const Density& density) {
+    double due = 0.0;
+    for (size_t i = from; i < to; ++i) due += static_cast<double>(density(i - i % controlStep)) / 44100.0;
+    return due;
+}
+
+// setDensity changed only the interval after the running one. From 1 to 100 grains per second the delay stayed silent
+// for the rest of a second; from 100 to 1 one more grain came at once.
+TEST_CASE("GrainScheduler: a new density shortens or stretches the running wait", "[processors][scheduler][layer2]") {
+    GrainScheduler scheduler;
+    scheduler.prepare(44100.0);
+    scheduler.setMode(SchedulingMode::Synchronous);
+
+    SECTION("from 1 to 100 grains per second after 2 ms") {
+        scheduler.setDensity(1.0f);
+        REQUIRE(scheduler.process());  // the first grain, then a wait of one second
+        for (int i = 1; i < 88; ++i) REQUIRE_FALSE(scheduler.process());
+        scheduler.setDensity(100.0f);
+        size_t wait = 0;
+        while (wait < 88200 && !scheduler.process()) ++wait;
+        INFO("the next grain comes " << static_cast<double>(wait) / 44.1 << " ms after the change");
+        CHECK(wait <= 441);  // one new interval, 10 ms, at most
+        size_t next = 1;
+        while (next < 88200 && !scheduler.process()) ++next;
+        CHECK(next == 441);
+    }
+
+    SECTION("from 100 to 1 grain per second") {
+        // 110 of the 441 samples of the old wait are over, so three quarters of the new one remain
+        scheduler.setDensity(100.0f);
+        REQUIRE(scheduler.process());
+        for (int i = 1; i < 110; ++i) REQUIRE_FALSE(scheduler.process());
+        scheduler.setDensity(1.0f);
+        size_t wait = 0;
+        while (wait < 88200 && !scheduler.process()) ++wait;
+        INFO("the next grain comes " << static_cast<double>(wait) / 44100.0 << " s after the change");
+        CHECK(static_cast<double>(wait) == Approx(0.75 * 44100.0).margin(150.0));
+    }
+
+    SECTION("a ramp: every grain comes when one grain is due") {
+        // Seraphis and Vorago smooth and modulate Density: a new value at every control step
+        struct Ramp {
+            const char* name;
+            double from;
+            double to;
+        };
+        for (const Ramp ramp : {Ramp{"1 to 100 in 10 s", 1.0, 100.0}, Ramp{"100 to 1 in 10 s", 100.0, 1.0},
+                                Ramp{"8 to 9 in 10 s", 8.0, 9.0}}) {
+            for (const size_t controlStep : {size_t{1}, size_t{32}}) {
+                constexpr size_t kSamples = 441000;
+                const auto density = [&ramp](size_t i) {
+                    return static_cast<float>(ramp.from * std::pow(ramp.to / ramp.from, static_cast<double>(i) / kSamples));
+                };
+                scheduler.reset();
+                const auto grains = grainsOf(scheduler, kSamples, controlStep, density);
+                REQUIRE(grains.size() > 50);
+                double worst = 0.0;
+                double closest = 1.0;
+                for (size_t g = 1; g < grains.size(); ++g) {
+                    const double due = grainsDue(grains[g - 1], grains[g], controlStep, density);
+                    worst = std::max(worst, std::abs(due - 1.0));
+                    closest = std::min(closest, due);
+                }
+                const double total = grainsDue(0, grains.back(), controlStep, density);
+                INFO(ramp.name << ", a new value every " << controlStep << " samples: " << grains.size()
+                               << " grains for " << total + 1.0 << " due; between two of them " << 1.0 - worst << " to "
+                               << 1.0 + worst << " grains were due, " << closest << " at least");
+                // A grain starts on a sample: at 100 grains per second that is 1/441 of an interval either way
+                CHECK(worst < 0.006);
+                CHECK(std::abs(total + 1.0 - static_cast<double>(grains.size())) < 0.02);
+            }
+        }
+    }
+
+    SECTION("the jitter stays the one of its grain") {
+        // The same draws at a fixed and at a moving density: the n-th wait is the same share of its interval
+        scheduler.setMode(SchedulingMode::Asynchronous);
+        scheduler.setJitter(1.0f);
+        const auto fixedDensity = [](size_t) { return 20.0f; };
+        const auto moving = [](size_t i) { return 20.0f + 15.0f * std::sin(static_cast<float>(i) * 2e-5f); };
+        scheduler.reset();
+        const auto steady = grainsOf(scheduler, 441000, 32, fixedDensity);
+        scheduler.reset();
+        const auto moved = grainsOf(scheduler, 441000, 32, moving);
+        REQUIRE(steady.size() > 50);
+        REQUIRE(moved.size() > 50);
+        double worst = 0.0;
+        for (size_t g = 1; g < std::min(steady.size(), moved.size()); ++g) {
+            worst = std::max(worst, std::abs(grainsDue(steady[g - 1], steady[g], 32, fixedDensity) -
+                                             grainsDue(moved[g - 1], moved[g], 32, moving)));
+        }
+        INFO("largest difference between two waits: " << worst << " of an interval");
+        CHECK(worst < 0.006);
+    }
+
+    SECTION("the same density again changes nothing") {
+        scheduler.setMode(SchedulingMode::Asynchronous);
+        for (const float density : {3.7f, 23.0f, 100.0f}) {
+            GrainScheduler once;
+            once.prepare(44100.0);
+            once.setDensity(density);
+            GrainScheduler often;
+            often.prepare(44100.0);
+            often.setDensity(density);
+            size_t differs = 0;
+            for (size_t i = 0; i < 441000; ++i) {
+                often.setDensity(density);
+                if (once.process() != often.process()) ++differs;
+            }
+            INFO("density " << density);
+            CHECK(differs == 0);
+        }
     }
 }
 

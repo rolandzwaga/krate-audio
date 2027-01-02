@@ -4,6 +4,8 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <algorithm>
+
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
 #define KRATE_UNITY_ID
@@ -2110,6 +2112,435 @@ TEST_CASE("EdgeCase_ModifierLaneLength0_ClampedTo1",
 
     REQUIRE(noteOns.size() >= 1);
     CHECK(noteOns[0].note == 60);
+}
+
+// =============================================================================
+// Notes a Slide or a Tie holds always end (Ruinae audit 2, RUI-003, RUI-028)
+// =============================================================================
+
+constexpr double kHeldRate = 44100.0;
+constexpr double kHeldBeat = 22050.0;     // samples per quarter at 120 BPM
+constexpr double kHeldStep = 5512.5;      // 1/16
+constexpr size_t kHeldLongestCall = 2048;
+
+/// An event at its absolute sample.
+struct TimedArpEvent {
+    int64_t at = 0;
+    ArpEvent::Type type = ArpEvent::Type::NoteOn;
+    uint8_t note = 0;
+    bool legato = false;
+
+    bool operator==(const TimedArpEvent&) const = default;
+};
+
+/// An arp at 44.1 kHz under a host that plays at 120 BPM and gives its position before every call.
+struct HostedArp {
+    ArpeggiatorCore arp;
+    std::vector<TimedArpEvent> events;
+    int64_t now = 0;           ///< samples since the start of the test
+    int64_t songPosition = 0;  ///< the host's position in samples
+    bool playing = true;
+    size_t callLength;
+
+    explicit HostedArp(size_t samplesPerCall) : callLength(samplesPerCall) {
+        arp.prepare(kHeldRate, kHeldLongestCall);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setTempoSync(true);
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        arp.setGateLength(50.0f);
+    }
+
+    /// Plays up to `end`; the last call is cut there.
+    void playTo(int64_t end) {
+        std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> written{};
+        while (now < end) {
+            BlockContext ctx{};
+            ctx.sampleRate = kHeldRate;
+            ctx.blockSize = static_cast<size_t>(std::min(static_cast<int64_t>(callLength), end - now));
+            ctx.tempoBPM = 120.0;
+            ctx.isPlaying = playing;
+            ctx.transportPositionSamples = songPosition;
+            ctx.projectTimeMusic = static_cast<double>(songPosition) / kHeldBeat;
+            ctx.projectTimeMusicValid = true;
+            if (playing) arp.syncToMusicalPosition(ctx.projectTimeMusic);
+            const size_t count = arp.processBlock(ctx, written);
+            for (size_t i = 0; i < count; ++i) {
+                const ArpEvent& e = written[i];
+                if (e.type == ArpEvent::Type::kSkip) continue;
+                events.push_back({.at = now + e.sampleOffset, .type = e.type, .note = e.note, .legato = e.legato});
+            }
+            now += static_cast<int64_t>(ctx.blockSize);
+            if (playing) songPosition += static_cast<int64_t>(ctx.blockSize);
+        }
+    }
+};
+
+/// The notes a synthesizer plays from the core's events as Ruinae routes them: a legato chord (the legato NoteOns of
+/// one sample) ends every other note, a NoteOff ends its own.
+struct HeldNotes {
+    std::array<int64_t, 128> since{};  ///< where the pitch was struck, -1: silent
+    int64_t legatoChordAt = -1;
+
+    HeldNotes() { since.fill(-1); }
+
+    void play(const TimedArpEvent& e) {
+        if (e.type == ArpEvent::Type::NoteOff) {
+            since[e.note] = -1;
+            return;
+        }
+        if (e.legato && e.at != legatoChordAt) since.fill(-1);
+        legatoChordAt = e.legato ? e.at : -1;
+        since[e.note] = e.at;
+    }
+    [[nodiscard]] size_t count() const {
+        return static_cast<size_t>(std::count_if(since.begin(), since.end(), [](int64_t at) { return at >= 0; }));
+    }
+};
+
+/// What a step plays: one note, a chord, or a ratchet of two hits.
+enum class StepKind : uint8_t { Single, Chord, Ratchet };
+constexpr std::array kStepKinds = {StepKind::Single, StepKind::Chord, StepKind::Ratchet};
+constexpr const char* stepKindName(StepKind kind) {
+    return kind == StepKind::Single ? "single notes" : kind == StepKind::Chord ? "chords" : "ratchets of 2";
+}
+
+inline void setStepKind(ArpeggiatorCore& arp, StepKind kind) {
+    if (kind == StepKind::Chord) arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+    if (kind == StepKind::Ratchet) arp.ratchetLane().setStep(0, static_cast<uint8_t>(2));
+}
+
+/// How the playing of a note can end.
+enum class ArpEnding : uint8_t { KeyRelease, TransportStop, Disable, Loop, LatchOff, Panic };
+constexpr std::array kArpEndings = {ArpEnding::KeyRelease, ArpEnding::TransportStop, ArpEnding::Disable,
+                                    ArpEnding::Loop,       ArpEnding::LatchOff,      ArpEnding::Panic};
+constexpr const char* arpEndingName(ArpEnding ending) {
+    switch (ending) {
+        case ArpEnding::KeyRelease: return "keys released";
+        case ArpEnding::TransportStop: return "transport stopped";
+        case ArpEnding::Disable: return "arp switched off";
+        case ArpEnding::Loop: return "transport loops";
+        case ArpEnding::LatchOff: return "Latch switched off";
+        case ArpEnding::Panic: return "panic, then keys released";
+    }
+    return "";
+}
+
+/// Every step slides, Humanize 100 %, keys 60 and 64 (for Latch already released).
+inline void startHumanizedSlides(HostedArp& host, StepKind kind, bool latched = false) {
+    host.arp.modifierLane().setLength(1);
+    host.arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive | kStepSlide));
+    host.arp.setHumanize(1.0f);
+    setStepKind(host.arp, kind);
+    if (latched) host.arp.setLatchMode(LatchMode::Hold);
+    for (const uint8_t key : {uint8_t{60}, uint8_t{64}}) host.arp.noteOn(key, 100);
+    if (latched) {
+        for (const uint8_t key : {uint8_t{60}, uint8_t{64}}) host.arp.noteOff(key);
+    }
+}
+
+inline void endPlaying(HostedArp& host, ArpEnding ending) {
+    const auto releaseKeys = [&host] {
+        for (const uint8_t key : {uint8_t{60}, uint8_t{64}}) host.arp.noteOff(key);
+    };
+    switch (ending) {
+        case ArpEnding::KeyRelease: releaseKeys(); break;
+        case ArpEnding::TransportStop: host.playing = false; break;
+        case ArpEnding::Disable: host.arp.setEnabled(false); break;
+        case ArpEnding::Loop:
+            host.arp.notifyTransportLoop();
+            host.songPosition = 0;
+            break;
+        case ArpEnding::LatchOff: host.arp.setLatchMode(LatchMode::Off); break;
+        case ArpEnding::Panic:
+            host.arp.requestPanicNoteOff();
+            releaseKeys();
+            break;
+    }
+}
+
+/// Moments at which a Slide step has begun and a NoteOn of it still waits: half way through each wait.
+inline std::vector<int64_t> momentsOfWaiting(const std::vector<TimedArpEvent>& events, double stepSamples) {
+    std::vector<int64_t> moments;
+    for (const auto& e : events) {
+        if (!e.legato) continue;
+        const auto stepStart = std::llround(std::floor(static_cast<double>(e.at) / stepSamples) * stepSamples);
+        if (e.at - stepStart >= 4) moments.push_back(stepStart + (e.at - stepStart) / 2);
+    }
+    return moments;
+}
+
+constexpr int64_t kSlideRun = 200 * 5513;  ///< 200 steps
+
+/// Plays humanized slides, ends them at sample `end` and runs on for `tail`; `endedFrom` is the index of the first
+/// event after the ending.
+inline std::vector<TimedArpEvent> playHumanizedSlides(StepKind kind, ArpEnding ending, int64_t end, int64_t tail,
+                                                      size_t callLength, size_t& endedFrom) {
+    HostedArp host(callLength);
+    startHumanizedSlides(host, kind, ending == ArpEnding::LatchOff);
+    host.playTo(end);
+    endedFrom = host.events.size();
+    endPlaying(host, ending);
+    host.playTo(end + tail);
+    return host.events;
+}
+
+/// Whether a note sounds on after the ending: at the end of the run, after a loop at the first note of the new pass.
+inline bool leavesNoteHanging(const std::vector<TimedArpEvent>& events, size_t endedFrom, ArpEnding ending) {
+    HeldNotes held;
+    for (size_t i = 0; i < events.size(); ++i) {
+        if (ending == ArpEnding::Loop && i >= endedFrom && events[i].type == ArpEvent::Type::NoteOn) break;
+        held.play(events[i]);
+    }
+    return held.count() > 0;
+}
+
+// RUI-003: with Humanize a Slide step's NoteOn waits up to 20 ms, but the core forgot the note it replaces at once. When
+// the keys went up inside that wait the NoteOn was dropped and nobody ended the old note: it hung.
+TEST_CASE("ArpeggiatorCore: HumanizedSlide_KeysReleasedBeforeTheLateNoteOn_ReleasesThePreviousNote", "[processors][arpeggiator_core][stuck-notes]") {
+    // `moments`: where the playing ends. A note may neither hang nor end elsewhere with other call lengths.
+    const auto checkEndings = [](StepKind kind, ArpEnding ending, const std::vector<int64_t>& moments, int64_t tail) {
+        size_t hangs = 0;
+        size_t differs = 0;
+        int64_t firstHang = -1;
+        int64_t firstDifference = -1;
+        for (const int64_t end : moments) {
+            size_t endedFrom = 0;
+            const auto events = playHumanizedSlides(kind, ending, end, tail, 64, endedFrom);
+            if (leavesNoteHanging(events, endedFrom, ending)) {
+                ++hangs;
+                if (firstHang < 0) firstHang = end;
+            }
+            size_t endedFromLong = 0;
+            if (playHumanizedSlides(kind, ending, end, tail, kHeldLongestCall, endedFromLong) != events) {
+                ++differs;
+                if (firstDifference < 0) firstDifference = end;
+            }
+        }
+        INFO(stepKindName(kind) << ", " << arpEndingName(ending) << ": " << hangs << " of " << moments.size()
+                                << " moments leave a note sounding, the first at sample " << firstHang);
+        CHECK(hangs == 0);
+        INFO("calls of 64 and of 2048 samples differ at " << differs << " moments, the first at sample "
+                                                          << firstDifference);
+        CHECK(differs == 0);
+    };
+
+    SECTION("2000 moments over ten steps") {
+        std::vector<int64_t> moments;
+        for (int64_t k = 0; k < 2000; ++k) moments.push_back(22050 + 29 * k);
+        checkEndings(StepKind::Single, ArpEnding::KeyRelease, moments, 44100);
+        checkEndings(StepKind::Single, ArpEnding::TransportStop, moments, 44100);
+    }
+
+    SECTION("inside every wait, for each kind of step and of ending") {
+        for (const StepKind kind : kStepKinds) {
+            HostedArp host(64);
+            startHumanizedSlides(host, kind);
+            host.playTo(kSlideRun);
+            auto moments = momentsOfWaiting(host.events, kHeldStep);
+            moments.erase(std::unique(moments.begin(), moments.end()), moments.end());  // the notes of one chord
+            REQUIRE(moments.size() >= 40);
+            for (const ArpEnding ending : kArpEndings) checkEndings(kind, ending, moments, 6000);
+        }
+    }
+
+    SECTION("a rest that comes before the late NoteOn") {
+        // Step, Slide, Rest at 1/32. The rate jumps to four times as fast while the Slide's NoteOn waits, so the rest
+        // can come first and the NoteOn never goes out. The step after the rest begins in silence.
+        constexpr double kShortStep = kHeldStep / 2.0;
+        const auto start = [](HostedArp& host) {
+            host.arp.setNoteValue(NoteValue::ThirtySecond, NoteModifier::None);
+            host.arp.modifierLane().setLength(3);
+            host.arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive));
+            host.arp.modifierLane().setStep(1, static_cast<uint8_t>(kStepActive | kStepSlide));
+            host.arp.modifierLane().setStep(2, static_cast<uint8_t>(0));
+            host.arp.setHumanize(1.0f);
+            host.arp.noteOn(60, 100);
+            host.arp.noteOn(64, 100);
+        };
+        HostedArp whole(64);
+        start(whole);
+        whole.playTo(3 * kSlideRun);
+        size_t changes = 0;
+        size_t hangs = 0;
+        int64_t firstHang = -1;
+        for (const auto& slide : whole.events) {
+            const auto stepStart = std::llround(std::floor(static_cast<double>(slide.at) / kShortStep) * kShortStep);
+            // The change comes 8 samples after the step: the rest then follows 696 samples after the step
+            if (!slide.legato || slide.at - stepStart < 720) continue;
+            ++changes;
+            HostedArp host(64);
+            start(host);
+            host.playTo(stepStart + 8);
+            host.arp.setRateScale(4.0f);
+            host.playTo(stepStart + 4000);
+            HeldNotes held;
+            bool sounds = false;
+            for (const auto& e : host.events) {
+                if (e.type == ArpEvent::Type::NoteOn && !e.legato && held.count() > 0) sounds = true;
+                held.play(e);
+            }
+            if (sounds) {
+                ++hangs;
+                if (firstHang < 0) firstHang = stepStart + 8;
+            }
+        }
+        INFO(hangs << " of " << changes << " rate changes leave a note sounding over the rest, the first at sample "
+                   << firstHang);
+        CHECK(changes >= 10);
+        CHECK(hangs == 0);
+    }
+
+    SECTION("a core that was reset in the wait sends nothing for the old note") {
+        HostedArp whole(64);
+        startHumanizedSlides(whole, StepKind::Single);
+        whole.playTo(kSlideRun);
+        size_t strays = 0;
+        for (const int64_t moment : momentsOfWaiting(whole.events, kHeldStep)) {
+            HostedArp host(64);
+            startHumanizedSlides(host, StepKind::Single);
+            host.playTo(moment);
+            host.events.clear();
+            host.arp.reset();
+            host.arp.noteOn(67, 100);
+            host.playTo(host.now + 12000);
+            const auto stray = std::find_if(host.events.begin(), host.events.end(), [](const TimedArpEvent& e) {
+                return e.type == ArpEvent::Type::NoteOff && e.note != 67;
+            });
+            if (stray != host.events.end()) ++strays;
+        }
+        CHECK(strays == 0);
+    }
+
+    SECTION("a strummed Slide that ends its old notes itself") {
+        // As Gradus uses the core: every note ends with a NoteOff of its own, a legato NoteOn ends nothing.
+        const auto start = [](HostedArp& host) {
+            host.arp.setSlideReleasesPrevious(true);
+            host.arp.setStrumTime(30.0f);
+            host.arp.setStrumDirection(3);  // up and down in turn
+            startHumanizedSlides(host, StepKind::Chord);
+        };
+        HostedArp whole(64);
+        start(whole);
+        whole.playTo(kSlideRun);
+        const auto moments = momentsOfWaiting(whole.events, kHeldStep);
+        REQUIRE(moments.size() >= 200);
+        for (const ArpEnding ending : {ArpEnding::KeyRelease, ArpEnding::TransportStop, ArpEnding::Disable}) {
+            size_t hangs = 0;
+            for (const int64_t moment : moments) {
+                HostedArp host(64);
+                start(host);
+                host.playTo(moment);
+                endPlaying(host, ending);
+                host.playTo(moment + 6000);
+                std::array<bool, 128> sounding{};
+                for (const auto& e : host.events) sounding[e.note] = e.type == ArpEvent::Type::NoteOn;
+                if (std::count(sounding.begin(), sounding.end(), true) > 0) ++hangs;
+            }
+            INFO(arpEndingName(ending) << ": " << hangs << " of " << moments.size() << " moments leave a note sounding");
+            CHECK(hangs == 0);
+        }
+    }
+}
+
+/// The notes as HeldNotes hears them: from strike to end (-1: it sounds to the end of the run).
+struct HeldSpan {
+    uint8_t note;
+    int64_t onset;
+    int64_t end;
+};
+
+inline std::vector<HeldSpan> spansOf(const std::vector<TimedArpEvent>& events) {
+    std::vector<HeldSpan> spans;
+    HeldNotes held;
+    for (const auto& e : events) {
+        const auto before = held.since;
+        held.play(e);
+        for (size_t p = 0; p < before.size(); ++p) {
+            if (before[p] >= 0 && held.since[p] != before[p]) {
+                spans.push_back({.note = static_cast<uint8_t>(p), .onset = before[p], .end = e.at});
+            }
+        }
+    }
+    for (size_t p = 0; p < held.since.size(); ++p) {
+        if (held.since[p] >= 0) spans.push_back({.note = static_cast<uint8_t>(p), .onset = held.since[p], .end = -1});
+    }
+    return spans;
+}
+
+// RUI-028: the step before a Tie or Slide schedules no NoteOff, its note ends with the steps after it. A bar line
+// (Retrigger Beat) or a new key (Retrigger Note) moves the lane to step 0 instead, and a plain step 0 left the old note
+// sounding until the arp came back to its pitch.
+TEST_CASE("ArpeggiatorCore: RetriggerBeforeATieStep_ReleasesTheSustainedNote", "[processors][arpeggiator_core][stuck-notes]") {
+    const auto configure = [](HostedArp& host, StepKind kind, uint8_t holdingFlag, int holdingStep) {
+        host.arp.setOctaveRange(4);
+        setStepKind(host.arp, kind);
+        host.arp.modifierLane().setLength(32);
+        for (size_t s = 0; s < 32; ++s) host.arp.modifierLane().setStep(s, static_cast<uint8_t>(kStepActive));
+        host.arp.modifierLane().setStep(static_cast<size_t>(holdingStep),
+                                        static_cast<uint8_t>(kStepActive | holdingFlag));
+        for (const int key : {60, 64, 67}) host.arp.noteOn(static_cast<uint8_t>(key), 100);
+    };
+
+    for (const uint8_t holdingFlag : {static_cast<uint8_t>(kStepTie), static_cast<uint8_t>(kStepSlide)}) {
+        for (const StepKind kind : kStepKinds) {
+            INFO((holdingFlag == kStepTie ? "Tie, " : "Slide, ") << stepKindName(kind));
+
+            // Retrigger Beat, 8 s: the Tie on lane step 17 is always the one behind the bar line, so it never plays
+            const auto playBars = [&](size_t callLength) {
+                HostedArp host(callLength);
+                configure(host, kind, holdingFlag, 16);
+                host.arp.setRetrigger(ArpRetriggerMode::Beat);
+                host.playTo(8 * 44100);
+                return host.events;
+            };
+            const auto events = playBars(64);
+            const auto spans = spansOf(events);
+            REQUIRE(spans.size() >= 60);
+            HeldSpan longest{};
+            for (const auto& s : spans) {
+                if (s.end >= 0 && s.end - s.onset > longest.end - longest.onset) longest = s;
+            }
+            {
+                INFO("Retrigger Beat: the longest note is " << static_cast<int>(longest.note) << " at sample "
+                                                            << longest.onset << " with " << longest.end - longest.onset
+                                                            << " samples; a step has 5512.5");
+                CHECK(static_cast<double>(longest.end - longest.onset) <= kHeldStep + 1.0);
+            }
+            CHECK(playBars(2048) == events);
+
+            // Retrigger Note: a key comes early or late in a step before, on and after the Tie or Slide on lane step 6.
+            // What sounds then ends with the next step at the latest: that one is lane step 1, a plain one.
+            for (const double at : {3.125, 3.6, 4.125, 4.6, 5.125, 5.6, 6.125, 6.6}) {
+                const double stepEnd = (std::floor(at) + 1.0) * kHeldStep;
+                const auto pressed = static_cast<int64_t>(at * kHeldStep);
+                const auto playAndPress = [&](size_t callLength) {
+                    HostedArp host(callLength);
+                    configure(host, kind, holdingFlag, 5);
+                    host.arp.setRetrigger(ArpRetriggerMode::Note);
+                    host.playTo(pressed);
+                    host.arp.noteOn(72, 100);
+                    host.playTo(4 * 44100);
+                    return host.events;
+                };
+                const auto played = playAndPress(64);
+                int64_t lastEnd = pressed;
+                size_t sounding = 0;
+                for (const auto& s : spansOf(played)) {
+                    if (s.onset >= pressed || (s.end >= 0 && s.end <= pressed)) continue;
+                    ++sounding;
+                    lastEnd = std::max(lastEnd, s.end < 0 ? int64_t{4 * 44100} : s.end);
+                }
+                INFO("Retrigger Note, a key after " << at << " steps: " << sounding
+                                                    << " notes sound then, the last ends after " << lastEnd - pressed
+                                                    << " samples");
+                // At a gate of 50 % a plain step is silent late in it; the step before the Tie or Slide never is
+                CHECK((sounding > 0 || (at > std::floor(at) + 0.5 && std::floor(at) != 4.0)));
+                CHECK(static_cast<double>(lastEnd) <= stepEnd + 1.0);
+                CHECK(playAndPress(2048) == played);
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

@@ -1299,7 +1299,7 @@ constexpr SteppedSource kSteppedSources[] = {{ModSource::SampleHold, "Sample & H
 
 } // namespace
 
-TEST_CASE("Synced Sample and Hold steps on the beat after transport start", "[.][parked][integration][modmatrix]") {
+TEST_CASE("Synced Sample and Hold steps on the beat after transport start", "[integration][modmatrix]") {
     constexpr size_t kLength = 4 * 22050 + 1000;
     for (const auto& s : kSteppedSources) {
         for (const size_t idleSamples : {size_t{0}, size_t{5000}, size_t{9000}}) {
@@ -1347,7 +1347,7 @@ TEST_CASE("Synced Sample and Hold steps on the beat after transport start", "[.]
     }
 }
 
-TEST_CASE("Synced Sample and Hold follows a jump of the song position", "[.][parked][integration][modmatrix]") {
+TEST_CASE("Synced Sample and Hold follows a jump of the song position", "[integration][modmatrix]") {
     for (const auto& s : kSteppedSources) {
         DYNAMIC_SECTION(s.name << ", a jump that is no whole number of beats") {
             SteppedSourceRig rig(s.source, 120.0);
@@ -1373,7 +1373,7 @@ TEST_CASE("Synced Sample and Hold follows a jump of the song position", "[.][par
     }
 }
 
-TEST_CASE("Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats", "[.][parked][integration][modmatrix]") {
+TEST_CASE("Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats", "[integration][modmatrix]") {
     for (const auto& s : kSteppedSources) {
         DYNAMIC_SECTION(s.name << ", 4/1 at 90 BPM") {
             SteppedSourceRig rig(s.source, 90.0);
@@ -1403,7 +1403,7 @@ TEST_CASE("Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats", "[.][p
     }
 }
 
-TEST_CASE("Random and Sample and Hold modulate from their first period", "[.][parked][integration][modmatrix]") {
+TEST_CASE("Random and Sample and Hold modulate from their first period", "[integration][modmatrix]") {
     for (const auto& s : kSteppedSources) {
         DYNAMIC_SECTION(s.name << " at 0.1 Hz") {
             SteppedSourceRig rig(s.source, 120.0);

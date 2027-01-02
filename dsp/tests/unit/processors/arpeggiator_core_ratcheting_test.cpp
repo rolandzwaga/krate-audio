@@ -2461,4 +2461,54 @@ TEST_CASE("ArpeggiatorCore: a ratchet hit with a long gate sounds until the next
     }
 }
 
+// =============================================================================
+// Ratchets with a gate above 100 % (Ruinae audit 2, RUI-029)
+// =============================================================================
+
+// The NoteOff of a hit came inside the next hit of the same pitch and cut it. Every hit sounds until the next strike.
+TEST_CASE("Ratchet 2 at 150% gate: a sub-step sounds until the next strike", "[processors][arpeggiator_core][ratchet]") {
+    for (const float gate : {101.0f, 150.0f, 200.0f}) {
+        for (const size_t callLength : {size_t{64}, size_t{2048}}) {
+            ArpeggiatorCore arp;
+            arp.prepare(44100.0, 2048);
+            arp.setEnabled(true);
+            arp.setMode(ArpMode::Up);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setGateLength(gate);
+            arp.ratchetLane().setStep(0, static_cast<uint8_t>(2));
+            arp.noteOn(60, 100);
+
+            BlockContext ctx{};
+            ctx.sampleRate = 44100.0;
+            ctx.blockSize = callLength;
+            ctx.tempoBPM = 120.0;
+            ctx.isPlaying = true;
+            const auto events = collectEvents(arp, ctx, 4 * 44100 / callLength);
+
+            size_t outOfOrder = 0;
+            size_t wrongLength = 0;
+            size_t hits = 0;
+            bool sounding = false;
+            int32_t onset = 0;
+            std::string list;
+            for (const ArpEvent& e : events) {
+                const bool isOn = e.type == ArpEvent::Type::NoteOn;
+                if (list.size() < 120) list += (isOn ? "+60@" : "-60@") + std::to_string(e.sampleOffset) + " ";
+                if (isOn == sounding) ++outOfOrder;
+                if (isOn) {
+                    onset = e.sampleOffset;
+                    ++hits;
+                } else if (std::abs(static_cast<double>(e.sampleOffset - onset) - 2756.25) > 1.0) {
+                    ++wrongLength;
+                }
+                sounding = isOn;
+            }
+            INFO("gate " << gate << " %, calls of " << callLength << " samples: " << list);
+            CHECK(hits >= 60);
+            CHECK(outOfOrder == 0);
+            CHECK(wrongLength == 0);
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

@@ -15,12 +15,14 @@
 #include <catch2/catch_all.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numeric>
 #include <set>
+#include <utility>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -1785,6 +1787,64 @@ TEST_CASE("Rungler: a slow oscillator at 192 kHz and 44.1 kHz keeps its frequenc
             const double measuredHz = static_cast<double>(turns - 1) * 0.5 * fs / static_cast<double>(last - first);
             INFO(fs << " Hz, " << hz << " Hz: " << turns << " turns, " << measuredHz << " Hz");
             CHECK(std::abs(measuredHz / static_cast<double>(hz) - 1.0) < 1e-3);
+        }
+    }
+}
+
+// Ruinae audit 2, RUI-085: in Loop Mode the register only turns its own bits round. Fewer bits cut it, and when the cut
+// left nothing but equal bits the CV stood still until Loop Mode was switched off.
+TEST_CASE("Rungler: lowering Bits in Loop Mode keeps the CV moving", "[rungler][edge][loop]") {
+    constexpr std::array<std::pair<size_t, size_t>, 5> kChanges{{{8, 4}, {16, 4}, {16, 5}, {8, 6}, {4, 8}}};
+    for (const auto& [from, to] : kChanges) {
+        size_t silent = 0;
+        size_t stuckHigh = 0;
+        for (uint32_t seed = 1; seed <= 200; ++seed) {
+            Rungler rungler;
+            rungler.seed(seed);
+            rungler.setRunglerBits(from);
+            rungler.prepare(44100.0);
+            rungler.setOsc1Frequency(200.0f);
+            rungler.setOsc2Frequency(2000.0f);
+            // In Chaos Mode first, so that the register holds any pattern
+            for (size_t i = 0; i < 4410; ++i) (void)rungler.process();
+            rungler.setLoopMode(true);
+            rungler.setRunglerBits(to);
+            for (size_t i = 0; i < 2205; ++i) (void)rungler.process();  // the CV filter settles
+
+            // 100 ms: 200 clocks, many times round the register
+            float lowest = 1.0f;
+            float highest = 0.0f;
+            for (size_t i = 0; i < 4410; ++i) {
+                const float cv = rungler.process().rungler;
+                lowest = std::min(lowest, cv);
+                highest = std::max(highest, cv);
+            }
+            if (highest - lowest < 0.1f) ++(highest < 0.5f ? silent : stuckHigh);
+        }
+        INFO("from " << from << " to " << to << " bits, 200 patterns: the CV stands at 0 in " << silent << " and at 1 in "
+                     << stuckHigh);
+        CHECK(silent == 0);
+        CHECK(stuckHigh == 0);
+    }
+
+    SECTION("the same number of bits again changes nothing") {
+        // Ruinae sets Bits before every block
+        for (const bool loop : {false, true}) {
+            Rungler once;
+            Rungler often;
+            for (Rungler* rungler : {&once, &often}) {
+                rungler->seed(7);
+                rungler->prepare(44100.0);
+                rungler->setOsc2Frequency(2000.0f);
+                rungler->setRunglerBits(5);
+                rungler->setLoopMode(loop);
+            }
+            size_t differs = 0;
+            for (size_t i = 0; i < 44100; ++i) {
+                if (i % 64 == 0) often.setRunglerBits(5);
+                if (once.process().rungler != often.process().rungler) ++differs;
+            }
+            CHECK(differs == 0);
         }
     }
 }

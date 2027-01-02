@@ -324,7 +324,7 @@ TEST_CASE("SampleHoldSource: per-sample triggers at 192 kHz keep their rate",
 
 // RUI-086: reset() set the held value to 0 and the first one was drawn when the phase first wrapped, so a slow
 // setting did nothing for its whole first period (10 s at 0.1 Hz).
-TEST_CASE("SampleHoldSource has a value from its first period", "[.][parked][processors][sample_hold]") {
+TEST_CASE("SampleHoldSource has a value from its first period", "[processors][sample_hold]") {
     for (const float slewMs : {0.0f, 500.0f}) {
         CAPTURE(slewMs);
         SampleHoldSource src;
