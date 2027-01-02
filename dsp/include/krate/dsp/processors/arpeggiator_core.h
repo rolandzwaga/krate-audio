@@ -1080,6 +1080,9 @@ public:
     /// Real-time safe: no allocation, no exceptions, no I/O.
     void triggerDice() noexcept { rollOverlays(spiceDiceRng_); }
 
+    /// The overlays of a new core again, the fixed roll that Spice uses before the first Dice (GRA-U10).
+    void restoreStartingOverlays() noexcept {}
+
     // =========================================================================
     // Scale Mode (084-arp-scale-mode)
     // =========================================================================

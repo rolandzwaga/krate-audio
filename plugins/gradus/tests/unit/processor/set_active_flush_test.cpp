@@ -30,8 +30,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -410,7 +412,7 @@ TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
 // ==============================================================================
 // Block-rate audit T9.46: the ev-groove reconfigure rows are the performed Dice overlay R17 (b) keeps, not a rate
 // difference. An instance that rolled Dice twice before a move plays after it exactly what a fresh instance given the
-// same two rolls plays; a fresh instance that never rolled plays another pattern.
+// same two rolls plays; a fresh instance that never rolled plays another pattern, unless the move loaded a state.
 // ==============================================================================
 
 namespace {
@@ -555,7 +557,8 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
 
             REQUIRE(liveEvents.size() > 4);
             CHECK(liveEvents == twinEvents);
-            CHECK(liveEvents != freshEvents);
+            // A loaded state puts the starting pattern back (GRA-U10); every other move keeps the roll (R17 (b)).
+            CHECK((liveEvents == freshEvents) == (m.kind == MoveKind::SetStateAfterSetup));
 
             for (Harness* h : {&live, &twin, &fresh}) {
                 h->proc->setActive(static_cast<TBool>(false));
@@ -649,6 +652,271 @@ TEST_CASE("Sequencer: re-activation while the transport plays does not strand th
 
     h.proc->setActive(static_cast<TBool>(false));
     h.proc->terminate();
+}
+
+// ==============================================================================
+// Gradus audit GRA-051: a continuous value waits for the next cell tick (512 samples at 44.1 kHz). A deactivation
+// before that tick dropped it, and the editor showed a value that neither the engine nor the saved state had.
+// ==============================================================================
+
+namespace {
+
+std::vector<char> stateOf(Harness& h)
+{
+    MemoryStream stream;
+    REQUIRE(h.proc->getState(&stream) == kResultOk);
+    return {stream.getData(), stream.getData() + stream.getSize()};
+}
+
+/// Where two saved states part, "same" when they are equal.
+std::string difference(const std::vector<char>& a, const std::vector<char>& b)
+{
+    if (a == b) return "same";
+    const size_t n = std::min(a.size(), b.size());
+    size_t at = 0;
+    while (at < n && a[at] == b[at]) ++at;
+    return std::to_string(a.size()) + " and " + std::to_string(b.size()) + " bytes, different from byte " +
+           std::to_string(at) + " on";
+}
+
+/// Where two performances part, "same" when they are equal.
+std::string difference(const std::vector<TimedEvent>& a, const std::vector<TimedEvent>& b)
+{
+    if (a == b) return "same";
+    size_t at = 0;
+    while (at < a.size() && at < b.size() && a[at] == b[at]) ++at;
+    const auto told = [at](const std::vector<TimedEvent>& events) {
+        if (at >= events.size()) return std::string("nothing");
+        const TimedEvent& e = events[at];
+        return std::string(e.type == 0 ? "on " : "off ") + std::to_string(e.pitch) + " velocity " +
+               std::to_string(std::lround(e.velocity * 127.0f)) + " at sample " + std::to_string(e.position);
+    };
+    return std::to_string(a.size()) + " and " + std::to_string(b.size()) + " events, event " + std::to_string(at) +
+           " is " + told(a) + " and " + told(b);
+}
+
+tresult loadState(Harness& h, const std::vector<char>& bytes)
+{
+    const IPtr<MemoryStream> stream = owned(new MemoryStream());
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): write() takes void* and only reads
+    REQUIRE(stream->write(const_cast<char*>(bytes.data()), static_cast<int32>(bytes.size()), nullptr) == kResultOk);
+    stream->seek(0, IBStream::kIBSeekSet, nullptr);
+    return h.proc->setState(stream);
+}
+
+void reactivate(Harness& h)
+{
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->setActive(static_cast<TBool>(true));
+}
+
+/// `blocks` blocks of 512 samples with the key 60 held from the first on: every NoteOn (type 0) and, from the first one
+/// on, every NoteOff (type 1); a NoteOff before it ends a note of the activation before.
+std::vector<TimedEvent> holdKey(Harness& h, int blocks)
+{
+    h.data.numSamples = kBlockSize;
+    std::vector<TimedEvent> events;
+    h.noteOn(60);
+    for (int b = 0; b < blocks; ++b) {
+        h.runBlock();
+        for (int32 i = 0; i < h.outEvents.getEventCount(); ++i) {
+            Event e{};
+            if (h.outEvents.getEvent(i, e) != kResultTrue) continue;
+            const int64 at = static_cast<int64>(b) * kBlockSize + e.sampleOffset;
+            if (e.type == Event::kNoteOnEvent) events.push_back({at, 0, e.noteOn.pitch, e.noteOn.velocity});
+            if (e.type == Event::kNoteOffEvent && !events.empty()) events.push_back({at, 1, e.noteOff.pitch, 0.0f});
+        }
+    }
+    return events;
+}
+
+/// The samples from the first NoteOn to the next NoteOff, 0 without one.
+int64 firstNoteLength(const std::vector<TimedEvent>& events)
+{
+    const auto on = std::find_if(events.begin(), events.end(), [](const TimedEvent& e) { return e.type == 0; });
+    const auto off = std::find_if(on, events.end(), [](const TimedEvent& e) { return e.type == 1; });
+    return off == events.end() ? 0 : off->position - on->position;
+}
+
+}  // namespace
+
+TEST_CASE("A pending continuous value survives a deactivation", "[processor][gradus][lifecycle]")
+{
+    constexpr int32 kHalfCell = 256;
+    const bool zeroSampleCall = GENERATE(false, true);
+    INFO("the gate arrives in a call of " << (zeroSampleCall ? 0 : kHalfCell) << " samples");
+    Krate::Test::ParameterChanges longGate;
+    longGate.add(kArpGateLengthId, 1.0);  // 200 % of a step, 80 % by default
+    int64 clock = 0;
+    std::vector<TimedNoteOn> unused;
+
+    // Both instances load one state first: what a load writes back differs from a never loaded one (Operating Mode).
+    Harness late;
+    REQUIRE(loadState(late, stateOf(late)) == kResultOk);
+    const std::vector<char> defaults = stateOf(late);
+    late.proc->setActive(static_cast<TBool>(true));
+    runShortBlock(late, kHalfCell, clock, unused);
+    runShortBlock(late, zeroSampleCall ? 0 : kHalfCell, clock, unused, &longGate);
+
+    SECTION("the value is kept and heard")
+    {
+        Harness direct;  // got the value in its first block
+        REQUIRE(loadState(direct, defaults) == kResultOk);
+        direct.proc->setActive(static_cast<TBool>(true));
+        runShortBlock(direct, kHalfCell, clock, unused, &longGate);
+        const std::vector<char> expected = stateOf(direct);
+        REQUIRE(expected != defaults);
+        REQUIRE(difference(stateOf(late), expected) == "same");
+
+        for (Harness* h : {&direct, &late}) {
+            reactivate(*h);
+            for (int b = 0; b < 3; ++b) runShortBlock(*h, kHalfCell, clock, unused);
+        }
+        CHECK(difference(stateOf(direct), expected) == "same");
+        CHECK(difference(stateOf(late), expected) == "same");
+
+        const auto directNotes = holdKey(direct, 100);
+        const auto lateNotes = holdKey(late, 100);
+        INFO("the first note lasts " << firstNoteLength(lateNotes) << " samples, expected "
+                                     << firstNoteLength(directNotes));
+        REQUIRE(firstNoteLength(directNotes) > 0);
+        CHECK(difference(lateNotes, directNotes) == "same");
+        direct.proc->setActive(static_cast<TBool>(false));
+        direct.proc->terminate();
+    }
+
+    SECTION("a state loaded after the value wins")
+    {
+        REQUIRE(loadState(late, defaults) == kResultOk);
+        reactivate(late);
+        for (int b = 0; b < 3; ++b) runShortBlock(late, kHalfCell, clock, unused);
+        CHECK(difference(stateOf(late), defaults) == "same");
+    }
+
+    late.proc->setActive(static_cast<TBool>(false));
+    late.proc->terminate();
+}
+
+// ==============================================================================
+// Gradus audit GRA-U10: a Dice stayed through a state load, so a preset with Spice sounded different after it than in a
+// fresh instance. Ruling (2027-01-02): a load puts the starting pattern back, a re-activation keeps the roll.
+// ==============================================================================
+
+namespace {
+
+/// The state of an instance with 16 steps in the lanes that Spice varies.
+std::vector<char> spicePreset(double spice)
+{
+    Harness h;
+    h.proc->setActive(static_cast<TBool>(true));
+    Krate::Test::ParameterChanges params;
+    params.add(kArpSpiceId, spice);
+    for (const ParamID length : {kArpVelocityLaneLengthId, kArpGateLaneLengthId, kArpRatchetLaneLengthId,
+                                 kArpConditionLaneLengthId}) {
+        params.add(length, 15.0 / 31.0);
+    }
+    for (int i = 0; i < 16; ++i) params.add(static_cast<ParamID>(kArpVelocityLaneStep0Id + i), 0.4);
+    h.runBlock(&params);
+    auto state = stateOf(h);
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->terminate();
+    return state;
+}
+
+void pressDice(Harness& h)
+{
+    h.data.numSamples = kBlockSize;
+    for (const double value : {1.0, 0.0}) {
+        Krate::Test::ParameterChanges params;
+        params.add(kArpDiceTriggerId, value);
+        h.runBlock(&params);
+    }
+}
+
+/// A new activation, then 20 steps of 1/8 with one key.
+std::vector<TimedEvent> playFromStart(Harness& h)
+{
+    reactivate(h);
+    return holdKey(h, 5 * 44100 / kBlockSize);
+}
+
+/// The velocities heard in the next 34 steps (two rounds of the lanes), without a new activation.
+std::set<float> nextVelocities(Harness& h)
+{
+    std::set<float> velocities;
+    for (const TimedEvent& e : holdKey(h, 17 * 44100 / 2 / kBlockSize)) {
+        if (e.type == 0) velocities.insert(e.velocity);
+    }
+    return velocities;
+}
+
+}  // namespace
+
+TEST_CASE("Gradus: a state load puts the starting Spice pattern back", "[gradus][state][spice]")
+{
+    const std::vector<char> preset = spicePreset(1.0);
+    Harness fresh;
+    REQUIRE(loadState(fresh, preset) == kResultOk);
+    fresh.proc->setActive(static_cast<TBool>(true));
+    const auto starting = playFromStart(fresh);
+    REQUIRE(starting.size() > 8);
+
+    Harness h;
+    REQUIRE(loadState(h, preset) == kResultOk);
+    h.proc->setActive(static_cast<TBool>(true));
+    h.runBlock();
+    pressDice(h);
+    const auto diced = playFromStart(h);
+    REQUIRE(diced != starting);
+    REQUIRE(difference(playFromStart(h), diced) == "same");  // a re-activation keeps the roll
+
+    SECTION("loaded while the plugin is active")
+    {
+        REQUIRE(loadState(h, preset) == kResultOk);
+        h.runBlock();
+        CHECK(difference(playFromStart(h), starting) == "same");
+    }
+    SECTION("loaded while the plugin is inactive")
+    {
+        h.proc->setActive(static_cast<TBool>(false));
+        REQUIRE(loadState(h, preset) == kResultOk);
+        h.proc->setActive(static_cast<TBool>(true));
+        CHECK(difference(playFromStart(h), starting) == "same");
+    }
+    SECTION("loaded while it plays, without a new activation")
+    {
+        const std::vector<char> mild = spicePreset(0.45);  // below 50 % every step plays
+        Harness other;
+        REQUIRE(loadState(other, mild) == kResultOk);
+        other.proc->setActive(static_cast<TBool>(true));
+        const auto expected = nextVelocities(other);
+        REQUIRE(expected.size() > 8);
+        pressDice(other);
+        REQUIRE(nextVelocities(other) != expected);
+        REQUIRE(loadState(other, mild) == kResultOk);
+        other.runBlocks(44);  // two steps: the one that had started ends as it was
+        CHECK(nextVelocities(other) == expected);
+        other.proc->setActive(static_cast<TBool>(false));
+        other.proc->terminate();
+    }
+    SECTION("a refused stream keeps the roll")
+    {
+        const std::vector<char> cut(preset.begin(), preset.begin() + 100);
+        REQUIRE(loadState(h, cut) != kResultOk);
+        h.runBlock();
+        CHECK(difference(playFromStart(h), diced) == "same");
+    }
+    SECTION("a Dice after the load rolls")
+    {
+        REQUIRE(loadState(h, preset) == kResultOk);
+        pressDice(h);  // in the first call after the load
+        CHECK(difference(playFromStart(h), diced) == "same");  // the first roll of an activation, as above
+    }
+
+    for (Harness* each : {&fresh, &h}) {
+        each->proc->setActive(static_cast<TBool>(false));
+        each->proc->terminate();
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

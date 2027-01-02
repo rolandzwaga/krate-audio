@@ -15,16 +15,27 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include "controller/controller.h"
 #include "parameters/arpeggiator_params.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/processors/arpeggiator_core.h>
+
 #include "base/source/fstreamer.h"
+#include "pluginterfaces/base/ustring.h"
 #include "public.sdk/source/common/memorystream.h"
 
 #include "test_helpers/arp_shared_prefix_golden.h"
 #include "test_helpers/arp_shared_handle_golden.h"
 
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -273,6 +284,145 @@ TEST_CASE("Gradus: the two parameters without an effect are hidden from the host
     REQUIRE(slideTime != nullptr);
     CHECK((slideTime->getInfo().flags & ParameterInfo::kIsHidden) == 0);
     CHECK((slideTime->getInfo().flags & ParameterInfo::kCanAutomate) != 0);
+}
+
+// =============================================================================
+// Transpose and Swing show what they do (Gradus audit T5.5: GRA-067, GRA-068)
+// =============================================================================
+
+namespace {
+
+std::string shownText(Steinberg::Vst::ParamID id, double normalized)
+{
+    Steinberg::Vst::String128 shown{};
+    REQUIRE(Gradus::formatArpParam(id, normalized, shown) == kResultOk);
+    char text[128] = {};
+    UString(shown, 128).toAscii(text, 128);
+    return text;
+}
+
+struct FiredNote {
+    int64_t sample;
+    int pitch;
+};
+
+/// The NoteOns of `steps` steps of 1/16 at 120 BPM and 48 kHz (6000 samples each) with the key 60.
+std::vector<FiredNote> playSixteenths(Krate::DSP::ArpeggiatorCore& arp, int steps)
+{
+    using namespace Krate::DSP;
+    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+    arp.setEnabled(true);
+    arp.noteOn(60, 100);
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 500;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    std::vector<FiredNote> notes;
+    std::array<ArpEvent, 128> events{};
+    for (int block = 0; block < steps * 6000 / 500; ++block) {
+        const size_t count = arp.processBlock(ctx, events);
+        for (size_t i = 0; i < count; ++i) {
+            if (events[i].type == ArpEvent::Type::NoteOn) {
+                notes.push_back({static_cast<int64_t>(block) * 500 + events[i].sampleOffset, events[i].note});
+            }
+        }
+    }
+    return notes;
+}
+
+}  // namespace
+
+// GRA-067: with a scale on, Transpose moves scale degrees, and the value still said semitones.
+TEST_CASE("Gradus: the Transpose value counts steps, not semitones", "[arp][params][display]")
+{
+    using Krate::DSP::ArpeggiatorCore;
+    using Krate::DSP::ScaleType;
+    const auto pitchAt7 = [](ScaleType scale) {
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setScaleType(scale);
+        arp.setTranspose(7);
+        const auto notes = playSixteenths(arp, 2);
+        REQUIRE_FALSE(notes.empty());
+        return notes.front().pitch;
+    };
+    REQUIRE(pitchAt7(ScaleType::Chromatic) == 67);
+    REQUIRE(pitchAt7(ScaleType::Major) == 72);  // seven scale steps, an octave
+
+    CHECK(shownText(Gradus::kArpTransposeId, (7.0 + 24.0) / 48.0) == "+7 steps");
+    CHECK(shownText(Gradus::kArpTransposeId, 1.0) == "+24 steps");
+    CHECK(shownText(Gradus::kArpTransposeId, 0.0) == "-24 steps");
+
+    // The unit that a host writes beside the value, and the value typed there
+    const auto controller = Steinberg::owned(new Gradus::Controller());
+    REQUIRE(controller->initialize(nullptr) == kResultOk);
+    auto* param = controller->getParameterObject(Gradus::kArpTransposeId);
+    REQUIRE(param != nullptr);
+    char unit[128] = {};
+    UString(param->getInfo().units, 128).toAscii(unit, 128);
+    CHECK(std::string(unit) != "st");
+    for (const char* typedText : {"7", "+7", "+7 steps"}) {
+        INFO("typed: " << typedText);
+        Steinberg::Vst::String128 typed{};
+        UString(typed, 128).fromAscii(typedText);
+        double normalized = -1.0;
+        CHECK(controller->getParamValueByString(Gradus::kArpTransposeId, typed, normalized) == kResultOk);
+        CHECK(normalized == Approx(31.0 / 48.0).margin(1e-6));
+    }
+    controller->terminate();
+}
+
+// GRA-068: 33 % is the triplet, not 66 %, and nothing said so.
+TEST_CASE("Gradus: the Swing value tells its ratio", "[arp][params][display]")
+{
+    const auto shownSwing = [](double percent) { return shownText(Gradus::kArpSwingId, percent / 75.0); };
+
+    // What is shown is what is played.
+    for (const double percent : {0.0, 20.0, 33.0, 50.0, 66.0, 75.0}) {
+        Krate::DSP::ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setSwing(static_cast<float>(percent));
+        const auto notes = playSixteenths(arp, 6);
+        REQUIRE(notes.size() >= 3);
+        const double played = static_cast<double>(notes[1].sample - notes[0].sample) /
+                              static_cast<double>(notes[2].sample - notes[1].sample);
+
+        const std::string text = shownSwing(percent);
+        INFO("swing " << percent << " % shows \"" << text << "\" and plays " << played << ":1");
+        int shownPercent = -1;
+        double shownRatio = 0.0;
+        CHECK(std::sscanf(text.c_str(), "%d%% (%lf:1)", &shownPercent, &shownRatio) == 2);
+        CHECK(shownPercent == static_cast<int>(percent));
+        CHECK(shownRatio == Approx(played).margin(0.06));  // one decimal, and steps of whole samples
+    }
+    CHECK(shownSwing(0.0) == "0% (1.0:1)");
+    CHECK(shownSwing(33.0) == "33% (2.0:1)");
+    CHECK(shownSwing(50.0) == "50% (3.0:1)");
+    CHECK(shownSwing(75.0) == "75% (7.0:1)");
+
+    // A typed percentage, and the shown text itself, give that swing.
+    const auto controller = Steinberg::owned(new Gradus::Controller());
+    REQUIRE(controller->initialize(nullptr) == kResultOk);
+    for (const char* typedText : {"33", "33%", "33 %", "33% (2.0:1)"}) {
+        INFO("typed: " << typedText);
+        Steinberg::Vst::String128 typed{};
+        UString(typed, 128).fromAscii(typedText);
+        double normalized = -1.0;
+        CHECK(controller->getParamValueByString(Gradus::kArpSwingId, typed, normalized) == kResultOk);
+        CHECK(normalized == Approx(33.0 / 75.0).margin(1e-6));
+    }
+    controller->terminate();
+
+    // The manual names the two settings that players look for.
+    std::ifstream in(std::string(GRADUS_RESOURCES_DIR) + "/../MANUAL.md", std::ios::binary);
+    std::string line;
+    while (std::getline(in, line) && line.find("**Swing** — Global") == std::string::npos) {}
+    INFO("the manual says: " << line);
+    CHECK(line.find("33") != std::string::npos);
+    CHECK(line.find("triplet") != std::string::npos);
+    CHECK(line.find("50") != std::string::npos);
+    CHECK(line.find("dotted") != std::string::npos);
 }
 
 }} // namespace KRATE_UNITY_ID

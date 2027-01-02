@@ -286,14 +286,14 @@ TEST_CASE("ArpParams_FormatParam_AllFields", "[arp][params][format]") {
         CHECK(toString128(string) == "80%");
     }
 
-    SECTION("swing: 0.0 -> 0%") {
+    SECTION("swing: the percentage and its long : short ratio") {
         auto result = formatArpParam(kArpSwingId, 0.0, string);
         CHECK(result == Steinberg::kResultOk);
-        CHECK(toString128(string) == "0%");
+        CHECK(toString128(string) == "0% (1.0:1)");
 
         result = formatArpParam(kArpSwingId, 1.0, string);
         CHECK(result == Steinberg::kResultOk);
-        CHECK(toString128(string) == "75%");
+        CHECK(toString128(string) == "75% (7.0:1)");
     }
 
     SECTION("latchMode: 0.0 -> Off, 0.5 -> Hold, 1.0 -> Add") {

@@ -125,6 +125,12 @@ add_executable(gradus_tests
     # A loop wrap inside a host block plays the downbeat once (Gradus audit GRA-013)
     unit/processor/transport_loop_wrap_test.cpp
 
+    # Each instance makes its own random choices, saved with the project (Gradus audit GRA-066)
+    unit/processor/instance_seed_test.cpp
+
+    # All Sound Off and All Notes Off (CC 120 / 123) end the arp and its echoes (Gradus audit GRA-F302)
+    unit/processor/midi_controllers_test.cpp
+
     # The playhead parameters name the step that sounds (Gradus audit GRA-053)
     unit/processor/playhead_step_test.cpp
 

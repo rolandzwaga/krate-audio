@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <functional>
 #include <random>
 #include <string>
+#include <tuple>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -2971,6 +2973,78 @@ TEST_CASE("ArpeggiatorCore: Spice varies the pattern before the first Dice",
     CHECK(std::ranges::all_of(plain, [](const Step& step) {
         return step.velocity == kVelocity && step.hits == 1 && std::abs(step.soundingSamples - kGateSamples) <= 1;
     }));
+}
+
+// =============================================================================
+// The starting Spice pattern again after a Dice (Gradus audit T5.10: GRA-U10)
+// =============================================================================
+
+TEST_CASE("ArpeggiatorCore: the starting Spice pattern comes back after Dice",
+          "[processors][arpeggiator_core][spice_dice]") {
+    using Press = std::function<void(ArpeggiatorCore&)>;
+    using Event = std::tuple<ArpEvent::Type, int32_t, int, int>;  // type, sample, note, velocity
+
+    // 8 s at Spice 100 %, with the note order, the conditions and Humanize drawing from their own generators.
+    const auto playAfter = [](const Press& press) {
+        constexpr size_t kSteps = 16;
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Random);
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        arp.velocityLane().setLength(kSteps);
+        arp.gateLane().setLength(kSteps);
+        arp.ratchetLane().setLength(kSteps);
+        arp.conditionLane().setLength(kSteps);
+        for (size_t i = 0; i < kSteps; ++i) arp.velocityLane().setStep(i, 0.4f);
+        arp.setSpice(1.0f);
+        arp.setHumanize(1.0f);
+        press(arp);
+        for (const uint8_t key : {uint8_t{60}, uint8_t{64}, uint8_t{67}}) arp.noteOn(key, 100);
+
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        std::vector<Event> events;
+        for (const auto& e : collectEvents(arp, ctx, 8 * 48000 / 500)) {
+            events.emplace_back(e.type, e.sampleOffset, e.note, e.velocity);
+        }
+        return events;
+    };
+
+    const auto fresh = playAfter([](ArpeggiatorCore&) {});
+    const auto diced = playAfter([](ArpeggiatorCore& arp) { arp.triggerDice(); });
+    const auto dicedTwice = playAfter([](ArpeggiatorCore& arp) { arp.triggerDice(); arp.triggerDice(); });
+    REQUIRE(fresh.size() > 16);
+    REQUIRE(diced != fresh);
+    REQUIRE(dicedTwice != diced);
+
+    /// The first event that differs, -1 when there is none.
+    const auto firstDifference = [](const std::vector<Event>& a, const std::vector<Event>& b) {
+        if (a == b) return std::ptrdiff_t{-1};
+        const auto n = std::min(a.size(), b.size());
+        size_t at = 0;
+        while (at < n && a[at] == b[at]) ++at;
+        return static_cast<std::ptrdiff_t>(at);
+    };
+
+    // After a Dice the core plays as a new one again.
+    const auto restored = playAfter([](ArpeggiatorCore& arp) { arp.triggerDice(); arp.restoreStartingOverlays(); });
+    CHECK(firstDifference(restored, fresh) == -1);
+
+    // Only the pattern goes back: no random generator moves, so the next Dice rolls what it would have rolled.
+    const auto untouched = playAfter([](ArpeggiatorCore& arp) { arp.restoreStartingOverlays(); });
+    CHECK(firstDifference(untouched, fresh) == -1);
+    const auto thenDiced = playAfter([](ArpeggiatorCore& arp) { arp.restoreStartingOverlays(); arp.triggerDice(); });
+    CHECK(firstDifference(thenDiced, diced) == -1);
+    const auto dicedAgain = playAfter([](ArpeggiatorCore& arp) {
+        arp.triggerDice();
+        arp.restoreStartingOverlays();
+        arp.triggerDice();
+    });
+    CHECK(firstDifference(dicedAgain, dicedTwice) == -1);
 }
 
 }} // namespace KRATE_UNITY_ID
