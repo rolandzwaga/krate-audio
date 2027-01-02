@@ -744,7 +744,7 @@ A stereo chorus: several slowly modulated delay voices that thicken and widen th
 | **Depth** | Modulation amount |
 | **Feedback** | Signal fed back into the voices (−1 to +1) |
 | **Mix** | Dry/wet blend |
-| **Spread** | Phase offset between left and right (0–360°) |
+| **Spread** | Phase offset between left and right (0–360°); 180° is the widest, at every number of voices |
 | **Voices** | Number of chorus voices: 1 to 4 |
 | **Waveform** | Modulation shape: Sine or Triangle |
 
