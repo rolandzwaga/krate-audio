@@ -680,8 +680,8 @@ struct MaterialSurvey {
     for (std::size_t i = 0; i < ContinuousBody::kNumSeraphisMaterials; ++i) {
         out.nsPerBlock[i] = measureMaterialNsPerBlock(kMaterials[i], out.sink);
     }
-    const auto worst = std::max_element(out.nsPerBlock.begin(), out.nsPerBlock.end());
-    out.worstIndex = static_cast<std::size_t>(worst - out.nsPerBlock.begin());
+    out.worstIndex = static_cast<std::size_t>(std::distance(
+        out.nsPerBlock.begin(), std::max_element(out.nsPerBlock.begin(), out.nsPerBlock.end())));
     return out;
 }
 

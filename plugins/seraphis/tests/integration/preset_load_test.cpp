@@ -493,6 +493,7 @@ struct LoadUnderSound {
         const auto blocks = static_cast<std::size_t>(std::ceil(seconds * kRate / kBlock));
         for (std::size_t b = 0; b < blocks; ++b) {
             REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+            // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
             const auto l = fx.proc->preOutputTapLForTest();
             const auto r = fx.proc->preOutputTapRForTest();
             REQUIRE(l.size() == static_cast<std::size_t>(kBlock));
@@ -508,6 +509,7 @@ struct LoadUnderSound {
         }
     }
 
+    // NOLINTNEXTLINE(readability-make-member-function-const): it loads a state into the processor
     void load(const std::vector<std::uint8_t>& comp) {
         std::vector<std::uint8_t> bytes = comp;  // MemoryStream wants a mutable pointer
         auto stream = Steinberg::owned(new Steinberg::MemoryStream(

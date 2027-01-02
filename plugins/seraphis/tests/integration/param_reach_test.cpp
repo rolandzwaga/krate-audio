@@ -309,6 +309,7 @@ void renderImpulse(Fixture& fx, const std::vector<ParamPoint>& points, int pitch
 }
 
 /// Normalized L/R correlation over [from, to).
+// NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
 [[nodiscard]] double correlation(const std::vector<float>& l, const std::vector<float>& r,
                                  std::size_t from, std::size_t to) {
     to = std::min({to, l.size(), r.size()});

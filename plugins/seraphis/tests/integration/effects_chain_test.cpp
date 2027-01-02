@@ -2819,6 +2819,7 @@ struct DecayArm {
             [tiltNormalized](std::size_t b, Fixture& f) {
                 applyDecayScript(b, f, 0.0, tiltNormalized);
             },
+            // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
             [&](std::size_t b, std::span<const float> l, std::span<const float> r) {
                 busL.insert(busL.end(), l.begin(), l.end());
                 busR.insert(busR.end(), r.begin(), r.end());
@@ -2842,6 +2843,7 @@ struct DecayArm {
             [tiltNormalized](std::size_t b, Fixture& f) {
                 applyDecayScript(b, f, 1.0, tiltNormalized);
             },
+            // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
             [&](std::size_t b, std::span<const float> l, std::span<const float> r) {
                 const std::size_t base = b * kBlockSamples;
                 double acc = 0.0;
@@ -3097,6 +3099,7 @@ struct SyncRender {
         [&cfg, mixNormalized](std::size_t b, Fixture& f) {
             applySyncScript(b, f, cfg, mixNormalized);
         },
+        // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
         [&out](std::size_t, std::span<const float> l, std::span<const float> r) {
             out.left.insert(out.left.end(), l.begin(), l.end());
             out.right.insert(out.right.end(), r.begin(), r.end());
@@ -3133,6 +3136,7 @@ struct SyncRender {
     return env;
 }
 
+// NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
 [[nodiscard]] double rangeRms(const std::vector<float>& l, const std::vector<float>& r,
                               std::size_t begin, std::size_t end) {
     const std::size_t hi = std::min({end, l.size(), r.size()});
@@ -3590,6 +3594,7 @@ template <typename Script, typename Observer>
     out.right.reserve(numBlocks * kBlockSamples);
 
     renderTapBlocks(fx, numBlocks, script,
+                    // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
                     [&out, &fx, &observer](std::size_t b, std::span<const float> l,
                                            std::span<const float> r) {
                         out.left.insert(out.left.end(), l.begin(), l.end());
@@ -4081,6 +4086,7 @@ TEST_CASE("A short mix excursion preserves the send tail", "[seraphis][effects]"
             [](std::size_t, Fixture&) {});
 
         const ExcursionArm s = measureExcursion(shortArm, bus, kExcShortReEngageBlock);
+        // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
         const ExcursionArm l = measureExcursion(longArm, bus, kExcLongReEngageBlock);
         INFO("short: pre=" << s.pre << " immediate=" << s.immediate << " recover=" << s.recover
                            << " resets=" << s.resets << "  |  long: pre=" << l.pre
@@ -4478,6 +4484,7 @@ struct DetRender {
 
         out.wanderRan = out.wanderRan || Probe::wanderRunsRaw(*fx.proc);
 
+        // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
         const float* l = fx.audioL();
         const float* r = fx.audioR();
         out.left.insert(out.left.end(), l, l + kBlockSamples);
@@ -5783,6 +5790,7 @@ struct FreezeRender {
         REQUIRE(fx.prepare(fs, kBlock) == Steinberg::kResultOk);
     }
 
+    // NOLINTNEXTLINE(readability-make-member-function-const): it loads a state into the processor
     void loadPreset(const char* category, const char* name) {
         auto preset = SeraphisTest::parseVstPreset(
             SeraphisTest::factoryPresetRoot() / category / (std::string(name) + ".vstpreset"));
@@ -5797,6 +5805,7 @@ struct FreezeRender {
         const auto blocks = static_cast<std::size_t>(std::llround(s * rate / kBlock));
         renderTapBlocks(
             fx, blocks, [](std::size_t, Fixture&) {},
+            // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
             [this](std::size_t, std::span<const float> l, std::span<const float> r) {
                 left.insert(left.end(), l.begin(), l.end());
                 right.insert(right.end(), r.begin(), r.end());
@@ -5818,6 +5827,7 @@ struct FreezeRender {
         REQUIRE(end <= left.size());
         double acc = 0.0;
         for (std::size_t i = begin; i < end; ++i) {
+            // NOLINTNEXTLINE(misc-confusable-identifiers): the other name is the template parameter I of the SDK's smart pointers
             double l = left[i];
             double r = right[i];
             if (reference != nullptr) {

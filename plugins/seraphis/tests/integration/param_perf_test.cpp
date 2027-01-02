@@ -1925,8 +1925,8 @@ constexpr float kSurveyNoteHz = 220.0f;  ///< MIDI 57, the lowest note the scena
         }
         out.modeCount[i] = body->getActiveModeCount();
     }
-    const auto worst = std::max_element(out.modeCount.begin(), out.modeCount.end());
-    out.worstIndex = static_cast<std::size_t>(worst - out.modeCount.begin());
+    out.worstIndex = static_cast<std::size_t>(std::distance(
+        out.modeCount.begin(), std::max_element(out.modeCount.begin(), out.modeCount.end())));
     return out;
 }
 
