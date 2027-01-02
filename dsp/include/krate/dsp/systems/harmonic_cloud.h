@@ -716,10 +716,13 @@ public:
     /// @brief Set the cloud seed and redraw all once-per-seed state (plan §4.6).
     /// @note A re-seed also clears every `setPartialPosition` override: FR-021
     ///       scopes an override to "the next spread change, re-seed or reset()".
+    /// @note The phases of a SOUNDING cloud are left alone: a preset load sets the
+    ///       seed under held notes, and a redraw would step every partial at once.
+    ///       The next note from silence draws its phases from the new seed.
     void setSeed(std::uint32_t seed) noexcept {
         configuredSeed_ = seed;
         positionOverridden_.fill(false);
-        reseed();
+        reseed(isQuiescent());
         recalculatePan();  // positionScatter_ moved
     }
 
@@ -1219,7 +1222,8 @@ private:
     /// `redrawPhases()` deliberately draws from a SEPARATE stream (`phaseRng_`),
     /// which is what lets a retrigger redraw phases without perturbing any of the
     /// once-per-seed draws above it (FR-016, plan §4.7).
-    void reseed() noexcept {
+    /// @param redraw False keeps the oscillator phases (setSeed on a sounding cloud).
+    void reseed(bool redraw = true) noexcept {
         configRng_.seed(configuredSeed_);
         phaseRng_.seed(deriveSeed(configuredSeed_, 0xF0F0u));
 
@@ -1265,7 +1269,9 @@ private:
         }
 
         applyEnvelopeOffsetSpread();
-        redrawPhases();
+        if (redraw) {
+            redrawPhases();
+        }
     }
 
     /// @brief Re-apply the FR-023 offset spread to the stored per-seed draws.

@@ -559,8 +559,10 @@ public:
     // Seeding (FR-016)
     // =========================================================================
 
-    /// Applies immediately when the voice is prepared. ContinuousBody::setSeed is
-    /// configure-time only, so callers seed before the first note.
+    /// Applies immediately when the voice is prepared, also under a held note: a
+    /// preset load sets the seed while the voice sounds. A sounding cloud keeps its
+    /// phases then (HarmonicCloud::setSeed) and draws new ones at the next note from
+    /// silence.
     void setSeed(std::uint32_t seed) noexcept {
         seed_ = seed;
         if (prepared_) {
