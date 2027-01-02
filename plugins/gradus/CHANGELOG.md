@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lowering Octave Range while the arp plays takes effect on the next note** — The arp stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 - **The Speed Curve controls no longer cover the pin row of the Pitch lane** — They lay over the pins of the first steps, up to seven with the curve on, so those steps could not be pinned in the editor. The controls have a row of their own now, above the pins.
 - **The Euclidean ring shows the rhythm that plays** — With Euclidean on, the dots in the middle of the ring showed another rhythm for nearly every setting, and ignored a Rotation as large as the number of steps or larger.
+- **Scrolled-out steps of the Delay lane stay out of view** — With more than ten steps, turning a knob or an automated delay parameter brought the knobs of the steps at the left back over the row names, where they took the clicks and changed a step that was not on the screen.
 
 ## [1.12.2] - 2026-12-28
 
