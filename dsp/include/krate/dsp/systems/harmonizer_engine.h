@@ -105,6 +105,7 @@ public:
     static constexpr float kVoiceFadeInMs = 100.0f;     ///< Added / re-armed voices
     static constexpr float kVoiceFadeOutMs = 10.0f;     ///< Voices removed by setNumVoices
     static constexpr float kModeSwitchFadeMs = 10.0f;   ///< Wet fade-out before a mode switch
+    static constexpr float kRefillFadeMs = 10.0f;       ///< Input fade into the empty buffers of an added voice
 
     /// Onset-delay smoothing: one-pole (time to 99 %), and a slew cap in
     /// samples per sample so a large jump bends the pitch by at most
@@ -168,7 +169,10 @@ public:
         for (auto& voice : voices_) {
             voice.delayTargetSamples = voice.delayMs * sampleRateF / 1000.0f;
             voice.delaySamples = voice.delayTargetSamples;
+            voice.refillGain = 1.0;
         }
+        refillStep_ = 1000.0 / (static_cast<double>(kRefillFadeMs) * sampleRate);
+        firstCell_ = true;
 
         // Allocate scratch buffers
         delayScratch_.resize(maxBlockSize, 0.0f);
@@ -234,7 +238,9 @@ public:
         }
         for (auto& voice : voices_) {
             voice.delaySamples = voice.delayTargetSamples;
+            voice.refillGain = 1.0;
         }
+        firstCell_ = true;
         wetRendering_ = false;
         modeSwitchGain_ = 1.0f;
         if (requestedPitchShiftMode_ != pitchShiftMode_) {
@@ -614,8 +620,10 @@ public:
                     // (mid-stream addition).
                     voice.fadeInGain = 0.0f;
                     voice.fadeInIncrement = increment;
-                    // Don't reset pitch shifter — clearing the delay line creates
-                    // a hard edge when it refills. The fade-in handles the transition.
+                    // Its shifter and delay line were emptied when it stopped
+                    // (updateVoiceRenderState). They refill with a faded input
+                    // (refillGain): the edge of the refill leaves the shifter
+                    // up to 100 ms later, when this fade is nearly open.
                     voice.levelSmoother.snapToTarget();
                     voice.panSmoother.snapToTarget();
                     voice.pitchSmoother.snapToTarget();
@@ -828,8 +836,15 @@ private:
         float fadeInGain      = 1.0f;
         float fadeInIncrement = 0.0f; // per-sample increment (0 = not fading)
 
-        // Set per block by updateVoiceRenderState(): the voice produces audio.
+        // Set per cell by updateVoiceRenderState(): the voice produces audio.
         bool rendered = false;
+        // ... it is in the voice count or still fades out after its removal. A
+        // muted voice runs on, except in PhaseVocoder mode (advanceMutedVoice).
+        bool running = false;
+
+        // Gain of the input into a voice that starts on empty buffers, 0→1
+        // over kRefillFadeMs.
+        double refillGain = 1.0;
     };
 
     /// Per-sample increment of a 0→1 ramp lasting `ms`.
@@ -870,6 +885,13 @@ private:
     /// -60 dB keeps rendering while its 5 ms ramp is audible (R-178). A voice
     /// removed by setNumVoices renders until its fade-out completes; one that
     /// is already silent is dropped at once.
+    ///
+    /// A voice that stops running is emptied, so that it never comes back with
+    /// audio from before it stopped (RUI-034): in PhaseVocoder mode a muted
+    /// voice, in every mode one that left the voice count. One that starts
+    /// while the engine runs therefore meets the running input with empty
+    /// buffers, and fades it in. The PhaseVocoder needs no such fade: its
+    /// first frame is windowed.
     int updateVoiceRenderState() noexcept {
         int renderCount = 0;
         for (int v = 0; v < kMaxVoices; ++v) {
@@ -882,11 +904,27 @@ private:
                 voice.fadeInGain = 0.0f;
                 voice.fadeInIncrement = 0.0f;
             }
+            const bool wasRendered = voice.rendered;
+            const bool wasRunning = voice.running;
             voice.rendered = (inCount || fadingOut) && audible;
-            if (inCount || voice.rendered) {
+            voice.running = inCount || voice.rendered;
+            if (voice.running) {
                 renderCount = v + 1;
             }
+            const bool stopped = (pitchShiftMode_ == PitchMode::PhaseVocoder)
+                                     ? wasRendered && !voice.rendered
+                                     : wasRunning && !voice.running;
+            if (stopped) {
+                voice.pitchShifter.reset();
+                voice.pitchShifter.snapParameters();
+                voice.delayLine.reset();
+            }
+            if (!wasRunning && voice.running && !firstCell_ &&
+                pitchShiftMode_ != PitchMode::PhaseVocoder) {
+                voice.refillGain = 0.0;
+            }
         }
+        firstCell_ = false;
         return renderCount;
     }
 
@@ -907,11 +945,17 @@ private:
 
     /// Onset delay: the line is always written, so the tap never reads audio
     /// left from an earlier non-zero setting (R-180). At 0 ms the read is
-    /// the sample just written.
+    /// the sample just written. A voice that has just started on empty buffers
+    /// gets its input faded in (refillGain).
     void applyOnsetDelay(Voice& voice, const float* in, float* out,
                          std::size_t numSamples) noexcept {
         for (std::size_t s = 0; s < numSamples; ++s) {
-            voice.delayLine.write(in[s]);
+            float x = in[s];
+            if (voice.refillGain < 1.0) {
+                x *= static_cast<float>(voice.refillGain);
+                voice.refillGain = std::min(1.0, voice.refillGain + refillStep_);
+            }
+            voice.delayLine.write(x);
             out[s] = voice.delayLine.readLinear(nextDelaySamples(voice));
         }
     }
@@ -1043,6 +1087,10 @@ private:
 
     // Onset-delay glide (R-180): per-sample one-pole step toward the target
     float       delaySmoothStep_ = 1.0f;
+
+    // Input fade into the empty buffers of a voice added while the engine runs
+    double      refillStep_ = 1.0;     ///< per-sample step of Voice::refillGain
+    bool        firstCell_  = true;    ///< no cell has run since prepare() / reset()
 
     // Scratch buffers (pre-allocated in prepare())
     std::vector<float> delayScratch_;   // Delayed input per voice

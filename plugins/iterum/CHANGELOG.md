@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Shimmer and Freeze's Harmonic Drones shift to the right pitch** *(shared pitch shifter)* — Notes from about C4 to E4 came out up to more than a semitone off when shifted up by 11 semitones or more, which includes the default octave. Every other shifted note was up to 6 cents off and is now exact. This changes the sound of both modes slightly, and clearly for those notes.
 - **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level. It also does when you change the FFT Size, or load a preset or project, with Freeze on. This changes the factory preset Spectral Freeze.
+- **Hot feedback in the Tape and MultiTap delays saturates instead of crackling** *(shared tap delay)* — Every time the repeats passed full scale their level dropped by a quarter from one sample to the next. They now bend smoothly from 75 % of full scale on and never pass it. Loud repeats at a Feedback of about 100 % settle up to 1 dB lower than before; quieter ones are unchanged.
 
 ## [1.2.5] - 2026-12-28
 

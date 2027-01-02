@@ -211,6 +211,26 @@ TEST_CASE("HarmonizerEngine_ModeSwitchIsPartitionInvariant", "[systems][harmoniz
     }
 }
 
+// Ruinae audit 2, T2.13: a voice added while the engine runs fades its input in from the next cell on.
+TEST_CASE("HarmonizerEngine_AddedVoiceIsPartitionInvariant", "[systems][harmonizer][block-rate]") {
+    const auto input = hzTwoTone();
+    constexpr std::size_t kEventSample = 24011;  // voices 1 -> 2
+    for (const PitchMode mode : kHzModes) {
+        INFO("mode " << hzModeName(mode));
+        auto factory = [mode] {
+            auto rig = hzMake(mode, HarmonyMode::Chromatic, 7, -5);
+            rig->engine.setNumVoices(1);
+            return rig;
+        };
+        auto render = [](HzRigPtr& rig, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            hzRender(*rig, in, out, offset, n, HzChannel::Right, kEventSample,
+                     [](HarmonizerEngine& e) { e.setNumVoices(2); });
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), kHzBar);
+    }
+}
+
 TEST_CASE("HarmonizerEngine_ResetEqualsFresh", "[systems][harmonizer][block-rate]") {
     const auto input = hzTwoTone();
     for (const PitchMode mode : kHzModes) {

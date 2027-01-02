@@ -322,4 +322,40 @@ TEST_CASE("SampleHoldSource: per-sample triggers at 192 kHz keep their rate",
     CHECK(std::abs(measuredHz / static_cast<double>(rateHz) - 1.0) < 1e-3);
 }
 
+// RUI-086: reset() set the held value to 0 and the first one was drawn when the phase first wrapped, so a slow
+// setting did nothing for its whole first period (10 s at 0.1 Hz).
+TEST_CASE("SampleHoldSource has a value from its first period", "[.][parked][processors][sample_hold]") {
+    for (const float slewMs : {0.0f, 500.0f}) {
+        CAPTURE(slewMs);
+        SampleHoldSource src;
+        src.prepare(44100.0);
+        src.reset();  // as ModulationEngine::prepare() does
+        src.setRate(0.1f);
+        src.setSlewTime(slewMs);
+        src.processBlock(64);
+        const float value = src.getCurrentValue();
+        INFO("value in the first period: " << value);
+        CHECK(std::abs(value) > 0.001f);
+
+        // Held until the period ends, 10 s on.
+        src.processBlock(441000 - 2000);
+        CHECK(src.getCurrentValue() == Approx(value).margin(1e-6f));
+        src.processBlock(4000);
+        CHECK(src.getCurrentValue() != value);
+
+        // A used source that was reset, a prepared one and a second instance give the same sequence.
+        SampleHoldSource prepared;
+        prepared.prepare(44100.0);
+        src.reset();
+        src.setRate(50.0f);
+        prepared.setRate(50.0f);
+        prepared.setSlewTime(slewMs);
+        for (int i = 0; i < 200; ++i) {
+            src.processBlock(441);
+            prepared.processBlock(441);
+            REQUIRE(src.getCurrentValue() == prepared.getCurrentValue());
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

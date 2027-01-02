@@ -1839,7 +1839,7 @@ Voice Sum -> [Freeze (if enabled)] -> [Active Delay Type] -> [Reverb] -> Output
 - FreezeMode (Layer 4) as insert effect with pitch shifting, shimmer, and decay
 - Dattorro Reverb (Layer 4) with independent freeze control
 - Click-free delay type switching via 30ms linear crossfade (within 25-50ms spec)
-- Fast-track crossfade: snap-to-completion when new type switch requested mid-fade
+- A type chosen mid-fade never cuts the fade short: the outgoing type turns it back from the current mix, a third type waits until it is done
 - Constant worst-case latency reporting (spectral delay FFT size, typically 1024 samples)
 - Per-delay latency compensation using DelayLine pairs (4 pairs for non-spectral types)
 - Unified parameter forwarding API normalizes different delay type setter names

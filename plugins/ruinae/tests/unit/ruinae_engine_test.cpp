@@ -3380,4 +3380,154 @@ TEST_CASE("RuinaeEngine: a retriggered or stolen first voice keeps the chord's t
     }
 }
 
+// =============================================================================
+// A polyphony change leaves sounding voices where they are (RUI-F104)
+// =============================================================================
+
+namespace {
+
+/// Largest step between neighbouring samples in [from, to), the step into `from` included.
+float largestStep(const std::vector<float>& x, size_t from, size_t to) {
+    float step = 0.0f;
+    for (size_t i = std::max<size_t>(from, 1); i < std::min(to, x.size()); ++i) {
+        step = std::max(step, std::abs(x[i] - x[i - 1]));
+    }
+    return step;
+}
+
+/// Spread 100 %, dull PolyBLEP voices (a step in the pan stands out), no effects.
+struct PanRig {
+    std::unique_ptr<RuinaeEngine> engine = std::make_unique<RuinaeEngine>();
+    std::vector<float> left;
+    std::vector<float> right;
+
+    explicit PanRig(size_t polyphony) {
+        prepareSwitchEngine(*engine);
+        engine->setOscAType(OscType::PolyBLEP);
+        engine->setOscBLevel(0.0f);
+        engine->setMixPosition(0.0f);
+        engine->setFilterType(RuinaeFilterType::SVF_LP);
+        engine->setFilterCutoff(300.0f);
+        engine->setDelayEnabled(false);
+        engine->setReverbEnabled(false);
+        engine->setHarmonizerEnabled(false);
+        engine->setAmpSustain(1.0f);
+        engine->setStereoSpread(1.0f);
+        engine->setPolyphony(polyphony);
+    }
+
+    void render(double seconds) {
+        constexpr size_t kBlock = 64;
+        std::array<float, kBlock> leftBlock{};
+        std::array<float, kBlock> rightBlock{};
+        const auto blocks = static_cast<size_t>(std::llround(seconds * kSwitchSampleRate / kBlock));
+        for (size_t b = 0; b < blocks; ++b) {
+            engine->processBlock(leftBlock.data(), rightBlock.data(), kBlock);
+            left.insert(left.end(), leftBlock.begin(), leftBlock.end());
+            right.insert(right.end(), rightBlock.begin(), rightBlock.end());
+        }
+    }
+
+    /// Render with the two parameters applied before every block, as the processor does.
+    void renderApplied(double seconds, size_t polyphony, float spread) {
+        const auto blocks = static_cast<size_t>(std::llround(seconds * kSwitchSampleRate / 64.0));
+        for (size_t b = 0; b < blocks; ++b) {
+            engine->setPolyphony(polyphony);
+            engine->setStereoSpread(spread);
+            render(64.0 / kSwitchSampleRate);
+        }
+    }
+
+    /// Hold one note in voice slot `slot` alone: the lower slots' notes end first.
+    void holdNoteInSlot(size_t slot) {
+        for (size_t i = 0; i <= slot; ++i) engine->noteOn(static_cast<uint8_t>(48 + i), 100);
+        for (size_t i = 0; i < slot; ++i) engine->noteOff(static_cast<uint8_t>(48 + i));
+        render(1.0);
+        REQUIRE(engine->gatedVoiceNoteForTest(slot) == static_cast<int>(48 + slot));
+        left.clear();
+        right.clear();
+        render(0.2);
+    }
+
+    /// The change happens now; no channel may step harder in the next 128 samples than before. A change that makes
+    /// a channel louder for good has settled from `settledFrom` on: the louder of the two levels is the measure.
+    void checkNoStepAt(size_t changeAt, size_t settledFrom = std::numeric_limits<size_t>::max()) const {
+        for (const auto* channel : {&left, &right}) {
+            const float before = std::max(largestStep(*channel, 1, changeAt),
+                                          largestStep(*channel, settledFrom, channel->size()));
+            const float after = largestStep(*channel, changeAt, changeAt + 128);
+            INFO((channel == &left ? "left" : "right") << ": largest step " << before << " before, " << after
+                                                       << " in the 128 samples after the change");
+            REQUIRE(before > 1e-4f);
+            CHECK(after <= 1.5f * before);
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("RuinaeEngine: a polyphony change does not move sounding voices", "[ruinae-engine][poly]") {
+    SECTION("held note in slot 1, polyphony 8 to 2") {
+        PanRig rig(8);
+        rig.holdNoteInSlot(1);
+        const size_t changeAt = rig.left.size();
+        rig.renderApplied(0.2, 2, 1.0f);
+        rig.checkNoStepAt(changeAt);
+    }
+
+    SECTION("held note in slot 2, polyphony 4 to 8") {
+        PanRig rig(4);
+        rig.holdNoteInSlot(2);
+        const size_t changeAt = rig.left.size();
+        rig.renderApplied(0.2, 8, 1.0f);
+        rig.checkNoStepAt(changeAt);
+    }
+
+    SECTION("excess voice in slot 2 rings out where it was") {
+        PanRig rig(8);
+        rig.holdNoteInSlot(2);
+        const size_t changeAt = rig.left.size();
+        rig.renderApplied(0.05, 2, 1.0f);
+        rig.checkNoStepAt(changeAt);
+    }
+
+    SECTION("the next note of a slot takes the new position") {
+        PanRig rig(8);
+        rig.holdNoteInSlot(1);
+        rig.renderApplied(0.1, 2, 1.0f);
+        rig.engine->noteOff(49);
+        rig.renderApplied(1.0, 2, 1.0f);
+        rig.engine->noteOn(60, 100);
+        rig.engine->noteOn(64, 100);
+        // Slot 1 of 2 is the right edge: with slot 0 silent nothing is left of it.
+        const int other = rig.engine->gatedVoiceNoteForTest(0);
+        REQUIRE(other >= 0);
+        REQUIRE(rig.engine->gatedVoiceNoteForTest(1) >= 0);
+        rig.engine->noteOff(static_cast<uint8_t>(other));
+        rig.renderApplied(1.0, 2, 1.0f);
+        rig.left.clear();
+        rig.right.clear();
+        rig.renderApplied(0.2, 2, 1.0f);
+        const float leftRms = computeRMS(rig.left.data(), rig.left.size());
+        const float rightRms = computeRMS(rig.right.data(), rig.right.size());
+        INFO("RMS left " << leftRms << ", right " << rightRms);
+        REQUIRE(rightRms > 1e-3f);
+        CHECK(leftRms <= 1e-3f * rightRms);
+    }
+
+    SECTION("a spread change still moves a voice that kept its position, without a step") {
+        PanRig rig(8);
+        rig.holdNoteInSlot(1);
+        rig.renderApplied(0.2, 2, 1.0f);
+        const size_t changeAt = rig.left.size();
+        rig.renderApplied(0.5, 2, 0.0f);
+        const size_t tail = rig.left.size() - 4800;
+        rig.checkNoStepAt(changeAt, tail);
+        const float leftRms = computeRMS(rig.left.data() + tail, 4800);
+        const float rightRms = computeRMS(rig.right.data() + tail, 4800);
+        INFO("RMS at spread 0: left " << leftRms << ", right " << rightRms);
+        CHECK(leftRms == Approx(rightRms).epsilon(0.001));
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

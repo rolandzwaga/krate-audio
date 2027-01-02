@@ -95,6 +95,10 @@ public:
     /// @brief Minimum pre-warm duration in milliseconds (smoother settling)
     static constexpr float kMinPreWarmMs = 20.0f;
 
+    /// @brief Fade-in of the audio an incoming delay type is fed (RUI-033);
+    /// shorter than any pre-warm.
+    static constexpr float kPreWarmInputFadeMs = 5.0f;
+
     /// @brief Modulation-slot pre-warm: the longest chorus/flanger read delay.
     static constexpr float kModPreWarmMs = std::max(Chorus::kMaxDelayMs, Flanger::kMaxDelayMs);
 
@@ -261,6 +265,7 @@ public:
         crossfading_ = false;
         crossfadeAlpha_ = 0.0f;
         crossfadeIncrement_ = 0.0f;
+        delayTypePending_ = false;
 
         // Re-snap parameters
         digitalDelay_.snapParameters();
@@ -420,8 +425,10 @@ public:
     /// @brief Select the active delay algorithm (FR-009).
     ///
     /// When the requested type differs from the current type, initiates a
-    /// crossfade transition. When called during an active crossfade,
-    /// fast-tracks the current crossfade (FR-012).
+    /// crossfade transition. A type chosen inside a running crossfade never
+    /// cuts it short (RUI-072): one of its two types turns the fade towards
+    /// that type from the current mix, any other type waits until the fade is
+    /// done. The type chosen last is the one that plays in the end.
     ///
     /// @param type The delay type to activate
     void setDelayType(RuinaeDelayType type) noexcept {
@@ -430,8 +437,19 @@ public:
             return;
         }
 
+        if (crossfading_) {
+            delayTypePending_ = type != activeDelayType_ && type != incomingDelayType_;
+            if (delayTypePending_) {
+                pendingDelayType_ = type;
+            } else {
+                const float step = std::abs(crossfadeIncrement_);
+                crossfadeIncrement_ = (type == incomingDelayType_) ? step : -step;
+            }
+            return;
+        }
+
         // Already transitioning to this type — let it continue
-        if ((preWarming_ || crossfading_) && type == incomingDelayType_) {
+        if (preWarming_ && type == incomingDelayType_) {
             return;
         }
 
@@ -442,13 +460,8 @@ public:
             scheduleDelayClear(incomingDelayType_);
         }
 
-        if (crossfading_) {
-            // FR-012: Fast-track current crossfade
-            completeCrossfade();
-        }
-
         if (type == activeDelayType_) {
-            return;  // After fast-track, may already be the right type
+            return;
         }
 
         // Start pre-warming the incoming delay before crossfade.
@@ -477,6 +490,7 @@ public:
         crossfading_ = false;
         crossfadeAlpha_ = 0.0f;
         crossfadeIncrement_ = 0.0f;
+        delayTypePending_ = false;
         if (type != activeDelayType_) {
             activeDelayType_ = type;
             activeDelayBacklog_ = 0;
@@ -503,7 +517,7 @@ public:
     /// Forwarded to all delay types using correct per-type API.
     /// Also tracks the value for pre-warm duration calculation.
     void setDelayTime(float ms) noexcept {
-        currentDelayTimeMs_ = ms;
+        currentDelayTimeMs_ = std::min(ms, kMaxDelayMs);  // where every type stops (RUI-036)
         digitalDelay_.setTime(ms);
         tapeDelay_.setMotorSpeed(ms);
         pingPongDelay_.setDelayTimeMs(ms);
@@ -1096,7 +1110,7 @@ private:
                 float a = crossfadeAlpha_;
                 for (size_t i = 0; i < seg; ++i) {
                     a += crossfadeIncrement_;
-                    if (a >= 1.0f) {
+                    if (crossfadeEndedAt(a)) {
                         seg = i + 1;
                         break;
                     }
@@ -1160,6 +1174,10 @@ private:
                 // Active delay produces output normally
                 processDelayTypeOrSilence(activeDelayType_, activeRuns, segL, segR, seg, segCtx);
 
+                // The incoming line starts with a fade-in: a hard edge in it would
+                // come back through the feedback after the crossfade (RUI-033).
+                if (incomingClean) fadeInPreWarmInput(seg);
+
                 // Incoming delay processes same input (output discarded, fills buffer).
                 // The pre-warm lasts the delay time, so nothing the incoming delay was
                 // fed has reached its output yet: no echo is dropped here. It starts
@@ -1201,9 +1219,8 @@ private:
 
                     crossfadeAlpha_ += crossfadeIncrement_;
 
-                    if (crossfadeAlpha_ >= 1.0f) {
+                    if (crossfadeEndedAt(crossfadeAlpha_)) {
                         // Crossfade complete (FR-013), on the segment's last sample
-                        crossfadeAlpha_ = 1.0f;
                         completeCrossfade();
                         break;
                     }
@@ -1356,17 +1373,47 @@ private:
         crossfadeIncrement_ = 1.0f / crossfadeSamples;
     }
 
+    /// Fade in the first kPreWarmInputFadeMs of the incoming type's input, held
+    /// in crossfadeOutL_/R_. preWarmElapsed_ counts the samples it was fed.
+    void fadeInPreWarmInput(size_t numSamples) noexcept {
+        const float fadeSamples = kPreWarmInputFadeMs * 0.001f * static_cast<float>(sampleRate_);
+        for (size_t i = 0; i < numSamples; ++i) {
+            const auto position = static_cast<float>(preWarmElapsed_ + i);
+            if (position >= fadeSamples) break;
+            const float gain = position / fadeSamples;
+            crossfadeOutL_[i] *= gain;
+            crossfadeOutR_[i] *= gain;
+        }
+    }
+
+    /// Whether the running crossfade is over at @p alpha: at 1, or, turned back
+    /// (setDelayType()), at 0.
+    [[nodiscard]] bool crossfadeEndedAt(float alpha) const noexcept {
+        return crossfadeIncrement_ < 0.0f ? alpha <= 0.0f : alpha >= 1.0f;
+    }
+
     /// @brief Complete a crossfade transition (FR-013).
     void completeCrossfade() noexcept {
-        // Reset outgoing delay (a slice per chunk, R-004)
-        scheduleDelayClear(activeDelayType_);
+        if (crossfadeIncrement_ < 0.0f) {
+            // Turned back: the active type stays, the incoming one is dropped
+            scheduleDelayClear(incomingDelayType_);
+        } else {
+            // Reset outgoing delay (a slice per chunk, R-004)
+            scheduleDelayClear(activeDelayType_);
 
-        // Incoming becomes active
-        activeDelayType_ = incomingDelayType_;
-        activeDelayBacklog_ = 0;
+            // Incoming becomes active
+            activeDelayType_ = incomingDelayType_;
+            activeDelayBacklog_ = 0;
+        }
         crossfading_ = false;
         crossfadeAlpha_ = 0.0f;
         crossfadeIncrement_ = 0.0f;
+
+        // Start the switch that waited for this fade
+        if (delayTypePending_) {
+            delayTypePending_ = false;
+            setDelayType(pendingDelayType_);
+        }
     }
 
     /// @brief Process one delay type (100% wet), or output silence while it
@@ -1687,6 +1734,8 @@ private:
         crossfading_ = false;
         crossfadeAlpha_ = 0.0f;
         crossfadeIncrement_ = 0.0f;
+        pendingDelayType_ = RuinaeDelayType::Digital;
+        delayTypePending_ = false;
         preWarming_ = false;
         preWarmRemaining_ = 0;
         preWarmElapsed_ = 0;
@@ -1774,7 +1823,10 @@ private:
     RuinaeDelayType incomingDelayType_ = RuinaeDelayType::Digital;
     bool crossfading_ = false;
     float crossfadeAlpha_ = 0.0f;
-    float crossfadeIncrement_ = 0.0f;
+    float crossfadeIncrement_ = 0.0f;  ///< per sample; negative: back to the active type
+    // A third type chosen mid-fade; its switch starts when the running fade ends.
+    RuinaeDelayType pendingDelayType_ = RuinaeDelayType::Digital;
+    bool delayTypePending_ = false;
 
     // Pre-warm state (delay-line-fill artifact elimination)
     bool preWarming_ = false;
