@@ -1897,7 +1897,7 @@
       "scope": "Krate::DSP::AetherReverb",
       "layer": "effects",
       "header": "dsp/include/krate/dsp/effects/aether_reverb.h",
-      "line": 3139
+      "line": 3153
     },
     {
       "name": "MemorySlot",
