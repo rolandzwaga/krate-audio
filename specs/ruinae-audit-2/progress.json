@@ -1,6 +1,8 @@
 {
  "version": 1,
- "blocked": {},
+ "blocked": {
+  "T1.12": "Ruling needed on four rows of Iterum's nightly block-rate baseline. The fix is complete (851acd88 + 54aa9e63 + 2683b528, reverted): Freeze holds the pitch in every case, now also when it is already on at a reset, a prepare or an FFT Size change, which 851acd88 alone left out of tune. With it, preset Spectral Freeze no longer needs the nine rows ruled on 2027-01-02 (echo_ms[1] to [3]), and its three correlation rows pass too, but four rows fail that the ruling does not name: peak_db at 48 / 96 / 192 kHz (+0.68 / +0.67 / +0.69 dB, bar 0.5) and release_ms at 48 kHz (7.4 against 23.8 ms). Cause: the 4096-point frame lasts 92.9 ms at 44.1 kHz and 85.3 ms at the other rates (BR-165); at rates with equal frames the peaks agree within 0.02 dB. Question: may these four rows be listed instead of the nine? Recommended: yes; take the three commits back, un-park the two tests, add the four rows as ruled (BR-165), remove the three correlation rows."
+ },
  "batches": [
   {
    "n": 1,
@@ -451,6 +453,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:500: FAILED:\n  CHECK_FALSE( loopedAt(90.0, next, 512) )\nwith expansion:\n  !true\n\n-------------------------------------------------------------------------------\nHostTransport_TempoDropInsideABlockIsNotALoop\n  a ramp from 120 to 60 BPM, and a jump back inside it\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/shared/tests/test_host_transport.cpp:510",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "f877638034115459bf77cae142febb50dd41951a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HostTransport_TempoDropInsideABlockIsNotALoop\"\nRandomness seeded to: 3399275733\n===============================================================================\nAll tests passed (16 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -465,6 +473,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4769: FAILED:\n  CHECK( notes.size() == static_cast<size_t>(endPpq / kStepQuarters) + 1 )\nwith expansion:\n  11 == 10\nwith message:\n  NoteOns: 60@0.000000 64@0.500000 60@0.716916 64@1.000011 67@1.500011 60@2.\n  000011 64@2.500011 67@3.000011 60@3.500011 64@4.000011 67@4.500011 \n\n/home/user/krate-audio/plugins/ruinae/tests/unit/processor/arp_integration_test.cpp:4777: FAILED:\n  CHECK( offGrid == 0 )",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "830a7681e7dd3b09a90d51a60d54b29e9f23c0bd"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Ruinae_Arp_TempoDropDoesNotRestartThePattern\"\nRandomness seeded to: 2908157959\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -479,6 +493,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:\n  35.64762683792945097 <= 8.0\nwith message:\n  44100 Hz, MIDI 62 at +11 st: -35.6476 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6233: FAILED:\n  CHECK( std::abs(cents) <= 8.0 )\nwith expansion:",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "10ed42f1f81fd59402f6754a76cc5a20ed46c963"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync is in tune for every note at an octave and above\"\nRandomness seeded to: 683402498\n===============================================================================\nAll tests passed (290 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -493,6 +513,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  1.87024888324757432 <= 0.5\nwith message:\n  MIDI 46 at -12 st: -1.87025 cents\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6252: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "b3e3281aeb521fed1d889fbb64bec77a73f7fa53"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonizerEngine PitchSync splices at the true period\\, not at whole samples\"\nRandomness seeded to: 2526381379\n===============================================================================\nAll tests passed (160 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -507,6 +533,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )\nwith expansion:\n  0.00000000000216903 >= 0.90000000000000002\nwith message:\n  FFT 1024, 220 Hz, left: 2.16903e-10 % of the held energy at the tone,\n  strongest line 258.538 Hz, RMS 0.152066\n\n/home/user/krate-audio/dsp/tests/unit/effects/spectral_delay_test.cpp:4550: FAILED:\n  CHECK( share >= 0.90 )",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "c923b701613951d8f60f3786c76440aeadaed5bb"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the frozen sound\"\nRandomness seeded to: 3795625271\n===============================================================================\nAll tests passed (45 assertions in 1 test case)",
+      "head": "412d1a03fe341c784220fef8557dd4a9fd2de3a3",
+      "dirty": false
      }
     },
     {
@@ -521,6 +553,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1988: FAILED:\n  CHECK( notch.monoDb <= -20.0 )\nwith expansion:\n  6.02059626498762945 <= -20.0\nwith message:\n  44100 Hz, centre 300 Hz: at the centre 6.0206 dB mono, 6.0206 / 6.0206 dB\n  stereo; at 20 kHz 5.65368 dB mono, 5.65368 / 5.65368 dB stereo\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1989: FAILED:\n  CHECK( notch.leftDb <= -20.0 )",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "ae0b3298f7c52e0316da574df3d2719b317a35c1"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - two-stage notch sits at the centre frequency\"\nRandomness seeded to: 3767938936\n===============================================================================\nAll tests passed (54 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -535,6 +573,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1657: FAILED:\n  CHECK( notchAtMin == Approx(expectedFirstNotch(expectedMinFreq)).margin(kBinHz) )\nwith expansion:\n  0.0f == Approx( 123.1616668701171875 )\nwith messages:\n  At min center (297.302 Hz): first notch at 0 Hz\n  At max center (3363.59 Hz): first notch at 14567.2 Hz\n  At 1000 Hz center: first notch at 0 Hz\n\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1658: FAILED:",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "f385be42f6a58b6a0fdac020faa582be345f8cfe"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - Sweep range covers sufficient octaves\"\nRandomness seeded to: 2267319131\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -549,6 +593,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phaser_test.cpp:1729: FAILED:\n  REQUIRE( notchLow > 0.0f )\nwith expansion:\n  0.0f > 0.0f\nwith message:\n  Notch at LFO=-1: 0 Hz\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "1f8f46876ac1bde32d53195ae3121b526bb68180"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Phaser - Sweep range symmetric in octaves around center\"\nRandomness seeded to: 4164560367\n===============================================================================\nAll tests passed (3 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -563,6 +613,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:424: FAILED:\n  CHECK( worst <= 1e-4f )\nwith expansion:\n  0.256095588f <= 0.0001f\n\n-------------------------------------------------------------------------------\nOSC Phase sets the start phase of a note\n  Phase 0.25 starts the sine elsewhere than Phase 0\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:427",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "d9a340e280163ef60e1b905974c4aaff06c99391"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC Phase sets the start phase of a note\"\nRandomness seeded to: 839964343\n===============================================================================\nAll tests passed (279 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -577,6 +633,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )\nwith expansion:\n  0.25 <= 0.01\nwith message:\n  OSC A, Phase knob at 0.25: the note starts 0 degrees further than with the\n  knob at 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/vst/voice_osc_param_test.cpp:552: FAILED:\n  CHECK( phaseDistance(shift, knob) <= 0.01 )",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "15080088e558a4d61fb34fec626a658254d5115d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC A and B Phase parameters set the start phase of every note\"\nRandomness seeded to: 1063588888\n===============================================================================\nAll tests passed (22 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     },
     {
@@ -591,10 +653,25 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:265: FAILED:\n  CHECK( quarter.starts_with(\"90\") )\nwith expansion:\n  false\nwith message:\n  parameter 104: \"25%\", \"100%\"\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller_display_test.cpp:266: FAILED:\n  CHECK( quarter.find('%') == std::string::npos )\nwith expansion:",
       "head": "4a0a7334c69819b32f96a4acdf719872aa50ff4e",
       "body": "0f0db8dcbd6c306f18b570a4c1916d3f9e7abef7"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"OSC Phase displays in degrees\"\nRandomness seeded to: 2242945507\n===============================================================================\nAll tests passed (8 assertions in 1 test case)",
+      "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "7f83d440ec6eb8e0f6da74d28cad2e9ba8f3f778",
+    "done": [
+     "T1.4",
+     "T1.11",
+     "T1.14",
+     "T1.15"
+    ],
+    "checked_with": "validator"
+   }
   }
  ]
 }
