@@ -102,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Two instances make their own random choices** — Two Gradus tracks with 50 % Probability played and rested on the same steps, and Random, Humanize, Length Jitter and the first Dice were alike too. Each new instance now has its own, saved with the project: a project plays the same each time you start it and after you reopen it. Projects from before sound as they did, and a preset from the browser leaves the instance its own choices. A duplicated track makes the same choices as its original.
 - **All Sound Off and All Notes Off stop the arpeggiator** — A panic from the keyboard or the host (CC 120 or 123) did not reach Gradus: a latched arp and the waiting echoes played on. Both now end every note, the held and latched keys and the echoes. A Sequencer pattern goes on with the transport.
 - **The Markov matrix no longer covers the piano roll** — With Mode on Markov and Source on Sequencer it stayed there, greyed out, over the first columns. It is hidden now and comes back with Source Live.
+- **Delete in a Speed Curve removes the point you dragged** — After a drag past a neighbour the selection jumped to that neighbour, and Delete erased it instead.
 
 ## [1.12.2] - 2026-12-28
 

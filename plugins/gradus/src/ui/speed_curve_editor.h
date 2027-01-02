@@ -348,7 +348,7 @@ public:
         if (isDragging_) {
             isDragging_ = false;
             dragTarget_ = DragTarget::None;
-            data_.sortPoints();
+            sortPoints();
             notifyCurveChanged();
             notifyCurveCommitted();
             invalid();
@@ -414,6 +414,18 @@ private:
     SpeedCurveData data_;
     CurveChangedCallback curveChangedCallback_;
     CurveCommittedCallback curveCommittedCallback_;
+
+    /// Sorts the points. The selection stays on its point, which a drag may have moved past a neighbour.
+    void sortPoints() {
+        if (selectedPointIndex_ <= 0 || !std::cmp_less(selectedPointIndex_ + 1, data_.points.size())) {
+            data_.sortPoints();  // nothing is selected, or an end point, which stays where it is
+            return;
+        }
+        const SpeedCurvePoint selected = data_.points[static_cast<size_t>(selectedPointIndex_)];
+        data_.sortPoints();
+        const auto found = std::find(data_.points.begin() + 1, data_.points.end() - 1, selected);
+        selectedPointIndex_ = static_cast<int>(std::distance(data_.points.begin(), found));
+    }
 
     // =========================================================================
     // Coordinate Conversion
