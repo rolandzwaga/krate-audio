@@ -11,6 +11,8 @@
 #include "parameters/component_state.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/processors/markov_matrices.h>
+
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "public.sdk/source/common/memorystream.h"
@@ -36,10 +38,10 @@ using Catch::Approx;
 // Helpers
 // =============================================================================
 
-static constexpr double kTestSampleRate = 44100.0;
-static constexpr int32 kTestBlockSize = 512;
+constexpr double kTestSampleRate = 44100.0;
+constexpr int32 kTestBlockSize = 512;
 
-static ProcessSetup makeSetup(double sampleRate = kTestSampleRate)
+ProcessSetup makeSetup(double sampleRate = kTestSampleRate)
 {
     ProcessSetup setup{};
     setup.processMode = kRealtime;
@@ -246,7 +248,7 @@ TEST_CASE("Gradus Controller formats audition params correctly",
     // Should contain "ms" or "s"
     std::string decayStr(ascii);
     CHECK((decayStr.find("ms") != std::string::npos ||
-           decayStr.find("s") != std::string::npos));
+           decayStr.find('s') != std::string::npos));
 
     REQUIRE(controller.terminate() == kResultOk);
 }
@@ -586,6 +588,7 @@ TEST_CASE("Gradus Controller: host automation of the Markov preset writes no cel
     CHECK(info.stepCount == 5);
 
     std::vector<double> cellsBefore;
+    cellsBefore.reserve(49);
     for (int i = 0; i < 49; ++i) {
         cellsBefore.push_back(controller.getParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + i)));
     }
@@ -624,24 +627,24 @@ TEST_CASE("Gradus Controller: the editor's Jazz preset pick writes 49 matrix cel
     CHECK(handler.begins == 49);
     CHECK(handler.ends == 49);
 
-    // Verify that cell (1,4) [ii→V] has a high value reflecting the Jazz matrix
-    const ParamID iiToV = static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 1 * 7 + 4);
-    const double iiToVValue = controller.getParamNormalized(iiToV);
-    CHECK(iiToVValue > 0.4);
-
-    // And cell (4,0) [V→I]
-    const ParamID vToI = static_cast<ParamID>(Gradus::kArpMarkovCell00Id + 4 * 7 + 0);
-    const double vToIValue = controller.getParamNormalized(vToI);
-    CHECK(vToIValue > 0.4);
+    // Every cell holds the Jazz matrix
+    const auto checkCells = [&controller](Krate::DSP::MarkovPreset preset) {
+        const auto& matrix = Krate::DSP::getMarkovPresetMatrix(preset);
+        for (std::size_t i = 0; i < matrix.size(); ++i) {
+            INFO("cell " << i);
+            CHECK(controller.getParamNormalized(static_cast<ParamID>(Gradus::kArpMarkovCell00Id + i)) ==
+                  Approx(static_cast<double>(matrix[i])).margin(1e-6));
+        }
+    };
+    checkCells(Krate::DSP::MarkovPreset::Jazz);
 
     // The picked preset stays selected (writing its own cells does not flip it to Custom)
     CHECK(controller.getParamNormalized(Gradus::kArpMarkovPresetId) == Approx(jazzNorm));
 
-    // Switch to Classical and verify V→I is even stronger
+    // Switch to Classical: the cells follow
     const double classicalNorm = 4.0 / 5.0;
     controller.onMarkovEditorEdit(Gradus::kArpMarkovPresetId, classicalNorm);
-    const double vToIClassical = controller.getParamNormalized(vToI);
-    CHECK(vToIClassical > 0.5);
+    checkCells(Krate::DSP::MarkovPreset::Classical);
 
     REQUIRE(controller.terminate() == kResultOk);
 }

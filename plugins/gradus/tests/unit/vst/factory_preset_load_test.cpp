@@ -169,7 +169,8 @@ TEST_CASE("Gradus loads a v1 state stream into both components", "[gradus][vst][
 }
 
 // Gradus audit GRA-015: the preset generator wrote the normalized gate scale into the field that holds the multiplier,
-// so "1.0x" played as 0.474x, once more at every repeat, and the echoes shrank to clicks.
+// so "1.0x" played as 0.474x, once more at every repeat, and the echoes shrank to clicks. An echo is as long as the
+// note it repeats, times the gate scale (GRA-058).
 TEST_CASE("Gradus MIDI Delay presets keep their written gate scale", "[gradus][preset][delay]") {
     constexpr double kSampleRate = 48000.0;
     constexpr double kTempo = 120.0;
@@ -255,7 +256,7 @@ TEST_CASE("Gradus MIDI Delay presets keep their written gate scale", "[gradus][p
         return notes;
     };
 
-    SECTION("Dotted Echo, 1.0x: three echoes of one length") {
+    SECTION("Dotted Echo, 1.0x: three echoes as long as the note") {
         const auto notes = tapOneKey("Dotted_Echo.vstpreset");
         REQUIRE(notes.size() == 4u);
         CHECK(notes.front().lengthMs > 0.0);  // the arp note has ended before its echoes come
@@ -263,7 +264,7 @@ TEST_CASE("Gradus MIDI Delay presets keep their written gate scale", "[gradus][p
             INFO("echo " << echo);
             CHECK(notes[echo].pitch == 60);
             CHECK(std::abs(notes[echo].onMs - static_cast<double>(echo) * 375.0) <= 1.0);
-            CHECK(std::abs(notes[echo].lengthMs - 300.0) <= 1.0);
+            CHECK(std::abs(notes[echo].lengthMs - notes.front().lengthMs) <= 1.0);
         }
     }
 
@@ -271,7 +272,8 @@ TEST_CASE("Gradus MIDI Delay presets keep their written gate scale", "[gradus][p
         const auto notes = tapOneKey("Octave_Rain.vstpreset");
         REQUIRE(notes.size() == 4u);
         CHECK(notes.front().lengthMs > 0.0);  // the arp note has ended before its echoes come
-        const std::array<double, 4> lengthMs{0.0, 60.0, 36.0, 21.6};
+        const double keyMs = notes.front().lengthMs;
+        const std::array<double, 4> lengthMs{keyMs, 0.6 * keyMs, 0.36 * keyMs, 0.216 * keyMs};
         for (size_t echo = 1; echo < notes.size(); ++echo) {
             INFO("echo " << echo);
             CHECK(notes[echo].pitch == 60 + 12 * static_cast<int>(echo));

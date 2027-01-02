@@ -6,8 +6,10 @@
 //   (it plays from the transport with no key);
 // - otherwise the audition voice's 30 ms release plus the longest MIDI-echo chain: over every active delay step with
 //   repeats, d = the step's delay (Free: clamp(ms, 10, 2000); Synced: the note value at the last call's tempo),
-//   n = clamp(repeats, 0, 16), g = clamp(gate scaling, 0.1, 2): the last echo ends n x d + 0.8 x d x g^n ms after
-//   its source step (MidiNoteDelay's own law).
+//   n = clamp(repeats, 0, 16), g = clamp(gate scaling, 0.1, 2), at most 2 after n repeats: the last echo of a note of
+//   length L ends n x d + L x g^n ms after its source step (MidiNoteDelay's own law, GRA-058). The tail has to hold the
+//   longest note the settings allow: with every lane at its default that is one step times Gate Length. It may be up to
+//   one step (times g^n) longer, not more: the host renders it all.
 // Before T6.12 the SDK default (kNoTail, 0) was reported. Expectations are computed here from those definitions.
 // ==============================================================================
 
@@ -21,7 +23,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -116,19 +117,17 @@ struct TailHarness {
     }
 };
 
-[[nodiscard]] int64_t sampleDiff(uint32 a, uint32 b)
-{
-    return static_cast<int64_t>(a) - static_cast<int64_t>(b);
-}
+constexpr double kEighthMs = 250.0;     // the default step at 120 BPM
+constexpr double kDefaultGate = 0.8;    // the default Gate Length
 
-/// The last echo of a chain ends n x d + 0.8 x d x g^n ms after its source step.
-[[nodiscard]] double echoChainMs(double d, int n, double g)
+/// The tail holds the last echo of the longest note and is at most one step longer. `gn` is the gate scale of that echo.
+void checkTailRange(const TailHarness& h, int repeats, double delayMs, double gn, double stepMs, double gate)
 {
-    double gn = 1.0;
-    for (int i = 0; i < n; ++i) {
-        gn *= g;
-    }
-    return static_cast<double>(n) * d + 0.8 * d * gn;
+    const double tailMs = static_cast<double>(h.proc->getTailSamples()) / h.rate * 1000.0;
+    const double lastEchoMs = static_cast<double>(repeats) * delayMs + stepMs * gate * gn;
+    INFO("the tail is " << tailMs << " ms, the last echo of the longest note ends after " << lastEchoMs << " ms");
+    CHECK(tailMs >= lastEchoMs + kAuditionReleaseSeconds * 1000.0 - 0.1);
+    CHECK(tailMs <= lastEchoMs + stepMs * gn + kAuditionReleaseSeconds * 1000.0 + 0.1);
 }
 
 /// Step 0 active, 3 repeats, gate scaling 100 %.
@@ -153,7 +152,7 @@ TEST_CASE("Gradus_TailSamples", "[gradus][processor][tail][BR-136]")
         CHECK(h.proc->getTailSamples() == h.expected(kAuditionReleaseSeconds));
     }
 
-    SECTION("(b) delay step 0, Free 500 ms, 3 repeats, gate 1.0: 1.93 s")
+    SECTION("(b) delay step 0, Free 500 ms, 3 repeats, gate 1.0: 1.73 s")
     {
         TailHarness h(rate);
         Krate::Test::ParameterChanges changes;
@@ -161,10 +160,7 @@ TEST_CASE("Gradus_TailSamples", "[gradus][processor][tail][BR-136]")
         changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 0.0);                  // Free
         changes.add(Gradus::kArpMidiDelayTimeStep0Id, (500.0 - 10.0) / 1990.0);  // 10 + norm x 1990 ms
         h.apply(changes);
-        const double seconds = echoChainMs(500.0, 3, 1.0) / 1000.0 + kAuditionReleaseSeconds;
-        REQUIRE(std::abs(seconds - 1.93) < 1.0e-12);
-        // The Free time is a float-mapped parameter: within one sample of the nominal 500 ms.
-        CHECK(std::abs(sampleDiff(h.proc->getTailSamples(), h.expected(seconds))) <= 1);
+        checkTailRange(h, 3, 500.0, 1.0, kEighthMs, kDefaultGate);
     }
 
     SECTION("(c) the same step Synced to 1/8 at 100 BPM: d = 300 ms")
@@ -178,8 +174,7 @@ TEST_CASE("Gradus_TailSamples", "[gradus][processor][tail][BR-136]")
         h.apply(changes);
         const double d = 0.5 * 60000.0 / 100.0;  // half a beat at 100 BPM
         REQUIRE(d == 300.0);
-        const double seconds = echoChainMs(d, 3, 1.0) / 1000.0 + kAuditionReleaseSeconds;
-        CHECK(std::abs(sampleDiff(h.proc->getTailSamples(), h.expected(seconds))) <= 1);
+        checkTailRange(h, 3, d, 1.0, d, kDefaultGate);  // the arp step is a 1/8 too
     }
 
     SECTION("(d) Latch Hold: infinite")
@@ -244,22 +239,27 @@ void strikeOneStep(TailHarness& h, TailNotes& notes)
     renderNotes(h, 1, notes);
 }
 
-/// The tail is the source step's last echo: it ends where the last NoteOff comes, plus the audition release.
-void checkTailEndsWithTheLastEcho(TailHarness& h, size_t repeats, double chainMs)
+/// The tail counts the `repeats` echoes that sound, and holds them: the last NoteOff comes before it ends. `gn` is the
+/// gate scale of the last echo.
+void checkTailHoldsTheLastEcho(TailHarness& h, int repeats, double delayMs, double gn)
 {
-    const uint32 tail = h.proc->getTailSamples();
-    CHECK(std::abs(sampleDiff(tail, h.expected(chainMs / 1000.0 + kAuditionReleaseSeconds))) <= 1);
+    if (repeats > 0) {
+        checkTailRange(h, repeats, delayMs, gn, kEighthMs, kDefaultGate);
+    } else {
+        CHECK(h.proc->getTailSamples() == h.expected(kAuditionReleaseSeconds));
+    }
 
+    const auto tail = static_cast<int64_t>(h.proc->getTailSamples());
     TailNotes notes;
     strikeOneStep(h, notes);
-    renderNotes(h, static_cast<int>((chainMs / 1000.0 + 1.0) * h.rate / kBlock), notes);
-    CHECK(notes.noteOns == 1 + repeats);
+    renderNotes(h, static_cast<int>((repeats * delayMs / 1000.0 + 2.0) * h.rate / kBlock), notes);
+    CHECK(notes.noteOns == 1 + static_cast<size_t>(repeats));
     CHECK(notes.noteOffs == notes.noteOns);
     if (repeats > 0) {
         const auto release = static_cast<int64_t>(h.expected(kAuditionReleaseSeconds));
         INFO("the last echo ends " << notes.lastEvent - notes.firstNoteOn << " samples after the step, the tail is "
                                    << tail << " samples with the release of " << release);
-        CHECK(std::abs(static_cast<int64_t>(tail) - release - (notes.lastEvent - notes.firstNoteOn)) <= 2);
+        CHECK(notes.lastEvent - notes.firstNoteOn <= tail - release + 2);
     }
 }
 
@@ -308,23 +308,24 @@ TEST_CASE("Gradus: the reported tail counts only the echoes that are loud enough
     SECTION("decay 50 %: 64 32 16 8 4 2 1, then silence") {
         changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.5);
         h.apply(changes);
-        checkTailEndsWithTheLastEcho(h, 7, echoChainMs(500.0, 7, 1.0));
+        checkTailHoldsTheLastEcho(h, 7, 500.0, 1.0);
     }
     SECTION("decay 100 %: no echo, only the audition release") {
         changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 1.0);
         h.apply(changes);
-        checkTailEndsWithTheLastEcho(h, 0, 0.0);
+        checkTailHoldsTheLastEcho(h, 0, 0.0, 1.0);
     }
     SECTION("no decay: all 16") {
         changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.0);
         h.apply(changes);
-        checkTailEndsWithTheLastEcho(h, 16, echoChainMs(500.0, 16, 1.0));
+        checkTailHoldsTheLastEcho(h, 16, 500.0, 1.0);
     }
 }
 
 TEST_CASE("Gradus: the reported tail stops growing at the gate scale limit", "[gradus][processor][tail]")
 {
-    // 200 % with 16 repeats of 1/8 reported 13111 s and held the last echoes as long. No gate is longer than 1.6 delays.
+    // 200 % with 16 repeats of 1/8 reported 13111 s and held the last echoes as long. No echo is longer than
+    // twice its note.
     TailHarness h(44100.0);
     Krate::Test::ParameterChanges changes;
     activateStep0(changes);
@@ -334,7 +335,58 @@ TEST_CASE("Gradus: the reported tail stops growing at the gate scale limit", "[g
     changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 1.0);      // Synced
     changes.add(Gradus::kArpMidiDelayTimeStep0Id, 10.0 / 29.0);  // 1/8 at 120 BPM: 250 ms
     h.apply(changes);
-    checkTailEndsWithTheLastEcho(h, 16, 16 * 250.0 + 1.6 * 250.0);
+    checkTailHoldsTheLastEcho(h, 16, 250.0, 2.0);
+}
+
+// Gradus audit GRA-058: an echo is as long as its note times the gate scale, so a long note has echoes that go on far
+// behind its key. The tail knew the delay time only.
+TEST_CASE("Gradus: the reported tail holds the echoes of a long note", "[gradus][processor][tail]")
+{
+    TailHarness h(44100.0);
+    Krate::Test::ParameterChanges changes;
+    activateStep0(changes);
+    changes.add(Gradus::kArpMidiDelayFeedbackStep0Id, 2.0 / 16.0);
+    changes.add(Gradus::kArpMidiDelayVelDecayStep0Id, 0.0);
+    changes.add(Gradus::kArpMidiDelayGateScaleStep0Id, 1.0);                  // 200 %
+    changes.add(Gradus::kArpMidiDelayPitchShiftStep0Id, 36.0 / 48.0);        // an octave up each time
+    changes.add(Gradus::kArpMidiDelayTimeModeStep0Id, 0.0);                  // Free
+    changes.add(Gradus::kArpMidiDelayTimeStep0Id, (100.0 - 10.0) / 1990.0);  // 100 ms
+
+    // Holds the key for keyMs and compares the tail reported at its release with the last note event.
+    const auto checkTailAtRelease = [&h](double keyMs, double lastEchoAfterReleaseMs) {
+        TailNotes notes;
+        h.inEvents.addNoteOn(60, 1.0f);
+        renderNotes(h, static_cast<int>(keyMs / 1000.0 * h.rate / kBlock), notes);
+        h.inEvents.addNoteOff(60);
+        renderNotes(h, 1, notes);
+        const int64_t release = h.ctx.projectTimeSamples - kBlock;
+        const uint32 tail = h.proc->getTailSamples();
+        renderNotes(h, static_cast<int>(6.0 * h.rate / kBlock), notes);
+        CHECK(notes.noteOffs == notes.noteOns);
+        INFO("the last echo ends " << notes.lastEvent - release << " samples after the key, the reported tail is " << tail);
+        CHECK(static_cast<double>(notes.lastEvent - release) >= lastEchoAfterReleaseMs / 1000.0 * h.rate);
+        CHECK(notes.lastEvent - release <= static_cast<int64_t>(tail));
+        CHECK(tail != kInfiniteTail);
+    };
+
+    SECTION("a whole note, held for 1.9 s: the second echo goes on for 2.1 s after it")
+    {
+        changes.add(Gradus::kArpNoteValueId, 19.0 / 29.0);      // 1/1 at 120 BPM: 2 s
+        changes.add(Gradus::kArpGateLengthId, 99.0 / 199.0);    // 100 %
+        h.apply(changes);
+        checkTailRange(h, 2, 100.0, 2.0, 2000.0, 1.0);
+        checkTailAtRelease(1900.0, 2050.0);
+    }
+
+    SECTION("four tied 1/8 steps, held for 0.9 s: the second echo goes on for 1.1 s after them")
+    {
+        changes.add(Gradus::kArpModifierLaneLengthId, 3.0 / 31.0);  // 4 steps, the first is a plain note
+        for (int step = 1; step < 4; ++step) {
+            changes.add(static_cast<ParamID>(Gradus::kArpModifierLaneStep0Id + step), 3.0 / 255.0);  // active, tie
+        }
+        h.apply(changes);
+        checkTailAtRelease(900.0, 1050.0);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

@@ -55,6 +55,9 @@ add_executable(gradus_tests
     # State v2 -> v3 migration tests (spec 142)
     unit/vst/state_v2_v3_migration_test.cpp
 
+    # MANUAL.md: the direction of Rotation and the settings of the well-known rhythms (Gradus audit GRA-070)
+    unit/docs/manual_euclidean_test.cpp
+
     # Factory presets and v1 state streams load (1.10.5)
     unit/vst/factory_preset_load_test.cpp
     unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe

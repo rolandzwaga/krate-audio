@@ -1518,6 +1518,188 @@
      "dsp_systems_tests": "no case affected (run-gate scope: 0 of 1957); the one reached TU under unit/systems, nonfinite_setters_test.cpp, builds into dsp_ieee_tests, gated green in gate-ieee.log"
     }
    }
+  },
+  {
+   "n": 8,
+   "tasks": [
+    "T3.1",
+    "T3.3",
+    "T3.4",
+    "T3.6",
+    "T3.8"
+   ],
+   "base": "d4867986c6d8a323588b96586e2dec3706c6e249",
+   "cases": [
+    {
+     "task": "T3.1",
+     "findings": [
+      "GRA-033"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "NoteSelector - Walk moves one rung at a time over the octave range",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1709: FAILED:\n  CHECK( leaps == 0 )\nwith expansion:\n  999 (0x3e7) == 0\n\n===============================================================================\ntest cases:    1 |    0 passed | 1 failed\nassertions: 2107 | 2106 passed | 1 failed\n\n",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "757d3be8c9c506b2e0747737cb50316a52b255c9"
+     }
+    },
+    {
+     "task": "T3.1",
+     "findings": [
+      "GRA-033"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "NoteSelector - Markov changes the octave only past the top or bottom degree",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1735: FAILED:\n  CHECK( play(makeRingMatrix(0.0f, 1.0f, 0.0f), 13) == std::vector<int>{62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83} )\nwith expansion:\n  { 62, 76, 65, 79, 69, 83, 60, 74, 64, 77, 67, 81, 71 }\n  ==\n  { 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83 }\n\n-------------------------------------------------------------------------------\nNoteSelector - Markov changes the octave only past the top or bottom degree\n  repeats and steps to the neighbours",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "447a9d2e6fd799adc0d6f7b9eeed67c0258cd4d0"
+     }
+    },
+    {
+     "task": "T3.1",
+     "findings": [
+      "GRA-047"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "NoteSelector - Interleaved repeats each random pick at every octave",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1793: FAILED:\n  CHECK( notes == expected )\nwith expansion:\n  { 60, 76, 84, 67, 72, 84, 60, 76, 88, 67, 76, 88, 64, 79, 88, 60, 72, 84, 64,\n  72, 84, 60, 79, 91, 64, 79, 84, 60, 76, 84, 60, 76, 84, 60, 76, 84, 64, 72,\n  84, 67, 79, 91, 67, 76, 88, 67, 72, 88, 64, 72, 88, 67, 72, 84, 64, 76, 91,\n  60, 79, 91 }\n  ==\n  { 60, 72, 84, 67, 79, 91, 60, 72, 84, 67, 79, 91, 64, 76, 88, 60, 72, 84, 64,\n  76, 88, 60, 72, 84, 64, 76, 88, 60, 72, 84, 60, 72, 84, 60, 72, 84, 64, 76,",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "c603e821e00ca682c5091bd02f2c7d799079c16b"
+     }
+    },
+    {
+     "task": "T3.3",
+     "findings": [
+      "GRA-036"
+     ],
+     "exe": "dsp_core_tests",
+     "name": "ChordGenerator: 7th and 9th chords have distinct pitch classes in every scale",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/core/chord_generator_test.cpp:463: FAILED:\n  CHECK( pitchClasses(seventh) == 4 )\nwith expansion:\n  3 == 4\nwith message:\n  scale type 12, root 48\n\n/home/user/krate-audio/dsp/tests/unit/core/chord_generator_test.cpp:466: FAILED:\n  CHECK( pitchClasses(ninth) == 5 )\nwith expansion:",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "52b2b5dbe48ef148a4e58fdf7038ef209a2e5cae"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: an echo lasts as long as the note it repeats",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1914: FAILED:\n  CHECK( within2(echo->length(), expected) )\nwith expansion:\n  false\nwith messages:\n  block size 64\n  note 60 at 0 lasts 600 samples, repeat 1\n  the echo lasts 19200 samples, expected 600\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1914: FAILED:",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "792e57fec66a06857c75efa1605faddc6d2e86d3"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: NoteOff emitted after gate duration",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:519: FAILED:\n  CHECK( e.sampleOffset == Catch::Approx(2205 + 400).margin(2) )\nwith expansion:\n  3969 (0xf81) == Approx( 2605.0 )\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 4 | 3 passed | 1 failed\n\n",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "b77e60fd5c5b8d9d364dd54dc68831b11501dde0"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: gate scaling shrinks echo gates",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:549: FAILED:\n  CHECK( e.sampleOffset == Catch::Approx(4610).margin(2) )\nwith expansion:\n  6174 (0x181e) == Approx( 4610.0 )\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:553: FAILED:\n  CHECK( e.sampleOffset == Catch::Approx(8920).margin(2) )\nwith expansion:\n  9702 (0x25e6) == Approx( 8920.0 )\n",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "254824f4f711314312f7bb156ab5230445946ad1"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: echo gate stops growing at the gate scale limit",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1798: FAILED:\n  CHECK( off->sampleOffset - on.sampleOffset == kLongestGate )\nwith expansion:\n  17640 (0x44e8) == 800 (0x320)\nwith messages:\n  repeat 1 struck at 11025\n  its gate is 17640 samples\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1798: FAILED:\n  CHECK( off->sampleOffset - on.sampleOffset == kLongestGate )",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "d2330a745b110431b448cd07b26747b18c423d1c"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus MIDI Delay presets keep their written gate scale",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:267: FAILED:\n  CHECK( std::abs(notes[echo].lengthMs - notes.front().lengthMs) <= 1.0 )\nwith expansion:\n  250.0 <= 1.0\nwith message:\n  echo 1\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:267: FAILED:\n  CHECK( std::abs(notes[echo].lengthMs - notes.front().lengthMs) <= 1.0 )\nwith expansion:",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "cfcbe1457be71c162a23fcbd69c57f19f9460841"
+     }
+    },
+    {
+     "task": "T3.4",
+     "findings": [
+      "GRA-058"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the reported tail holds the echoes of a long note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:129: FAILED:\n  CHECK( tailMs >= lastEchoMs + kAuditionReleaseSeconds * 1000.0 - 0.1 )\nwith expansion:\n  390.0 >= 4229.8999999999996362\nwith message:\n  the tail is 390 ms, the last echo of the longest note ends after 4200 ms\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/tail_samples_test.cpp:367: FAILED:\n  CHECK( static_cast<double>(notes.lastEvent - release) >= lastEchoAfterReleaseMs / 1000.0 * h.rate )\nwith expansion:",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "dc5211aa8e72baa3db8122543591b4b482eaef3e"
+     }
+    },
+    {
+     "task": "T3.6",
+     "findings": [
+      "GRA-065"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "NoteSelector - Markov Jazz and Classical move mostly by step",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/markov_matrices_test.cpp:294: FAILED:\n  CHECK( motion.steps > motion.leaps )\nwith expansion:\n  0.2379 > 0.58584999999999998\nwith message:\n  Jazz: steps 0.2379, leaps 0.58585, mean size 2.7314; leaps of Uniform 0.4081,\n  Ambient 0.58335, Minimal 0.0449; mean size of Uniform 2.2813\n\n/home/user/krate-audio/dsp/tests/unit/processors/markov_matrices_test.cpp:295: FAILED:\n  CHECK( motion.leaps < uniform.leaps )",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "fbc74abd05533982730a1c283502655a4dfe8861"
+     }
+    },
+    {
+     "task": "T3.8",
+     "findings": [
+      "GRA-070"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus manual: the direction of Rotation and the settings of the well-known rhythms",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/docs/manual_euclidean_test.cpp:86: FAILED:\n  CHECK( rotation.find(\"earlier\") != std::string::npos )\nwith expansion:\n  18446744073709551615 (0xffffffffffffffff)\n  !=\n  18446744073709551615 (0xffffffffffffffff)\nwith message:\n  the manual says: - **rotation** — rotational offset of the euclidean pattern\n  (0-31)\n",
+      "head": "d4867986c6d8a323588b96586e2dec3706c6e249",
+      "body": "723d1bb3edecaf3d7909490b76b57d5f50e736b7"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }
