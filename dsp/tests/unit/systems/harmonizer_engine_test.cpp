@@ -3521,6 +3521,8 @@ TEST_CASE("HarmonizerEngine SC-008 orchestration overhead benchmark",
 // only 1 voice active (0 dB level, center pan, no delay, no detune).
 // The output is saved to a binary file at:
 //   dsp/tests/unit/systems/fixtures/harmonizer_engine_pv_golden.bin
+// Captured again on 2027-01-02, when the phase vocoder began to shift whole peak
+// regions (Ruinae audit 2, T1.10): the first capture held the faulty voices.
 //
 // Binary format:
 //   Header: 4 x uint32_t = { numVoices, numSamples, sampleRate, blockSize }

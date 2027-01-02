@@ -781,10 +781,12 @@ TEST_CASE("PhaseVocoder mode produces correct pitch shift", "[pitch][US2][SC-001
     }
 
     // Measure frequency after settling (skip first 75% due to latency/transient)
-    // Use autocorrelation - more robust against AM artifacts from overlap-add than FFT
+    // With the FFT: the output is a clean sine, whose autocorrelation is as high at every
+    // multiple of the period, so the best whole-sample lag is a subharmonic (451 samples
+    // for 9 periods of 50.11).
     const float* measureStart = output.data() + (numSamples * 3) / 4;
     size_t measureSize = numSamples / 4;
-    float detectedFreq = estimateFrequencyAutocorr(measureStart, measureSize, kTestSampleRate);
+    float detectedFreq = estimateFrequencyFFT(measureStart, measureSize, kTestSampleRate);
 
     // PhaseVocoder mode should achieve ±5 cents accuracy (SC-001)
     // 5 cents = 2^(5/1200) - 1 ≈ 0.289% frequency tolerance
@@ -3783,8 +3785,9 @@ TEST_CASE("PitchShiftProcessor standalone PhaseVocoder process() regression test
     // Output must be free of NaN/Inf
     REQUIRE_FALSE(hasInvalidSamples(output1.data(), kTotalSamples));
 
-    // Verify the pitch shift actually happened: detect frequency in stable region
-    float detectedFreq = estimateFrequencyAutocorr(stableRegion, stableSize, kTestSampleRate);
+    // Verify the pitch shift actually happened: detect frequency in stable region (by FFT: the
+    // autocorrelation of a clean sine is as high at a multiple of its period)
+    float detectedFreq = estimateFrequencyFFT(stableRegion, stableSize, kTestSampleRate);
     float expectedFreq = 440.0f * std::pow(2.0f, 7.0f / 12.0f);  // ~659.26 Hz
     float tolerance = expectedFreq * 0.00289f;  // +/-5 cents
     INFO("Detected frequency: " << detectedFreq << " Hz (expected: " << expectedFreq << " Hz)");
