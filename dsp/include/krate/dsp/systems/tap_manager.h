@@ -412,9 +412,14 @@ private:
     static void calcPanCoefficients(float pan, float& outL, float& outR) noexcept;
 
     /// @brief Apply soft limiter to prevent feedback runaway (FR-021)
+    /// Returns the sample unchanged up to the knee and bends it towards full
+    /// scale above it, with no jump in value or slope at the knee (RUI-032).
     [[nodiscard]] static float softLimit(float sample) noexcept {
-        // Simple tanh-based soft clipper
-        return std::tanh(sample);
+        constexpr float kKnee = 0.75f;
+        constexpr float kRange = 1.0f - kKnee;
+        const float level = std::abs(sample);
+        if (level <= kKnee) return sample;
+        return std::copysign(kKnee + kRange * std::tanh((level - kKnee) / kRange), sample);
     }
 
     /// @brief Generate Fibonacci number (for pattern generation)
@@ -918,9 +923,7 @@ inline void TapManager::process(const float* leftIn, const float* rightIn,
         }
 
         // Limit feedback to prevent runaway (FR-021)
-        if (std::abs(feedbackSum) > 1.0f) {
-            feedbackSum = softLimit(feedbackSum);
-        }
+        feedbackSum = softLimit(feedbackSum);
 
         // Write to delay line (input + feedback)
         delayLine_.write(inputMono + feedbackSum);
