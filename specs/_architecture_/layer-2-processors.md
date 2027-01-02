@@ -5522,6 +5522,7 @@ class AdditiveOscillator {
 
     void prepare(double sampleRate, size_t fftSize = kDefaultFFTSize) noexcept;
     void reset() noexcept;
+    void startNote(double cycles) noexcept;           // reset() at a start phase, without the overlap-add's fade-in
     void processBlock(float* output, size_t numSamples) noexcept;
 
     // Fundamental frequency

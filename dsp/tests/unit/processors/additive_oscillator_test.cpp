@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <vector>
 
@@ -1374,6 +1375,43 @@ TEST_CASE("SC-008: Sample rate range 44100-192000 Hz works correctly",
         INFO("Sample rate " << sr << " Hz: peak = " << peak);
         REQUIRE(peak > 0.1f);   // Should produce output
         REQUIRE(peak <= 2.0f);  // Should be bounded
+    }
+}
+
+// -----------------------------------------------------------------------------
+// RUI-022: startNote() begins at the given phase and at full level
+// -----------------------------------------------------------------------------
+
+TEST_CASE("AdditiveOscillator: startNote begins at its phase and at full level", "[AdditiveOscillator][phase]") {
+    for (const double sampleRate : {44100.0, 192000.0}) {
+        for (const size_t fftSize : {size_t{512}, size_t{1024}, size_t{4096}}) {
+            for (const float hz : {55.0f, 441.37f, 3000.0f}) {
+                for (const double phase : {0.0, 0.25, 0.7}) {
+                    AdditiveOscillator osc;
+                    osc.prepare(sampleRate, fftSize);
+                    osc.setNumPartials(2);
+                    osc.setPartialAmplitude(1, 0.5f);
+                    osc.setPartialAmplitude(2, 0.25f);
+                    osc.setFundamental(440.0f);
+                    std::vector<float> output(2 * fftSize);
+                    osc.processBlock(output.data(), 1000);  // the note before this one
+
+                    osc.startNote(phase);
+                    osc.setFundamental(hz);  // as a voice does it: the pitch comes after the phase
+                    osc.processBlock(output.data(), output.size());
+
+                    double worst = 0.0;
+                    for (size_t i = 0; i < output.size(); ++i) {
+                        const double cycles = phase + static_cast<double>(hz) * static_cast<double>(i) / sampleRate;
+                        const double expected = 0.5 * std::cos(2.0 * std::numbers::pi * cycles)
+                                              + 0.25 * std::cos(4.0 * std::numbers::pi * cycles);
+                        worst = std::max(worst, std::abs(static_cast<double>(output[i]) - expected));
+                    }
+                    INFO(sampleRate << " Hz, FFT " << fftSize << ", " << hz << " Hz, phase " << phase);
+                    CHECK(worst <= 0.005);
+                }
+            }
+        }
     }
 }
 

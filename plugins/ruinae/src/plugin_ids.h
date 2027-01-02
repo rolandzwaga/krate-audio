@@ -143,7 +143,7 @@ enum ParameterIDs : Steinberg::Vst::ParamID {
     kOscATuneId = 101,         // -24 to +24 semitones
     kOscAFineId = 102,         // -100 to +100 cents
     kOscALevelId = 103,        // 0-1
-    kOscAPhaseId = 104,        // 0-1
+    kOscAPhaseId = 104,        // 0-1: start phase of a note, 0-360 degrees
 
     // Type-specific params (110-139) -- 068-osc-type-params
     kOscAWaveformId = 110,     // PolyBLEP waveform (5 values: Sine/Saw/Square/Pulse/Triangle)
@@ -187,7 +187,7 @@ enum ParameterIDs : Steinberg::Vst::ParamID {
     kOscBTuneId = 201,         // -24 to +24 semitones
     kOscBFineId = 202,         // -100 to +100 cents
     kOscBLevelId = 203,        // 0-1
-    kOscBPhaseId = 204,        // 0-1
+    kOscBPhaseId = 204,        // 0-1: start phase of a note, 0-360 degrees
 
     // Type-specific params (210-239) -- 068-osc-type-params (mirrors OSC A +100)
     kOscBWaveformId = 210,

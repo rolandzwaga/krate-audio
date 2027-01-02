@@ -1243,8 +1243,8 @@ TEST_CASE("RuinaeEngine oscillator parameter forwarding", "[ruinae-engine][param
     SECTION("oscillator type forwarding (FR-035)") {
         engine.setOscAType(OscType::PolyBLEP);
         engine.setOscBType(OscType::Wavetable);
-        engine.setOscAPhaseMode(PhaseMode::Reset);
-        engine.setOscBPhaseMode(PhaseMode::Continuous);
+        engine.setOscAStartPhase(0.0f);
+        engine.setOscBStartPhase(0.25f);
         // Should not crash
     }
 }

@@ -158,6 +158,7 @@ public:
 
         // Generate Hann window (FR-019, FR-020)
         Window::generateHann(window_.data(), fftSize);
+        prepareStartWindow();
 
         // Initialize state
         reset();
@@ -184,6 +185,24 @@ public:
         outputReadIndex_ = 0;
         samplesInBuffer_ = 0;
         framesGenerated_ = 0;
+        startsInFull_ = false;
+    }
+
+    /// @brief reset(), then start a note: partial n begins n * cycles after its initial
+    ///        phase, and the first sample already has the full level.
+    ///
+    /// After a plain reset() the overlap-add fades in over its first three hops, because the
+    /// frames before the first one are missing (17 ms at 1024 points and 44.1 kHz).
+    ///
+    /// @param cycles Start phase of the fundamental in cycles; whole cycles change nothing
+    ///
+    /// @note Real-time safe; the first frame costs two inverse FFTs
+    void startNote(double cycles) noexcept {
+        reset();
+        for (size_t i = 0; i < kMaxPartials; ++i) {
+            accumulatedPhases_[i] = wrapPhase(accumulatedPhases_[i] + static_cast<double>(i + 1) * cycles);
+        }
+        startsInFull_ = true;
     }
 
     // =========================================================================
@@ -657,8 +676,58 @@ private:
         }
     }
 
+    /// @brief The synthesis window of the start frame (addStartFrame()).
+    ///
+    /// A frame holds the partials under the Blackman window b of their kernel and is multiplied
+    /// by the Hann window h. At 75 % overlap the frames one, two and three hops H before the
+    /// first one would add b h at t + H, t + 2 H and t + 3 H to the first three hops. The frame
+    /// one hop before it covers all three hops, so it can stand in for them: it holds the
+    /// partials under b(t + H), and this window turns that into the sum of the three.
+    void prepareStartWindow() noexcept {
+        startWindow_.assign(fftSize_ - hopSize_, 0.0f);
+        const auto blackman = [this](size_t i) {
+            const double x = 2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(fftSize_);
+            return 0.42 - 0.5 * std::cos(x) + 0.08 * std::cos(2.0 * x);
+        };
+        for (size_t t = 0; t < startWindow_.size(); ++t) {
+            double later = 0.0;
+            for (size_t i = t + 2 * hopSize_; i < fftSize_; i += hopSize_) {
+                later += blackman(i) * static_cast<double>(window_[i]);
+            }
+            // b falls to 0 only where the two later frames have ended
+            startWindow_[t] = window_[t + hopSize_]
+                            + (later > 0.0 ? static_cast<float>(later / blackman(t + hopSize_)) : 0.0f);
+        }
+    }
+
+    /// @brief Add what the three frames before the first one would have left in the buffer.
+    void addStartFrame() noexcept {
+        // One hop back, at the pitch the first frame is about to use
+        for (size_t p = 1; p <= numPartials_; ++p) {
+            const size_t index = p - 1;
+            if (partialAmplitudes_[index] < 1e-10f) {
+                continue;  // as advancePhases()
+            }
+            const double perHop = static_cast<double>(calculatePartialFrequency(p))
+                                * static_cast<double>(hopSize_) / sampleRate_;
+            accumulatedPhases_[index] = wrapPhase(accumulatedPhases_[index] - perHop);
+        }
+        constructSpectrum();
+        fft_.inverse(spectrum_.data(), ifftBuffer_.data());
+        for (size_t t = 0; t < startWindow_.size(); ++t) {
+            outputBuffer_[(outputWriteIndex_ + t) % outputBuffer_.size()] +=
+                ifftBuffer_[t + hopSize_] * startWindow_[t];
+        }
+        advancePhases();
+    }
+
     /// @brief Synthesize one IFFT frame with overlap-add
     void synthesizeFrame() noexcept {
+        if (startsInFull_) {
+            startsInFull_ = false;
+            addStartFrame();
+        }
+
         // Construct spectrum from partials
         constructSpectrum();
 
@@ -722,6 +791,7 @@ private:
     std::vector<Complex> spectrum_;        ///< Working spectrum buffer
     std::vector<float> ifftBuffer_;        ///< Time-domain IFFT output
     std::vector<float> window_;            ///< Hann window coefficients
+    std::vector<float> startWindow_;       ///< window of the start frame, three hops (prepareStartWindow())
     std::vector<float> outputBuffer_;      ///< Circular output accumulator
 
     // Runtime state
@@ -729,6 +799,7 @@ private:
     size_t outputReadIndex_ = 0;     ///< Read position in output buffer
     size_t samplesInBuffer_ = 0;     ///< Available output samples
     size_t framesGenerated_ = 0;     ///< Count of synthesized frames
+    bool startsInFull_ = false;      ///< The next frame is the first of a note (startNote())
     bool prepared_ = false;          ///< True after prepare() called
 };
 

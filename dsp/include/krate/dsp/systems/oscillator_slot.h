@@ -71,6 +71,13 @@ public:
         (void)param; (void)value;
     }
 
+    /// @brief Start a new note: clear the run state and begin at a phase.
+    /// @param cycles Start phase in cycles [0, 1]; 1 is the same as 0
+    /// @note Only for a silent voice: a sounding one would click.
+    /// @note Base class implementation is a no-op, for types without a phase.
+    /// @note Must be real-time safe: no allocation, no logging, no assertion.
+    virtual void setStartPhase(double cycles) noexcept { (void)cycles; }
+
     /// @brief Report the latency introduced by this oscillator.
     /// @return Latency in samples (0 for most types, FFT size for spectral types)
     [[nodiscard]] virtual size_t getLatencySamples() const noexcept { return 0; }

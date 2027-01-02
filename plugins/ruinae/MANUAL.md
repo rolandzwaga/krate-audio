@@ -90,7 +90,7 @@ These four knobs are available regardless of which oscillator type is selected:
 | **Tune** | -24 to +24 st | Coarse tuning in semitones relative to the played note |
 | **Detune** | -100 to +100 ct | Fine tuning in cents for subtle detuning effects |
 | **Level** | 0–100% | Output level of this oscillator before the mixer |
-| **Phase** | 0–360° | Starting phase of the oscillator waveform on each note |
+| **Phase** | 0–360° | Starting phase of the oscillator waveform on each note. A note that takes over a voice that still sounds (a repeated key, a slide) continues from the current phase, so it does not click. Chaos, Particle, Formant, Spectral Freeze and Noise have no starting phase. |
 
 #### Oscillator Types
 

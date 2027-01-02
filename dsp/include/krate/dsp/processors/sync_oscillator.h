@@ -167,6 +167,13 @@ public:
         reversed_ = false;
     }
 
+    /// @brief Force the phases of the master and the slave, in cycles (wrapped to [0, 1)).
+    /// Nothing else changes: call reset() first to start a note.
+    void resetPhase(double masterPhase, double slavePhase) noexcept {
+        masterPhase_.phase = wrapPhase(masterPhase);
+        slavePhase_.phase = wrapPhase(slavePhase);
+    }
+
     // =========================================================================
     // Parameter Setters (FR-005 through FR-010)
     // =========================================================================

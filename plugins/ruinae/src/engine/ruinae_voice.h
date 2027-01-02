@@ -281,6 +281,7 @@ public:
         // voice, including a SpectralMorph voice still draining its delayed VCA
         // gain, keeps its state (see the filter snap below).
         if (!isActive()) {
+            startOscillators();
             resetActiveFilter();
             resetActiveDistortion();
             dcBlocker_.reset();
@@ -882,21 +883,12 @@ public:
         oscB_.setNoiseSeedForTest(seed);
     }
 
-    /// @brief Set OSC A phase mode (Reset or Continuous).
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        oscA_.setPhaseMode(mode);
-    }
+    /// @brief Set the phase, in cycles [0, 1], at which OSC A starts a note (RUI-022).
+    /// Takes effect at the next noteOn() of a silent voice; a sounding one does not jump.
+    void setOscAStartPhase(float cycles) noexcept { oscAStartPhase_ = cycles; }
 
-    /// @brief Set OSC B phase mode (Reset or Continuous).
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        oscB_.setPhaseMode(mode);
-    }
-
-    /// @brief Stub for the failing test of RUI-022 (audit task T1.15): no effect yet.
-    void setOscAStartPhase([[maybe_unused]] float cycles) noexcept {}
-
-    /// @brief Stub for the failing test of RUI-022 (audit task T1.15): no effect yet.
-    void setOscBStartPhase([[maybe_unused]] float cycles) noexcept {}
+    /// @brief Set the phase, in cycles [0, 1], at which OSC B starts a note (RUI-022).
+    void setOscBStartPhase(float cycles) noexcept { oscBStartPhase_ = cycles; }
 
     /// @brief Set OSC A coarse tuning in semitones [-48, +48].
     void setOscATuneSemitones(float semitones) noexcept {
@@ -2087,6 +2079,15 @@ private:
     // Oscillator Frequency Helpers
     // =========================================================================
 
+    /// @brief Start both oscillators of a silent voice at their set phase (RUI-022).
+    void startOscillators() noexcept {
+        oscA_.setStartPhase(static_cast<double>(oscAStartPhase_));
+        oscB_.setStartPhase(static_cast<double>(oscBStartPhase_));
+        // The pad would play the end of the last note first. SpectralFreeze runs on, its pad too.
+        if (oscA_.getActiveType() == OscType::Additive) oscAPad_.reset();
+        if (oscB_.getActiveType() == OscType::Additive) oscBPad_.reset();
+    }
+
     /// @brief Recompute per-oscillator frequencies from noteFrequency_ and
     ///        per-osc tuning offsets (semitones + cents).
     void updateOscFrequencies() noexcept {
@@ -2225,10 +2226,12 @@ private:
     float oscATuneSemitones_{0.0f};
     float oscAFineCents_{0.0f};
     float oscALevel_{1.0f};
+    float oscAStartPhase_{0.0f};         ///< Phase at which OSC A starts a note, in cycles
     float oscAPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC A pitch
     float oscBTuneSemitones_{0.0f};
     float oscBFineCents_{0.0f};
     float oscBLevel_{1.0f};
+    float oscBStartPhase_{0.0f};         ///< Phase at which OSC B starts a note, in cycles
     float oscBPitchModSemitones_{0.0f};  ///< Per-voice mod offset for OSC B pitch
     /// FFT size of the Additive and SpectralFreeze slots at 44.1 kHz (oscillator_adapters.h).
     static constexpr size_t kFftOscSizeAt44k1 = 1024;

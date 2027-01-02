@@ -958,8 +958,9 @@ public:
         for (auto& voice : voices_) { voice.setOscALevel(level); }
     }
 
-    void setOscAPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscAPhaseMode(mode); }
+    void setOscAStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscAStartPhase(cycles); }
     }
 
     void setOscBTuneSemitones(float semitones) noexcept {
@@ -977,8 +978,9 @@ public:
         for (auto& voice : voices_) { voice.setOscBLevel(level); }
     }
 
-    void setOscBPhaseMode(PhaseMode mode) noexcept {
-        for (auto& voice : voices_) { voice.setOscBPhaseMode(mode); }
+    void setOscBStartPhase(float cycles) noexcept {
+        if (detail::isNaN(cycles) || detail::isInf(cycles)) return;
+        for (auto& voice : voices_) { voice.setOscBStartPhase(cycles); }
     }
 
     // --- Mixer ---

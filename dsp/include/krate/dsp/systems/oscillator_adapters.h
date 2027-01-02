@@ -180,6 +180,24 @@ public:
         }
     }
 
+    /// Noise, Chaos, Particle, Formant and SpectralFreeze have no phase and run on.
+    void setStartPhase(double cycles) noexcept override {
+        if constexpr (std::is_same_v<OscT, PolyBlepOscillator> ||
+                      std::is_same_v<OscT, WavetableOscillator> ||
+                      std::is_same_v<OscT, PhaseDistortionOscillator>) {
+            osc_.reset();
+            osc_.resetPhase(cycles);
+        } else if constexpr (std::is_same_v<OscT, SyncOscillator>) {
+            // The slave where a hard sync at master phase 0 would have it
+            osc_.reset();
+            osc_.resetPhase(cycles, cycles * static_cast<double>(slaveRatio_));
+        } else if constexpr (std::is_same_v<OscT, AdditiveOscillator>) {
+            osc_.startNote(cycles);
+        } else {
+            (void)cycles;
+        }
+    }
+
     void setFrequency(float hz) noexcept override {
         currentFrequency_ = hz;
 
