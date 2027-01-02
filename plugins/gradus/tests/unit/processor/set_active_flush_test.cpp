@@ -26,6 +26,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -559,6 +560,88 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
             }
         }
     }
+}
+
+// Gradus audit GRA-019: in Sequencer mode a transport that plays on through a re-activation is a play edge, and the
+// play edge reset the arp before it could send the NoteOffs setActive(false) had recorded. Live has no play edge, so
+// the F4 / GMF-001 cases above never saw it.
+TEST_CASE("Sequencer: re-activation while the transport plays does not strand the sounding note",
+          "[processor][gradus][lifecycle][sequencer]")
+{
+    Harness h;
+    double ppq = 0.0;
+    std::vector<int> started;  // pitches of the NoteOns since the last clear
+    // One call at the musical position, which runs on while the transport plays.
+    const auto call = [&](bool playing, IParameterChanges* params = nullptr) {
+        h.ctx.state = ProcessContext::kTempoValid | ProcessContext::kTimeSigValid |
+                      ProcessContext::kProjectTimeMusicValid |
+                      (playing ? static_cast<Steinberg::uint32>(ProcessContext::kPlaying) : 0u);
+        h.ctx.projectTimeMusic = ppq;
+        h.runBlock(params);
+        for (int32 i = 0; i < h.outEvents.getEventCount(); ++i) {
+            Event e{};
+            if (h.outEvents.getEvent(i, e) == kResultTrue && e.type == Event::kNoteOnEvent) {
+                started.push_back(e.noteOn.pitch);
+            }
+        }
+        if (playing) ppq += kBlockSize / h.ctx.sampleRate * 2.0;  // 120 BPM
+    };
+    const auto checkNothingHangs = [&h] {
+        for (size_t p = 0; p < 128; ++p) {
+            INFO("pitch " << p << ": on=" << h.onCount[p] << " off=" << h.offCount[p]);
+            CHECK(h.onCount[p] == h.offCount[p]);
+        }
+    };
+
+    Krate::Test::ParameterChanges pattern;  // 1/8, 8 steps with the pitches 60..67
+    pattern.add(kArpSequencerNoteLaneLengthId, 7.0 / 31.0);
+    for (int i = 0; i < 8; ++i) {
+        pattern.add(static_cast<ParamID>(kArpSequencerNoteLaneStep0Id + i), (60 + i) / 127.0);
+        pattern.add(static_cast<ParamID>(kArpSequencerNoteLaneRestStep0Id + i), 0.0);
+    }
+
+    h.proc->setActive(static_cast<TBool>(true));
+
+    SECTION("re-activated while a note sounds") {
+        const bool newRate = GENERATE(false, true);
+        CAPTURE(newRate);
+        pattern.add(kArpSourceModeId, 1.0);
+        call(true, &pattern);
+        for (int b = 0; b < 200 && (h.outstanding() != 1 || started.size() < 3); ++b) call(true);
+        REQUIRE(h.outstanding() == 1);
+        REQUIRE(started == std::vector<int>{60, 61, 62});
+
+        h.proc->setActive(static_cast<TBool>(false));
+        if (newRate) h.reconfigure(48000.0, kBlockSize);
+        h.proc->setActive(static_cast<TBool>(true));
+        started.clear();
+        call(true);
+        CHECK(started == std::vector<int>{60});  // the play edge still restarts the pattern
+        for (int b = 0; b < 190; ++b) call(false);  // stopped, 2 s
+        checkNothingHangs();
+        CHECK(h.outstanding() == 0);
+    }
+
+    SECTION("Source goes from Live to Sequencer in the call in which the transport starts") {
+        h.noteOn(72);
+        call(false, &pattern);
+        for (int b = 0; b < 50 && h.outstanding() != 1; ++b) call(false);
+        REQUIRE(h.outstanding() == 1);  // Live plays 72 with the transport stopped
+
+        Krate::Test::ParameterChanges toSequencer;
+        toSequencer.add(kArpSourceModeId, 1.0);
+        call(true, &toSequencer);
+        Event up{};
+        up.type = Event::kNoteOffEvent;
+        up.noteOff.pitch = 72;
+        up.noteOff.noteId = -1;
+        h.inEvents.addEvent(up);
+        for (int b = 0; b < 190; ++b) call(false);
+        checkNothingHangs();
+    }
+
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

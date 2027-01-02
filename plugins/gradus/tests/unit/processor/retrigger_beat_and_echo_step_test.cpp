@@ -16,10 +16,12 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <set>
 #include <vector>
@@ -60,6 +62,7 @@ struct Harness {
     ProcessData data{};
     int64_t position = 0;
     std::vector<NoteOnAt> noteOns;
+    std::function<void(ProcessContext&)> atBlock;  ///< sets the meter of each call, at its musical position
 
     Harness() {
         proc->initialize(nullptr);
@@ -113,6 +116,7 @@ struct Harness {
         for (int b = 0; b < blocks; ++b) {
             ctx.projectTimeSamples = position;
             ctx.projectTimeMusic = static_cast<double>(position) / kSampleRate * ctx.tempo / 60.0;
+            if (atBlock) atBlock(ctx);
             outEvents.clear();
             proc->process(data);
             inEvents.clear();
@@ -175,6 +179,54 @@ TEST_CASE("A MIDI Delay echo uses the delay step of the note it echoes", "[proce
     for (size_t k = 0; k + 1 < arp.size(); ++k) {
         INFO("arp note " << k << " at sample " << arp[k].time);
         CHECK(hasNoteOnNear(h.noteOns, arp[k].time + echoLag, echoTol) == (k % 2 == 0));
+    }
+}
+
+// Gradus audit GRA-054: the bar lines were multiples of the present bar length from ppq 0, which is right only in a
+// song with one meter. The host says where its bar started (ProcessContext::barPositionMusic).
+TEST_CASE("Retrigger Beat follows the host's bar position after a meter change", "[processor][gradus][retrigger]") {
+    // One bar of 4/4, then bars of 3 or 3.5 quarters.
+    struct Meter {
+        int32 numerator;
+        int32 denominator;
+        double quarters;
+    };
+    const Meter meter = GENERATE(Meter{3, 4, 3.0}, Meter{7, 8, 3.5});
+    CAPTURE(meter.numerator, meter.denominator);
+
+    Harness h;
+    h.params.addChange(Gradus::kArpSourceModeId, 1.0);  // Sequencer, 1/8 (the default)
+    h.params.addChange(Gradus::kArpRetriggerId, 1.0);   // Beat
+    h.params.addChange(Gradus::kArpSequencerNoteLaneLengthId, 15.0 / 31.0);
+    for (int i = 0; i < 16; ++i) {
+        h.params.addChange(static_cast<ParamID>(Gradus::kArpSequencerNoteLaneStep0Id + i), (60 + i) / 127.0);
+        h.params.addChange(static_cast<ParamID>(Gradus::kArpSequencerNoteLaneRestStep0Id + i), 0.0);
+    }
+    h.atBlock = [&meter](ProcessContext& ctx) {
+        ctx.state |= ProcessContext::kBarPositionValid;
+        const double ppq = ctx.projectTimeMusic;
+        const bool first = ppq < 4.0;
+        ctx.timeSigNumerator = first ? 4 : meter.numerator;
+        ctx.timeSigDenominator = first ? 4 : meter.denominator;
+        ctx.barPositionMusic = first ? 0.0 : 4.0 + std::floor((ppq - 4.0) / meter.quarters) * meter.quarters;
+    };
+    h.run(7.2);  // to ppq 14.4
+
+    // No bar is as long as the 16-step pattern: step 0 plays on the bar lines and nowhere else.
+    std::vector<double> restarts;
+    for (const NoteOnAt& n : h.noteOns) {
+        const double ppq = static_cast<double>(n.time) / kSampleRate * 2.0;  // 120 BPM
+        if (n.pitch == 60) restarts.push_back(std::round(ppq * 100.0) / 100.0);
+    }
+    std::vector<double> bars{0.0};
+    for (double bar = 4.0; bar < 14.3; bar += meter.quarters) bars.push_back(bar);
+    INFO("note-ons " << h.noteOns.size());
+    CHECK(h.noteOns.size() >= 28u);
+    REQUIRE(restarts.size() >= 2u);
+    INFO("restarts at ppq: " << Catch::Detail::stringify(restarts) << ", bars at " << Catch::Detail::stringify(bars));
+    REQUIRE(restarts.size() == bars.size());
+    for (size_t i = 0; i < bars.size(); ++i) {
+        CHECK(std::abs(restarts[i] - bars[i]) < 0.015);
     }
 }
 

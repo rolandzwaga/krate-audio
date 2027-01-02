@@ -493,4 +493,84 @@ TEST_CASE("ArpeggiatorCore: a key pressed after an idle gap does not play the re
     CHECK(std::abs(next->sample - 5 * kBeat) <= 1);
 }
 
+// Gradus audit GRA-056: the swung grid was rebuilt with the new Swing at once, in the middle of a pair. An onset of the
+// pair that moved into the past was never played, one that moved into the future was played twice, and from there on the
+// pattern was one step off the bar. A pair plays out with the swing it started with; the next one has the new swing.
+TEST_CASE("ArpeggiatorCore: a swing change inside a pair neither drops nor repeats a step",
+          "[processors][arpeggiator][swing]") {
+    constexpr double kFs = 48000.0;
+    constexpr std::int64_t kBeat = 24000;  // 120 BPM
+    constexpr int kBeats = 12;
+    constexpr std::array<std::uint8_t, 8> kHeld{60, 72, 62, 74, 64, 76, 65, 77};
+
+    struct Change {
+        const char* name;
+        float from;
+        float to;
+        std::int64_t at;  ///< sample
+    };
+    for (const Change c : {Change{"75 to 0 % at ppq 4.7", 75.0f, 0.0f, 112800},
+                           Change{"0 to 75 % at ppq 4.6", 0.0f, 75.0f, 110400},
+                           Change{"75 to 30 % at ppq 4.7", 75.0f, 30.0f, 112800},
+                           Change{"30 to 75 % at ppq 4.7", 30.0f, 75.0f, 112800}}) {
+        for (const std::int64_t block : {std::int64_t{64}, std::int64_t{480}}) {
+            DYNAMIC_SECTION(c.name << ", blocks of " << block) {
+                ArpeggiatorCore arp;
+                arp.prepare(kFs, 512);
+                arp.setEnabled(true);
+                arp.setMode(ArpMode::AsPlayed);
+                arp.setTempoSync(true);
+                arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+                for (const std::uint8_t n : kHeld) arp.noteOn(n, 100);
+
+                std::vector<AbsEvent> ons;
+                std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+                for (std::int64_t start = 0; start < kBeats * kBeat;) {
+                    const std::int64_t end = start < c.at ? std::min(start + block, c.at) : start + block;
+                    arp.setSwing(start < c.at ? c.from : c.to);  // on every call, as the processor sets it
+                    BlockContext ctx;
+                    ctx.sampleRate = kFs;
+                    ctx.blockSize = static_cast<std::size_t>(end - start);
+                    ctx.tempoBPM = 120.0;
+                    ctx.isPlaying = true;
+                    ctx.projectTimeMusic = static_cast<double>(start) / static_cast<double>(kBeat);
+                    ctx.projectTimeMusicValid = true;
+                    ctx.transportPositionSamples = start;
+                    arp.syncToMusicalPosition(ctx.projectTimeMusic);
+                    const std::size_t count = arp.processBlock(ctx, events);
+                    for (std::size_t i = 0; i < count; ++i) {
+                        if (events[i].type != ArpEvent::Type::NoteOn) continue;
+                        ons.push_back({events[i].type, events[i].note, events[i].velocity,
+                                       start + events[i].sampleOffset});
+                    }
+                    start = end;
+                }
+
+                constexpr std::int64_t kTol = 2;  // samples
+                for (int b = 0; b < kBeats; ++b) {
+                    std::vector<AbsEvent> inBeat;
+                    for (const AbsEvent& e : ons) {
+                        if (e.sample >= b * kBeat - kTol && e.sample < (b + 1) * kBeat - kTol) inBeat.push_back(e);
+                    }
+                    INFO("beat " << b << ": " << inBeat.size() << " NoteOns");
+                    CHECK(inBeat.size() == 2);
+                    if (inBeat.empty()) continue;
+                    INFO("first at ppq " << static_cast<double>(inBeat.front().sample) / kBeat << ", pitch "
+                                         << static_cast<int>(inBeat.front().note));
+                    CHECK(std::abs(inBeat.front().sample - b * kBeat) <= kTol);
+                    CHECK(inBeat.front().note == kHeld[static_cast<std::size_t>((2 * b) % 8)]);
+
+                    // The short step lies where the swing of its own pair puts it: the old one up to the change, the
+                    // new one from the next pair on.
+                    const double swing = static_cast<double>(b <= 4 ? c.from : c.to) / 100.0;
+                    const std::int64_t shortStep = b * kBeat + roundedSample(0.5 * (1.0 + swing) * kBeat);
+                    INFO("last at ppq " << static_cast<double>(inBeat.back().sample) / kBeat << ", expected "
+                                        << static_cast<double>(shortStep) / kBeat);
+                    CHECK(std::abs(inBeat.back().sample - shortStep) <= kTol);
+                }
+            }
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
