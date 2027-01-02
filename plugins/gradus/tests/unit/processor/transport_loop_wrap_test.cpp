@@ -71,7 +71,7 @@ std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams
     setup.sampleRate = kSampleRate;
     setup.maxSamplesPerBlock = kBlockSize;
     proc->setupProcessing(setup);
-    proc->setActive(true);
+    proc->setActive(static_cast<Steinberg::TBool>(true));
 
     std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
@@ -129,7 +129,7 @@ std::vector<NoteOnAt> playLoops(const Krate::Test::ParameterChanges& setupParams
         }
     }
 
-    proc->setActive(false);
+    proc->setActive(static_cast<Steinberg::TBool>(false));
     proc->terminate();
     return noteOns;
 }
