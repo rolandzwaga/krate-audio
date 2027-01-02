@@ -207,7 +207,7 @@ You REVIEW batch ${t.batch} (${t.tasks.join(', ')}; base ${t.base}). You change 
    Report what is wrong, not what you would have written differently. What is right as far as the code goes but needs the user's word (a test that had to change because of a ruling, a side effect of a ruled fix, a block already recorded) goes into decisions, with its numbers, and not into problems: problems go back to the implementer for repair, decisions go to the user and do not hold up the batch. A defect, a loosened test without a compelling reason or an unmet brief is always a problem.
 
 The implementer reported, round by round:
-${JSON.stringify(fixes, null, 1)}`
+${JSON.stringify(fixes, null, 1)}${NOTE}`
 
 const closePrompt = (t, fixes) => `${CONTEXT}
 
@@ -224,7 +224,7 @@ ${CLOUD ? `5. VALIDATOR (pluginval does not exist here):  ${BUILD_DIR}/bin/Relea
 ${t.preset_impact ? `8. PRESET TABLE. Create ${LOG_ROOT}/presets/batch${t.batch}/ and run with the environment variable AUDIT2_OUT set to it, each in its own process, four at a time:  ${BUILD_DIR}/bin/Release/ruinae_tests${CLOUD ? '' : '.exe'} "audit2 presets 0"  to  "audit2 presets 11" . Each writes presets_feat_<n>.csv, without a header line; together they hold the 168 factory presets. BEFORE = the newest earlier folder ${LOG_ROOT}/presets/batch<M>/ ; when there is none, the audit's own ${AUDIT}/probes/audit2_audibility-preset_features.csv, whose first line names the columns. Compare per preset, with a small Node script in ${LOG_ROOT}/ : rmsDb, centroid, modDepth, modRate, onsetsPerS, tail, corr, pitch, events, eventHash and the 24 bands. List every preset whose level moved by 0.1 dB, whose centroid moved by 1 %, one of whose bands above -80 dB moved by 0.5 dB, or whose tail, corr, pitch or events changed, before -> after, and the task of this batch that explains it (the generator and the preset's state show which features it uses); give the number of presets with smaller changes. A change no task explains is a problem. Then remove plugins/ruinae/tests/audit/ and restore the file with  git -C "${WT}" checkout -- plugins/ruinae/tests/CMakeLists.txt .` : '8. preset_table: "not measured: no PRESET-IMPACT task".'}
 9. When everything is green and  git -C "${WT}" status --porcelain  shows nothing but ${AUDIT}/progress.json:  ${PROGRESS} close ${AUDIT} --gate ${LOG_ROOT}/batch${t.batch}/gate.log ${CLOUD ? '--validator' : '--pluginval'} ${LOG_ROOT}/batch${t.batch}/${CLOUD ? 'validator' : 'pluginval'}.log  . It checks the logs itself and refuses when a task is open or a suite is not covered: then return closed=false with its problems. Only for a suite that does not exist on this machine, add  --skip-suite "<suite>=<reason>"  and report it. After it exits 0, commit ${AUDIT}/progress.json : "chore(ruinae): audit batch ${t.batch} closed".
 
-${RULES}`
+${RULES}${NOTE}`
 
 // ---------------------------------------------------------------------------
 // The run
