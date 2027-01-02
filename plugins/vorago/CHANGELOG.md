@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A note plays at its written pitch for every Inharmonicity** *(shared DSP)* — The control raised the whole note: about 13 cents at the default setting and up to 83 at the maximum. It now stretches only the overtones, so a patch with Inharmonicity above 0 sounds lower than before, in tune with other instruments.
 - **The partials that the bloom adds sound at the interval they were given** *(shared DSP)* — Inharmonicity treated each of them as a high overtone, so they came out far too high.
 - **Changing the Seed under a held note no longer restarts its partials with a click** *(shared DSP)* — The sounding partial cloud runs on, and the next note takes the new Seed.
+- **Notes on the Glass, Strings, Metal Plate, Chamber and Ice bodies begin near the level they settle at** *(shared DSP)* — On the first note after the host restarts audio, and on a note that takes over a sounding voice, these bodies start from a stored input gain and then adjust it. That gain now fits the tuned cloud and is 2 to 7 times lower. With a 1 second attack and default settings, the second second of such a note was 5 to 9 dB louder than the held note; it is now within 4 dB of it. *Strung Abyss* swells in later: such a note is about 15 dB softer for its first 20 seconds and ends at the same level.
 
 ## [1.1.5] - 2026-12-28
 
