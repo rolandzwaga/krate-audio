@@ -13,8 +13,8 @@
 // render exactly (count, type, pitch, velocity, absolute sample position). The audition voice is the audio the null,
 // rate and contract checks hear. The audition is OFF by default and session-only (never in the state, processor.cpp), so
 // every scenario switches it on with a step at t = 0 and starts every audition parameter from the same value (a live
-// instance keeps the host's values across a reconfigure, a fresh one has the defaults: BR-203). The controller has no
-// IMidiMapping and process() reads note-on / note-off events only, so no scenario uses midiController().
+// instance keeps the host's values across a reconfigure, a fresh one has the defaults: BR-203). No scenario
+// uses midiController(): unit/processor/midi_controllers_test.cpp plays the MIDI controllers at several block sizes.
 //
 // Scenarios (FULL): default, automation, dense-events, transport, sequencer, ev-modes, ev-groove, ev-echoes,
 // ev-chord-change, ev-cap, ev-free-rate, audition (each pitch window inside ONE sounding arp note: BR-202),
@@ -43,6 +43,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -644,13 +645,19 @@ BR_CASE("Presets_State", "", runPresets(caseName, T::BlockRateCheck::Reconfigure
 
 // ---- the automation class of every registered parameter (design 2.7, 5.1; T3.23) ----
 // Processor::policyOf against the controller's registration: stepCount > 0 is Discrete (Dice, MIDI panic: Trigger), stepCount 0
-// Continuous. No ID keeps the migration policy BlockStart, and none is classed Discrete to keep a test green.
+// Continuous. What the host sends a MIDI controller to acts at the sample of the message, never on the cell.
+// No ID keeps the migration policy BlockStart, and none is classed Discrete to keep a test green.
 TEST_CASE("Gradus_BlockRate_PolicyFollowsStepCount", "[block-rate][gradus][params]") {
     using Krate::Plugins::AutomationPolicy;
     G::Controller controller;
     REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
     const Steinberg::int32 count = controller.getParameterCount();
     REQUIRE(count > 0);
+    std::set<ParamID> midiTargets;
+    for (Steinberg::Vst::CtrlNumber cc = 0; cc < Steinberg::Vst::kCountCtrlNumber; ++cc) {
+        ParamID id = 0;
+        if (controller.getMidiControllerAssignment(0, 0, cc, id) == Steinberg::kResultOk) midiTargets.insert(id);
+    }
     int discrete = 0;
     int continuous = 0;
     int trigger = 0;
@@ -662,6 +669,9 @@ TEST_CASE("Gradus_BlockRate_PolicyFollowsStepCount", "[block-rate][gradus][param
         if (info.id == G::kArpDiceTriggerId || info.id == G::kMidiPanicId) {
             CHECK(policy == AutomationPolicy::Trigger);
             ++trigger;
+        } else if (midiTargets.contains(info.id)) {
+            CHECK((policy == AutomationPolicy::Discrete || policy == AutomationPolicy::Trigger ||
+                   policy == AutomationPolicy::Pedal));
         } else if (info.stepCount > 0) {
             CHECK(policy == AutomationPolicy::Discrete);
             ++discrete;

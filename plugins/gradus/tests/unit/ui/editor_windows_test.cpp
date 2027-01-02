@@ -113,7 +113,8 @@ void checkPaste(Probe::ProbeInstance& instance, const Probe::ProbeWindow& window
     }
 }
 
-/// Everything that Source = Sequencer makes inert: the controls of the list, the pin row and the Markov matrix.
+/// Everything that Source = Sequencer dims: the controls of the list and the pin row. It hides the Markov matrix
+/// (GRA-060, piano_roll_visibility_test.cpp).
 [[nodiscard]] std::vector<VSTGUI::CView*> sourceRuledViews(const Probe::ProbeWindow& window) {
     std::vector<VSTGUI::CControl*> controls;
     Krate::TestSupport::collectViews<VSTGUI::CControl>(&window.frame(), controls);
@@ -126,7 +127,6 @@ void checkPaste(Probe::ProbeInstance& instance, const Probe::ProbeWindow& window
     // Each parameter of the fixed list has a control, and so has Range Mode, which is a rule of its own.
     REQUIRE(ruled.size() >= ::Gradus::kSourceSequencerDisabledParamIds.size() + 1);
     ruled.push_back(&Hooks::only<::Gradus::PinFlagStrip>(window.frame()));
-    ruled.push_back(&Hooks::only<::Gradus::MarkovMatrixEditor>(window.frame()));
     return ruled;
 }
 

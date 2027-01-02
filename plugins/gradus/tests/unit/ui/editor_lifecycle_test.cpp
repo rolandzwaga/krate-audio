@@ -477,6 +477,87 @@ TEST_CASE("Gradus: pin strip cells are not covered by the speed curve bar", "[gr
     controller.terminate();
 }
 
+// Gradus audit GRA-061: the Modifier lane sets Accent steps, but how much louder they play could only be changed by
+// automation. Its knob shows with the Modifier lane, with a caption, and lies over no other control.
+TEST_CASE("Gradus: the Modifier lane has a knob for the accent velocity", "[gradus][controller][ui]")
+{
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    constexpr int kModifierLane = 3;
+    constexpr int kLanes = 9;
+    Krate::TestSupport::ensureVstguiInitialized();
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    ProbeEditor window(controller, "editor", std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc");
+    VSTGUI::CFrame& frame = window.frame();
+
+    std::vector<VSTGUI::CControl*> controls;
+    frame.getChildViewsOfType<VSTGUI::CControl>(controls, true);
+    REQUIRE(controls.size() > 50);
+    std::erase_if(controls, [](const auto* control) {
+        return control->getTag() != static_cast<std::int32_t>(::Gradus::kArpAccentVelocityId);
+    });
+    INFO("controls for the parameter Arp Accent Vel in the editor: " << controls.size());
+    REQUIRE(controls.size() == 1);
+    VSTGUI::CControl* knob = controls.front();
+
+    // It shows the parameter, which starts at 30, and a turn of it is the user's edit.
+    CHECK(std::abs(knob->getValueNormalized() - 30.0F / 127.0F) < 0.001F);
+    CHECK(std::abs((knob->getDefaultValue() - knob->getMin()) / (knob->getMax() - knob->getMin()) - 30.0F / 127.0F) < 0.001F);
+    knob->beginEdit();
+    knob->setValueNormalized(90.0F / 127.0F);
+    knob->valueChanged();
+    knob->endEdit();
+    CHECK(std::abs(controller.getParamNormalized(::Gradus::kArpAccentVelocityId) - 90.0 / 127.0) < 0.001);
+
+    // Its caption: the label that ends where the knob starts, on its centre line.
+    const VSTGUI::CRect area = frameRect(frame, knob);
+    std::vector<VSTGUI::CTextLabel*> captions;
+    frame.getChildViewsOfType<VSTGUI::CTextLabel>(captions, true);
+    std::erase_if(captions, [&](const auto* label) {
+        return std::string(label->getText().data()).find("Acc") == std::string::npos;
+    });
+    REQUIRE(captions.size() == 1);
+    const VSTGUI::CRect caption = frameRect(frame, captions.front());
+    CHECK(caption.right <= area.left);
+    CHECK(caption.right >= area.left - 8.0);
+    CHECK(std::abs(caption.getCenter().y - area.getCenter().y) <= 2.0);
+
+    std::vector<::Gradus::DetailStrip*> strips;
+    frame.getChildViewsOfType<::Gradus::DetailStrip>(strips, true);
+    REQUIRE(strips.size() == 1);
+    VSTGUI::CViewContainer* bar = speedCurveBarIn(frame);
+    REQUIRE(bar != nullptr);
+    std::vector<Krate::Plugins::ToggleButton*> switches;
+    bar->getChildViewsOfType<Krate::Plugins::ToggleButton>(switches);
+    REQUIRE(switches.size() == 1);
+
+    CHECK_FALSE(knob->isVisible());  // a new window shows the Velocity lane
+    CHECK_FALSE(captions.front()->isVisible());
+    for (const bool curveOn : {false, true}) {
+        for (int lane = 0; lane < kLanes; ++lane) {
+            strips.front()->selectLane(lane);
+            switches.front()->setValueNormalized(curveOn ? 1.0F : 0.0F);
+            switches.front()->valueChanged();
+            INFO("lane " << lane << ", curve " << (curveOn ? "on" : "off"));
+            CHECK(knob->isVisible() == (lane == kModifierLane));
+            CHECK(captions.front()->isVisible() == (lane == kModifierLane));
+            if (lane != kModifierLane) continue;
+            REQUIRE(bar->isVisible());
+            VSTGUI::CRect shared = frameRect(frame, bar);
+            shared.bound(area);
+            CHECK(shared.isEmpty());
+            std::vector<std::string> under;
+            collectControlsUnder(frame, nullptr, {0, 0}, area, under);
+            collectControlsUnder(frame, nullptr, {0, 0}, caption, under);
+            CAPTURE(under);
+            CHECK(under.size() == 2);  // the knob and its caption
+        }
+    }
+
+    window.close();
+    controller.terminate();
+}
+
 // Two editor windows on one instance: each window's Presets and Save buttons open their overlay in that window, after one
 // press, and keeps working when the other window closes. tools/lint-plugin-editor-baseline.js requires this call.
 TEST_CASE("Gradus_PresetBrowserPerEditor", "[gradus][controller][ui][preset-browser]")

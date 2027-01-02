@@ -17,13 +17,22 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include <editor_lifecycle_harness.h>
+#include <preset_browser_probe.h>
+
 #include "controller/controller.h"
 #include "controller/source_mode_disable_list.h"
 #include "plugin_ids.h"
+#include "ui/markov_matrix_editor.h"
+
+#include "base/source/updatehandler.h"
 
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 
+#include <cstdint>
 #include <set>
+#include <string>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -152,6 +161,83 @@ TEST_CASE("PianoRoll FR-021a/022a/022b: preserved controls are NOT disabled in S
     CHECK_FALSE(isSourceSequencerDisabledParam(kArpSequencerNoteLaneSpeedCurveDepthId));
     // Sequencer source mode itself remains interactive.
     CHECK_FALSE(isSourceSequencerDisabledParam(kArpSourceModeId));
+}
+
+// -----------------------------------------------------------------------------
+// The Markov matrix lies over the piano roll's place (Gradus audit GRA-060)
+// -----------------------------------------------------------------------------
+// It was only dimmed while Source is Sequencer, and covered the header and the first columns of the piano roll.
+
+TEST_CASE("Gradus: the Markov matrix is hidden while Source is Sequencer", "[gradus][piano_roll][visibility]")
+{
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    constexpr double kUp = 0.0;
+    constexpr double kMarkov = 1.0;  // the last of the 12 arp modes
+    constexpr double kLive = 0.0;
+    constexpr double kSequencer = 1.0;
+
+    Krate::TestSupport::ensureVstguiInitialized();
+    Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == kResultOk);
+    const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
+
+    const auto matrixOf = [](const ProbeEditor& window) {
+        std::vector<Gradus::MarkovMatrixEditor*> found;
+        window.frame().getChildViewsOfType<Gradus::MarkovMatrixEditor>(found, true);
+        REQUIRE(found.size() == 1);
+        return found.front();
+    };
+    // As the host sends it: the parameter, its delivery to the open windows, and their next tick.
+    const auto set = [&controller](uint32_t id, double value) {
+        REQUIRE(controller.setParamNormalized(id, value) == kResultOk);
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        controller.syncViewsForTest();
+    };
+
+    {
+        ProbeEditor first(controller, "editor", uidesc);
+        ProbeEditor second(controller, "editor", uidesc);
+        struct Step {
+            uint32_t id;
+            double value;
+            bool shown;
+            const char* what;
+        };
+        for (const Step& step : {Step{Gradus::kArpModeId, kMarkov, true, "Markov in Live"},
+                                 Step{Gradus::kArpSourceModeId, kSequencer, false, "Markov, then Sequencer"},
+                                 Step{Gradus::kArpMarkovPresetId, 0.2, false, "a Markov preset while in Sequencer"},
+                                 Step{Gradus::kArpModeId, kUp, false, "Up while in Sequencer"},
+                                 Step{Gradus::kArpModeId, kMarkov, false, "Markov while in Sequencer"},
+                                 Step{Gradus::kArpSourceModeId, kLive, true, "back to Live"},
+                                 Step{Gradus::kArpModeId, kUp, false, "Up in Live"},
+                                 Step{Gradus::kArpSourceModeId, kSequencer, false, "Up, then Sequencer"},
+                                 Step{Gradus::kArpSourceModeId, kLive, false, "Up, back to Live"}}) {
+            set(step.id, step.value);
+            INFO(step.what);
+            for (const ProbeEditor* window : {&first, &second}) {
+                INFO((window == &first ? "first window" : "second window"));
+                const Gradus::MarkovMatrixEditor* matrix = matrixOf(*window);
+                CHECK(matrix->isVisible() == step.shown);
+                if (step.shown) {  // and then it can be used
+                    CHECK(matrix->getMouseEnabled());
+                    CHECK(matrix->getAlphaValue() == 1.0f);
+                }
+            }
+        }
+    }
+
+    // A window that opens later shows the same.
+    set(Gradus::kArpModeId, kMarkov);
+    set(Gradus::kArpSourceModeId, kSequencer);
+    {
+        const ProbeEditor window(controller, "editor", uidesc);
+        CHECK_FALSE(matrixOf(window)->isVisible());
+        set(Gradus::kArpSourceModeId, kLive);
+        CHECK(matrixOf(window)->isVisible());
+        CHECK(matrixOf(window)->getMouseEnabled());
+    }
+
+    REQUIRE(controller.terminate() == kResultOk);
 }
 
 }} // namespace KRATE_UNITY_ID

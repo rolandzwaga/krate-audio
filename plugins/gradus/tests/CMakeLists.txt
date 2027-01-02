@@ -128,7 +128,7 @@ add_executable(gradus_tests
     # Each instance makes its own random choices, saved with the project (Gradus audit GRA-066)
     unit/processor/instance_seed_test.cpp
 
-    # All Sound Off and All Notes Off (CC 120 / 123) end the arp and its echoes (Gradus audit GRA-F302)
+    # MIDI controllers: the panic (CC 120 / 123), the sustain pedal, and what passes through (Gradus audit GRA-F302 to F304)
     unit/processor/midi_controllers_test.cpp
 
     # The playhead parameters name the step that sounds (Gradus audit GRA-053)
@@ -165,6 +165,9 @@ add_executable(gradus_tests
 
     # Scrolled-out columns of the Delay lane stay hidden (Gradus audit GRA-025)
     unit/ui/midi_delay_lane_editor_test.cpp
+
+    # Delete in the speed curve removes the point that was dragged (Gradus audit GRA-062)
+    unit/ui/speed_curve_editor_test.cpp
 
     # Copy and Paste on the Delay lane (Gradus audit GRA-026)
     unit/ui/lane_clipboard_test.cpp

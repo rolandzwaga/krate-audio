@@ -2599,6 +2599,90 @@
      "dsp_systems_tests": "no case affected by the change (0 of 1961, tools/affected-tests.js)"
     }
    }
+  },
+  {
+   "n": 12,
+   "tasks": [
+    "T5.2",
+    "T5.3",
+    "T5.4",
+    "T5.8",
+    "T5.9"
+   ],
+   "base": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+   "cases": [
+    {
+     "task": "T5.2",
+     "findings": [
+      "GRA-060"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the Markov matrix is hidden while Source is Sequencer",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/piano_roll_visibility_test.cpp:220: FAILED:\n  CHECK( matrix->isVisible() == step.shown )\nwith expansion:\n  true == false\nwith messages:\n  Markov, then Sequencer\n  first window\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/piano_roll_visibility_test.cpp:220: FAILED:\n  CHECK( matrix->isVisible() == step.shown )",
+      "head": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+      "body": "9d302d2f8827ff0949a79b6f87cc76d3cb1ede2f"
+     }
+    },
+    {
+     "task": "T5.3",
+     "findings": [
+      "GRA-061"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the Modifier lane has a knob for the accent velocity",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/editor_lifecycle_test.cpp:500: FAILED:\n  REQUIRE( controls.size() == 1 )\nwith expansion:\n  0 == 1\nwith message:\n  controls for the parameter Arp Accent Vel in the editor: 0\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 5 | 4 passed | 1 failed",
+      "head": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+      "body": "4899e6d257c27174920ba75953f6b988a0baa981"
+     }
+    },
+    {
+     "task": "T5.4",
+     "findings": [
+      "GRA-062"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Delete in the speed curve removes the point that was dragged",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/speed_curve_editor_test.cpp:110: FAILED:\n  CHECK( curve.shown() == \"60/20\" )\nwith expansion:\n  \"80/80\" == \"60/20\"\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/speed_curve_editor_test.cpp:111: FAILED:\n  CHECK( curve.sent() == \"60/20\" )\nwith expansion:\n  \"80/80\" == \"60/20\"\n",
+      "head": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+      "body": "cd2d43d16c2a182987c316bf968e6f9067c8ac94"
+     }
+    },
+    {
+     "task": "T5.8",
+     "findings": [
+      "GRA-F303"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the sustain pedal holds the arp until it is released",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:532: FAILED:\n  CHECK( rig.starts.size() >= 7 )\nwith expansion:\n  0 >= 7\nwith messages:\n  pedal 1 and 0\n  in the 2 s after the key went up: \n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:537: FAILED:\n  CHECK( rig.starts.size() >= 3 )",
+      "head": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+      "body": "ce4c227832303c7975ffd46b77696ed280ce5921"
+     }
+    },
+    {
+     "task": "T5.9",
+     "findings": [
+      "GRA-F304"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: pitch bend, mod wheel and channel pressure reach the instrument behind it",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:859: FAILED:\n  CHECK( rig.sent == std::vector{Sent{.sample = at, .channel = 0, .controller = cc, .value = value}} )\nwith expansion:\n  {  } == { {?} }\nwith messages:\n  controller 129\n  value 0\n  sent on: \n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/midi_controllers_test.cpp:859: FAILED:",
+      "head": "54ec4f45aea84a0ec6a1a065b054462e83abeaea",
+      "body": "2e6a9410a099b2b0bd4ce5125125cf75a5f063ee"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }
