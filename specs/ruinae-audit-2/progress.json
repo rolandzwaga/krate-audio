@@ -421,7 +421,15 @@
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "e6bc5da0c9b6d42b20f0be450a3209b27307ac9d",
+    "done": [
+     "T1.8",
+     "T1.10",
+     "T1.13"
+    ],
+    "checked_with": "validator"
+   }
   }
  ]
 }
