@@ -807,6 +807,10 @@ public:
                     mixBuffer_[s] = mixBuffer_[s] * wet + distortionBuffer_[s] * dry;
                 }
             }
+        } else if (distortionType_ == RuinaeDistortionType::SpectralDistortion) {
+            // At mix 0 the stage rests, but its dry delay line runs on: the dry
+            // part must be there when the mix rises again (RUI-039).
+            delaySpectralDry(mixBuffer_.data(), nullptr, numSamples);
         }
 
         // Step 6-8: DC Blocker + TranceGate + VCA per sample.
@@ -956,6 +960,12 @@ public:
         // A voice whose envelope has ended must not come back to drain gain
         // left in the delay line by the other mode.
         if (mode != mixMode_ && !ampEnv_.isActive()) vcaGainDelayPending_ = 0;
+        // The morph filter did not run in the other mode: on a sounding voice
+        // it would play what it held then (RUI-040). noteOn() resets an idle one.
+        if (mode != mixMode_ && mode == MixMode::SpectralMorph && ampEnv_.isActive()) {
+            if (spectralMorph_) (*spectralMorph_).reset();
+            morphPad_.reset();
+        }
         mixMode_ = mode;
     }
 
@@ -1248,7 +1258,11 @@ public:
     /// 0.0 = fully dry (bypass), 1.0 = fully wet.
     void setDistortionMix(float mix) noexcept {
         if (detail::isNaN(mix) || detail::isInf(mix)) return;
-        distortionMix_ = std::clamp(mix, 0.0f, 1.0f);
+        const float newMix = std::clamp(mix, 0.0f, 1.0f);
+        // The stage did not run at mix 0: on a sounding voice it would play what
+        // it held then (RUI-039). noteOn() resets the stage of an idle voice.
+        if (distortionMix_ == 0.0f && newMix > 0.0f && isActive()) resetActiveDistortionStage();
+        distortionMix_ = newMix;
     }
 
     // =========================================================================
@@ -1978,8 +1992,18 @@ private:
         vcaGainDelayPending_ = 0;
     }
 
-    /// @brief Reset the currently active distortion.
+    /// @brief Reset the currently active distortion and its dry delay line.
     void resetActiveDistortion() noexcept {
+        resetActiveDistortionStage();
+        if (distortionType_ == RuinaeDistortionType::SpectralDistortion) {
+            std::fill(spectralDryDelay_.begin(), spectralDryDelay_.end(), 0.0f);
+            spectralDryPos_ = 0;
+        }
+    }
+
+    /// @brief Reset the currently active distortion, but not the delay line of
+    /// its dry part.
+    void resetActiveDistortionStage() noexcept {
         switch (distortionType_) {
             case RuinaeDistortionType::ChaosWaveshaper:
                 if (distChaos_) (*distChaos_).reset();
@@ -1987,8 +2011,6 @@ private:
             case RuinaeDistortionType::SpectralDistortion:
                 if (distSpectral_) (*distSpectral_).reset();
                 distPad_.reset();
-                std::fill(spectralDryDelay_.begin(), spectralDryDelay_.end(), 0.0f);
-                spectralDryPos_ = 0;
                 break;
             case RuinaeDistortionType::GranularDistortion:
                 if (distGranular_) (*distGranular_).reset();
