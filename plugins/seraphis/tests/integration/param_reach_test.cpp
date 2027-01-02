@@ -1301,13 +1301,28 @@ TEST_CASE("Seraphis_EveryParameter_ReachesDsp") {
         // "slope >= -0.5 dB frozen vs A DECAYING TAIL UNFROZEN" - which requires
         // the excitation to have stopped. Held, the unfrozen arm was still
         // GROWING at 4-5 s (+3.43 dB/s), so it compared the wrong way round.
+        // The note is held for 3 s, not an impulse: a Freeze that is on before any
+        // sound waits until the reverb was fed for 2 s (audit T1.17, SER-028).
         auto measure = [](bool frozen) {
             auto fx = makeRig();
-            renderImpulse(*fx,
-                          withPoints(impulseEnvelopePoints(),
-                                     {{.id = Seraphis::kAetherMixId, .normalized = 1.0},
-                                      {.id = Seraphis::kAetherFreezeId, .normalized = frozen ? 1.0 : 0.0}}),
-                          kTestNote, blocksFor(6.0));
+            const auto points =
+                withPoints(impulseEnvelopePoints(),
+                           {{.id = Seraphis::kAetherMixId, .normalized = 1.0},
+                            {.id = Seraphis::kAetherFreezeId, .normalized = frozen ? 1.0 : 0.0}});
+            const std::size_t noteOffBlock = blocksFor(3.0);
+            fx->renderBlocks(blocksFor(6.0), kBlockSamples,
+                             [&](std::size_t b, Krate::Test::EventList&, SeraphisTest::ParameterChanges& pc) {
+                                 if (b == 0) {
+                                     for (const ParamPoint& p : points) {
+                                         pc.addQueue(p.id).addTestPoint(0, p.normalized);
+                                     }
+                                     fx->pushEvent(Steinberg::Vst::Event::kNoteOnEvent,
+                                                   static_cast<Steinberg::int16>(kTestNote), 0.8f, 0);
+                                 } else if (b == noteOffBlock) {
+                                     fx->pushEvent(Steinberg::Vst::Event::kNoteOffEvent,
+                                                   static_cast<Steinberg::int16>(kTestNote), 0.0f, 0);
+                                 }
+                             });
             REQUIRE(fx->proc->applyAetherParamsCallCountForTest() >= 1u);
             const auto second = static_cast<std::size_t>(kSampleRate);
             // dB/s over the last 2 s, sign-flipped so "more negative" is decay.

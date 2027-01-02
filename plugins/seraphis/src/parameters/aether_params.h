@@ -89,7 +89,8 @@ struct AetherParams {
     std::atomic<float> tideDepth{static_cast<float>(kAetherTideDepthDefault)};
     std::atomic<float> width{static_cast<float>(kAetherWidthDefault)};
 
-    /// ID 1204. AE-routed; AetherReverb::setFreeze is a self-guarding latch.
+    /// ID 1204. AE-routed, but pushed by Processor::applyAetherFreeze(), which
+    /// waits until the reverb has been fed; setFreeze is a self-guarding latch.
     std::atomic<bool> freeze{kAetherFreezeDefault};
 };
 

@@ -111,10 +111,12 @@ inline void applyAetherTargets(Krate::DSP::AetherReverb& reverb,
     reverb.setDimensionalityTideDepth(t.dimensionalityTideDepth);  // :2328
 }
 
-/// @brief FR-049. Push the ten NON-macro reverb controls (spec C-6, route `AE`).
+/// @brief FR-049. Push nine of the ten NON-macro reverb controls (spec C-6, route
+/// `AE`). The tenth is Freeze (ID 1204): the Processor pushes it, because a stored
+/// Freeze has to wait until the reverb holds sound (Processor::applyAetherFreeze).
 ///
 /// A FREE FUNCTION for the same stated reason as applyAetherTargets (:93): the
-/// reverb has no getters for these ten controls, so this is the only surface a
+/// reverb has no getters for these nine controls, so this is the only surface a
 /// test can drive directly with non-neutral values.
 ///
 /// The eight MACRO-owned controls (IDs 1200, 1201, 1210, 1211, 1212, 1215, 1216,
@@ -127,20 +129,18 @@ inline void applyAetherTargets(Krate::DSP::AetherReverb& reverb,
 /// @par Real-Time Safety: noexcept and allocation-free. FOURTEEN of
 ///      AetherReverb's eighteen setters funnel through applyControl (a clamp
 ///      plus a smoother store, aether_reverb.h:2950-2958); of the four that do
-///      not, exactly TWO are reached here - setFreeze, a self-guarding latch
-///      (:2230-2237), and setModSmoothness, which loops drift_[j].setSmoothness
-///      over 8 channels (:2268-2273). The other two, setSizeBreathDepth (:2320)
-///      and setDimensionalityTideDepth (:2328), are MB-routed and belong to
-///      applyAetherTargets above (:101-102) - the two sets are disjoint, so the
-///      count here is two and not three. That is exactly why spec C-3 calls this
-///      ON CHANGE ONLY and not every slice.
+///      not, exactly ONE is reached here - setModSmoothness, which loops
+///      drift_[j].setSmoothness over 8 channels (:2268-2273). setFreeze is the
+///      Processor's, and the other two, setSizeBreathDepth (:2320) and
+///      setDimensionalityTideDepth (:2328), are MB-routed and belong to
+///      applyAetherTargets above (:101-102). That loop is exactly why spec C-3
+///      calls this ON CHANGE ONLY and not every slice.
 inline void applyAetherParams(Krate::DSP::AetherReverb& reverb,
                               const AetherParams& p) noexcept {
     constexpr auto kRelaxed = std::memory_order_relaxed;
 
     reverb.setDensity(p.density.load(kRelaxed));                      // :2211  ID 1202
     reverb.setDecaySeconds(p.decaySeconds.load(kRelaxed));            // :2214  ID 1203
-    reverb.setFreeze(p.freeze.load(kRelaxed));                        // :2230  ID 1204
     reverb.setDimensionality(p.dimensionality.load(kRelaxed));        // :2239  ID 1205
     reverb.setDamping(p.damping.load(kRelaxed));                      // :2244  ID 1206
     reverb.setPreDelayMs(p.preDelayMs.load(kRelaxed));                // :2247  ID 1207
