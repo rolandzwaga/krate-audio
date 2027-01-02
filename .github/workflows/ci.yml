@@ -1002,6 +1002,12 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -G Xcode -DUSE_CCACHE=ON -DSMTG_ENABLE_AUV2_BUILDS=ON -DSMTG_ENABLE_AUV3_BUILDS=ON -DSMTG_CODE_SIGN_IDENTITY_MAC="-" -DSMTG_DISABLE_CODE_SIGNING=ON
 
+      # The AUv3 wrapper this tree compiles gives a plug-in's MIDI output to the host (Gradus audit GRA-F201).
+      - name: AUv3 MIDI output check
+        run: |
+          node tools/check-auv3-midi-output.js --self-test
+          node tools/check-auv3-midi-output.js --build build
+
       # Build targets in two phases:
       # Phase 1: VST3 plugins, tests, and AUv3 targets (safe to parallelize)
       # Phase 2: AU v2 targets (built sequentially to avoid AudioUnitSDK

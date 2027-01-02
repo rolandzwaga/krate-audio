@@ -769,6 +769,106 @@ TEST_CASE("NoteSelector - MIDI note clamped to 127", "[note_selector_octave]") {
     }
 }
 
+// Gradus audit GRA-016: the octave the pattern was in stayed when the range no longer held it. The rest of the pass then
+// played outside the range (in Down below the held notes), and one key in UpDown / DownUp stayed there for ever.
+TEST_CASE("NoteSelector - lowering the octave range takes effect on the next note", "[note_selector_octave]") {
+    constexpr std::array<uint8_t, 4> kKeys = {36, 40, 43, 47};
+
+    struct ModeCase {
+        ArpMode mode;
+        const char* name;
+        int sequentialSteps;  // into the third octave pass
+    };
+    constexpr std::array<ModeCase, 7> kModes = {{{ArpMode::Up, "Up", 9},
+                                                 {ArpMode::Down, "Down", 9},
+                                                 {ArpMode::UpDown, "UpDown", 13},
+                                                 {ArpMode::DownUp, "DownUp", 13},
+                                                 {ArpMode::Converge, "Converge", 9},
+                                                 {ArpMode::Diverge, "Diverge", 9},
+                                                 {ArpMode::AsPlayed, "AsPlayed", 9}}};
+
+    SECTION("four held notes, every ordered mode") {
+        for (const auto& c : kModes) {
+            for (const auto octaveMode : {OctaveMode::Sequential, OctaveMode::Interleaved}) {
+                for (const int newRange : {1, 2}) {
+                    INFO(c.name << (octaveMode == OctaveMode::Sequential ? ", Sequential" : ", Interleaved")
+                                << ", range 4 to " << newRange);
+                    HeldNoteBuffer held;
+                    for (const uint8_t key : kKeys) held.noteOn(key, 100);
+                    NoteSelector selector;
+                    selector.setMode(c.mode);
+                    selector.setOctaveRange(4);
+                    selector.setOctaveMode(octaveMode);
+                    const int steps = octaveMode == OctaveMode::Sequential ? c.sequentialSteps : 2;
+                    for (int i = 0; i < steps; ++i) REQUIRE(selector.advance(held).count == 1);
+                    {
+                        NoteSelector unchanged = selector;  // the pattern is above the held notes now
+                        REQUIRE(unchanged.advance(held).notes[0] > kKeys.back());
+                    }
+
+                    selector.setOctaveRange(newRange);
+                    std::vector<int> played;
+                    bool allInRange = true;
+                    for (int i = 0; i < 12; ++i) {
+                        const auto result = selector.advance(held);
+                        REQUIRE(result.count == 1);
+                        const int note = result.notes[0];
+                        played.push_back(note);
+                        allInRange = allInRange && std::ranges::any_of(kKeys, [&](uint8_t key) {
+                            return note == key || (newRange == 2 && note == key + 12);
+                        });
+                    }
+                    CAPTURE(played);
+                    CHECK(allInRange);
+                }
+            }
+        }
+    }
+
+    SECTION("the position in the pattern stays") {
+        HeldNoteBuffer held;
+        for (const uint8_t key : kKeys) held.noteOn(key, 100);
+        NoteSelector selector;
+        selector.setMode(ArpMode::Up);
+        selector.setOctaveRange(4);
+        for (int i = 0; i < 9; ++i) REQUIRE(selector.advance(held).count == 1);  // the last one was key 1, two octaves up
+        selector.setOctaveRange(1);
+        std::vector<int> played;
+        for (int i = 0; i < 4; ++i) played.push_back(selector.advance(held).notes[0]);
+        CHECK(played == std::vector<int>{40, 43, 47, 36});
+    }
+
+    SECTION("low keys in Down") {
+        HeldNoteBuffer held;
+        for (const uint8_t key : {uint8_t{24}, uint8_t{28}, uint8_t{31}}) held.noteOn(key, 100);
+        NoteSelector selector;
+        selector.setMode(ArpMode::Down);
+        selector.setOctaveRange(4);
+        for (int i = 0; i < 9; ++i) REQUIRE(selector.advance(held).count == 1);  // the lowest octave is next
+        selector.setOctaveRange(1);
+        std::vector<int> played;
+        for (int i = 0; i < 6; ++i) played.push_back(selector.advance(held).notes[0]);
+        CHECK(played == std::vector<int>{31, 28, 24, 31, 28, 24});
+    }
+
+    SECTION("one key in UpDown and DownUp") {
+        for (const auto mode : {ArpMode::UpDown, ArpMode::DownUp}) {
+            INFO((mode == ArpMode::UpDown ? "UpDown" : "DownUp"));
+            HeldNoteBuffer held;
+            held.noteOn(60, 100);
+            NoteSelector selector;
+            selector.setMode(mode);
+            selector.setOctaveRange(3);
+            REQUIRE(selector.advance(held).notes[0] == 60);
+            REQUIRE(selector.advance(held).notes[0] == 72);
+            selector.setOctaveRange(1);
+            std::vector<int> played;
+            for (int i = 0; i < 20; ++i) played.push_back(selector.advance(held).notes[0]);
+            CHECK(played == std::vector<int>(20, 60));
+        }
+    }
+}
+
 // =============================================================================
 // NoteSelector Reset Tests (User Story 7 -- FR-025)
 // =============================================================================

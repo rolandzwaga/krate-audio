@@ -162,6 +162,62 @@ void buildOverflowSetup(Krate::Test::ParameterChanges& p)
     p.add(kArpNoteValueId, 1.0 / 29.0);
 }
 
+/// A host's event list with a limited room, as the SDK's own EventList: once it holds `capacity` events it refuses
+/// the next one (kResultFalse).
+class BoundedEventList final : public Krate::Test::EventList {
+public:
+    int capacity = 2048;
+    int refusedOns = 0;
+    int refusedOffs = 0;
+
+    tresult PLUGIN_API addEvent(Event& e) override
+    {
+        if (getEventCount() >= capacity) {
+            if (e.type == Event::kNoteOnEvent) ++refusedOns;
+            if (e.type == Event::kNoteOffEvent) ++refusedOffs;
+            return kResultFalse;
+        }
+        return Krate::Test::EventList::addEvent(e);
+    }
+};
+
+/// The Processor with such a host: what the host got, per pitch, in the order of its list.
+struct BoundedHost {
+    Driver d;
+    BoundedEventList host;
+    std::vector<Event> lastBlock;
+    std::array<int, 128> ons{};
+    std::array<int, 128> offs{};
+    std::array<bool, 128> sounding{};  // the last event the host got for this pitch was a NoteOn
+
+    BoundedHost() { d.data.outputEvents = &host; }
+
+    void run(int32 samples, IParameterChanges* params = nullptr)
+    {
+        host.clear();
+        lastBlock.clear();
+        d.data.numSamples = samples;
+        d.data.inputParameterChanges = params ? params : &d.noParams;
+        d.proc->process(d.data);
+        d.inEvents.clear();
+        d.ctx.projectTimeSamples += samples;
+        for (int32 i = 0; i < host.getEventCount(); ++i) {
+            Event e{};
+            if (host.getEvent(i, e) != kResultTrue) continue;
+            lastBlock.push_back(e);
+            if (e.type == Event::kNoteOnEvent) {
+                const auto p = static_cast<size_t>(e.noteOn.pitch);
+                ++ons[p];
+                sounding[p] = true;
+            } else if (e.type == Event::kNoteOffEvent) {
+                const auto p = static_cast<size_t>(e.noteOff.pitch);
+                ++offs[p];
+                sounding[p] = false;
+            }
+        }
+    }
+};
+
 }  // namespace
 
 TEST_CASE("GMF-006: 128-event cap never emits a phantom NoteOff",
@@ -223,6 +279,89 @@ TEST_CASE("GMF-006: 128-event cap never strands a tied note",
                       << " off=" << d.offCount[static_cast<size_t>(p)]
                       << " outstanding=" << d.balance[static_cast<size_t>(p)]);
         CHECK(d.balance[static_cast<size_t>(p)] == 0);
+    }
+}
+
+// Gradus audit GRA-F202: the AUv2 wrapper gives the plug-in room for 128 events per call. render() ignored the answer of
+// addEvent(), so a NoteOff beyond the room was lost for good: the arp and the echoes counted it as sent.
+TEST_CASE("Gradus: a NoteOff that the host's full event list refuses goes out in the next block",
+          "[gradus][processor][overflow][stuck]")
+{
+    using namespace Gradus;
+
+    SECTION("one held note, and a host without room at its NoteOff")
+    {
+        constexpr int32 kBlock = 512;
+        constexpr size_t kNote = 60;
+        BoundedHost h;
+        Krate::Test::ParameterChanges params;
+        params.add(kArpSourceModeId, 0.0);       // Live
+        params.add(kArpModeId, 0.0);             // Up
+        params.add(kArpTempoSyncId, 1.0);
+        params.add(kArpNoteValueId, 7.0 / 29.0); // 1/16
+        h.d.inEvents.addNoteOn(static_cast<int16>(kNote), 0.8f);
+        h.run(kBlock, &params);
+        for (int i = 0; i < 100 && h.ons[kNote] == 0; ++i) h.run(kBlock);
+        REQUIRE(h.ons[kNote] == 1);
+        REQUIRE(h.offs[kNote] == 0);
+
+        h.d.inEvents.addNoteOff(static_cast<int16>(kNote));
+        h.host.capacity = 0;
+        for (int i = 0; i < 100 && h.host.refusedOffs == 0; ++i) h.run(kBlock);
+        REQUIRE(h.host.refusedOffs == 1);
+        REQUIRE(h.host.refusedOns == 0);
+
+        h.host.capacity = 2048;
+        h.run(kBlock);
+        REQUIRE(h.lastBlock.size() == 1);
+        CHECK(h.lastBlock.front().type == Event::kNoteOffEvent);
+        CHECK(h.lastBlock.front().noteOff.pitch == static_cast<int16>(kNote));
+        CHECK(h.lastBlock.front().sampleOffset == 0);
+
+        // Once, and no second time.
+        for (int i = 0; i < 100; ++i) h.run(kBlock);
+        CHECK(h.ons[kNote] == 1);
+        CHECK(h.offs[kNote] == 1);
+    }
+
+    SECTION("a dense pattern in the room of the AUv2 wrapper")
+    {
+        constexpr int32 kBlock = 4096;
+        BoundedHost h;
+        h.host.capacity = 128;
+        Krate::Test::ParameterChanges params;
+        buildOverflowSetup(params);                       // Live, Chord, 1/64
+        params.add(kArpRatchetLaneLengthId, 0.0);         // 1 step
+        params.add(kArpRatchetLaneStep0Id, 1.0);          // ratchet 4
+        params.add(kArpPitchLaneLengthId, 7.0 / 31.0);    // 8 steps: -12, -9, ... +9
+        for (int step = 0; step < 8; ++step)
+            params.add(static_cast<ParamID>(kArpPitchLaneStep0Id + step), (24.0 - 12.0 + 3.0 * step) / 48.0);
+        params.add(kArpMidiDelayLaneLengthId, 0.0);       // 1 step
+        params.add(kArpMidiDelayActiveStep0Id, 1.0);
+        params.add(kArpMidiDelayTimeModeStep0Id, 1.0);    // synced
+        params.add(kArpMidiDelayTimeStep0Id, 7.0 / 29.0); // 1/16
+        params.add(kArpMidiDelayFeedbackStep0Id, 4.0 / 16.0);
+        params.add(kArpMidiDelayVelDecayStep0Id, 0.0);
+        params.add(kArpMidiDelayPitchShiftStep0Id, (24.0 + 7.0) / 48.0);
+
+        constexpr std::array<int16, 8> kKeys{48, 52, 55, 59, 62, 65, 69, 72};
+        for (const int16 key : kKeys) h.d.inEvents.addNoteOn(key, 0.8f);
+        h.run(kBlock, &params);
+        const auto blocksOf = [](double seconds) { return static_cast<int>(seconds * kSampleRate / kBlock); };
+        for (int i = 0; i < blocksOf(8.0); ++i) h.run(kBlock);
+        for (const int16 key : kKeys) h.d.inEvents.addNoteOff(key);
+        for (int i = 0; i < blocksOf(20.0); ++i) h.run(kBlock);
+
+        INFO("refused: " << h.host.refusedOns << " NoteOns, " << h.host.refusedOffs << " NoteOffs");
+        REQUIRE(h.host.refusedOns > 0);
+        REQUIRE(h.host.refusedOffs > 0);
+
+        std::vector<int> stillOn;
+        for (int p = 0; p < 128; ++p) {
+            if (h.sounding[static_cast<size_t>(p)]) stillOn.push_back(p);
+        }
+        CAPTURE(stillOn);
+        CHECK(stillOn.empty());
     }
 }
 

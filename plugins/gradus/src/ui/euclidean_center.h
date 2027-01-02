@@ -11,6 +11,8 @@
 #include "vstgui/lib/ccolor.h"
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <numbers>
 #include <vector>
 
@@ -22,6 +24,19 @@ public:
     void setHits(int hits) { hits_ = hits; }
     void setSteps(int steps) { steps_ = steps; }
     void setRotation(int rotation) { rotation_ = rotation; }
+
+    /// The hits the ring draws: bit i is set when step i is a hit.
+    [[nodiscard]] static std::uint32_t patternFor(int hits, int steps, int rotation)
+    {
+        const auto pattern = generateEuclidean(hits, steps);
+        std::uint32_t mask = 0;
+        for (int i = 0; i < steps; ++i) {
+            const int source = (rotation > 0 && rotation < steps) ? (i + rotation) % steps : i;
+            const auto index = static_cast<std::size_t>(source);
+            if (index < pattern.size() && pattern[index]) mask |= std::uint32_t{1} << i;
+        }
+        return mask;
+    }
 
     /// Draw the Euclidean dot ring centered at (cx, cy) with given radius.
     void draw(VSTGUI::CDrawContext* context,
