@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 2392
+      "line": 2411
     },
     {
       "name": "LaneRng",

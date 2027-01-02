@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A new delay type takes over after 5 s at most** — With a long synced time at a slow tempo the old one played on for up to 36 s.
 - **A harmonizer voice that comes back no longer plays old sound** — Raising a voice from -60 dB in Phase Vocoder mode began with up to 80 ms of sound from before it was muted, however long ago that was, and a click. A voice removed with Num Voices and added again did the same in every pitch mode, more quietly. Nor does a voice added while the harmonizer sounds click any more: with a Delay of its own it began with a loud one in Simple, Granular and Pitch Sync mode.
 - **Humanize with Slide steps leaves no arpeggiator note hanging** — A humanized Slide note can start up to 20 ms late. When you released the keys or stopped the host in that moment, the note before it sounded on, also on the MIDI output.
+- **Retrigger leaves no long arpeggiator note behind** — When a bar line (Retrigger Beat) or a new key (Retrigger Note) restarted the pattern just before a Tie or Slide step, the note held for that step sounded on for several steps. It now ends at the next step.
+- **The arpeggiator's Condition lane counts its loops right at every lane speed** — At any speed but 1x, First and the ratios such as 1:2 counted wrong: at 0.5x, First was over after a single step. Patterns that use them with another lane speed play other steps now.
 
 ## [1.3.2] - 2026-12-28
 

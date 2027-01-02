@@ -1775,6 +1775,24 @@ private:
         }
     }
 
+    /// @brief Release every tracked note without a scheduled NoteOff: one that is held for a Tie or Slide step.
+    void releaseNotesWithoutGate(int32_t offset, size_t position, std::span<ArpEvent> outputEvents, size_t& eventCount,
+                                 size_t maxEvents) noexcept {
+        size_t kept = 0;
+        for (size_t i = 0; i < currentArpNoteCount_; ++i) {
+            const uint8_t note = currentArpNotes_[i];
+            bool endsByItself = false;
+            for (size_t j = 0; j < pendingNoteOffCount_ && !endsByItself; ++j) {
+                endsByItself = pendingNoteOffs_[j].note == note;
+            }
+            // A note whose release the span cap stopped stays tracked
+            if (endsByItself || !releaseArpNote(note, offset, position, outputEvents, eventCount, maxEvents)) {
+                currentArpNotes_[kept++] = note;
+            }
+        }
+        currentArpNoteCount_ = kept;
+    }
+
     /// @brief Drop every NoteOn of `note` that is still deferred to `offset` (>= position) or later.
     void dropUnsoundedNoteOns(uint8_t note, int32_t offset, size_t position) noexcept {
         const auto at = static_cast<size_t>(std::max(offset, int32_t{0}));
@@ -2265,6 +2283,7 @@ private:
         pitchLane_.reset();
         modifierLane_.reset();   // 073-per-step-mods: reset modifier lane position
         tieActive_ = false;       // 073-per-step-mods: reset tie chain state
+        releaseHeldNotes_ = true;  // the Tie or Slide step they were held for may not come now (RUI-028)
         ratchetLane_.reset();              // 074-ratcheting: reset ratchet lane position
         ratchetSubStepsRemaining_ = 0;     // 074-ratcheting: clear sub-step state
         ratchetSubStepCounter_ = 0;
@@ -2403,6 +2422,8 @@ private:
     int accentVelocity_{30};        ///< Additive velocity boost for accented steps (0-127)
     float slideTimeMs_{60.0f};      ///< Portamento duration (0-500ms). Stored for API symmetry.
     bool tieActive_{false};         ///< True when in a tie chain. Cleared by resetLanes().
+    /// The lanes were put back to step 0: the next step that strikes ends the notes held for a Tie or Slide step.
+    bool releaseHeldNotes_{false};
     bool slideReleasesPrevious_{false}; ///< setSlideReleasesPrevious(); not cleared by reset() or prepare()
 
     // =========================================================================

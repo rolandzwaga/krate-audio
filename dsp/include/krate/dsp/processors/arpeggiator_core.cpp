@@ -82,15 +82,16 @@ void ArpeggiatorCore::seekLanesToStep(int64_t step) noexcept {
     seek(midiDelayLane_, 8);
     seek(seqNoteLane_, 9);
 
-    // fireStep() counts a condition cycle at every arp step that leaves the lane on step 0; at speed 1 that is
+    // fireStep() counts a condition cycle at every arp step in which the lane wraps; at speed 1 that is
     // step / length. Step 0 is in cycle 0, so the cycles before it are negative.
     const size_t length = conditionLane_.length();
     const auto countUpTo = [this, length](int64_t last) noexcept {
         int64_t count = 0;
+        uint64_t wraps = 0;
         for (int64_t k = 1; k <= last; ++k) {
             const LanePhase phase =
                 lanePhaseAfter(static_cast<uint64_t>(k), laneSpeedMultipliers_[5], laneSwingAmounts_[5]);
-            if (phase.advances % length == 0) ++count;
+            if (phase.advances / length != std::exchange(wraps, phase.advances / length)) ++count;
         }
         return count;
     };
@@ -750,7 +751,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // take (1+swing) ticks, odd advances take (1-swing) ticks, in whole
             // arp steps (laneAdvanceThreshold).
             // v1.5 Part 2: Length Jitter re-rolls pattern length on wrap.
+            // Returns whether the lane wrapped.
             auto advanceLaneBySpeed = [this](auto& lane, size_t laneIdx) {
+                bool wrapped = false;
                 float& accum = laneAccumulators_[laneIdx];
 
                 // Apply speed curve modulation: curve offsets the center speed.
@@ -801,6 +804,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         } else {
                             lane.advance();
                         }
+                        wrapped = wrapped || endsEarly || lane.currentStep() <= prevStep;
 
                         // On a wrap the jitter draws the length of the cycle that starts now
                         const int laneJitter = laneLengthJitters_[laneIdx];
@@ -825,13 +829,14 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                     threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
+                return wrapped;
             };
             advanceLaneBySpeed(velocityLane_,  0);
             advanceLaneBySpeed(gateLane_,      1);
             advanceLaneBySpeed(pitchLane_,     2);
             advanceLaneBySpeed(modifierLane_,  3);
             advanceLaneBySpeed(ratchetLane_,   4);
-            advanceLaneBySpeed(conditionLane_, 5);
+            const bool conditionLaneWrapped = advanceLaneBySpeed(conditionLane_, 5);
             advanceLaneBySpeed(chordLane_,     6);
             advanceLaneBySpeed(inversionLane_, 7);
             advanceLaneBySpeed(midiDelayLane_, 8);
@@ -861,12 +866,12 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             }
 
             // 076-conditional-trigs: detect loop count wrap (FR-011)
-            // After advance, if position wrapped back to 0, the lane completed one cycle.
-            // For length 1, this fires on every step (correct per FR-018).
+            // conditionLaneWrapped: the advance above completed a cycle of the lane (RUI-030: below speed 1 the
+            // lane stands on step 0 for several steps, above it a wrap can jump over step 0).
+            // For length 1, this fires on every step at speed 1 (correct per FR-018).
             // The actual loopCount_ increment is deferred to AFTER condition evaluation
             // so that the current step evaluates against the pre-increment loopCount_.
             // This ensures First (loopCount_ == 0) fires on the very first step.
-            const bool conditionLaneWrapped = (conditionLane_.currentStep() == 0);
 
             // --- 075-euclidean-timing: Euclidean gating check (FR-011, FR-012) ---
             // Evaluated AFTER all lane advances but BEFORE modifier evaluation.
@@ -1043,6 +1048,11 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 currentArpNoteCount_ = 0;
             }
             tieActive_ = false;
+            // A retrigger came before the Tie or Slide step that notes are held for: they end here, as a tie chain
+            // does. A Slide step slides from them (RUI-028).
+            if (std::exchange(releaseHeldNotes_, false) && (modifierFlags & kStepSlide) == 0) {
+                releaseNotesWithoutGate(sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
+            }
 
             // Slide evaluation (FR-015, FR-016, FR-017)
             // Determine if this is a slide step with a preceding sounding note
@@ -1684,6 +1694,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 const float speed = laneSpeedMultipliers_[laneIdx];
                 const float swing = laneSwingAmounts_[laneIdx];
                 uint8_t& counter = laneSwingCounters_[laneIdx];
+                bool wrapped = false;
 
                 accum += speed;
                 // Swing lengthens even-numbered sub-steps and shortens odd ones.
@@ -1691,16 +1702,18 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 while (accum + kLaneAdvanceTolerance >= threshold) {
                     accum = std::max(0.0f, accum - threshold);
+                    const size_t prevStep = lane.currentStep();
                     lane.advance();
+                    wrapped = wrapped || lane.currentStep() <= prevStep;
                     ++counter;
                     threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
+                return wrapped;
             };
             advanceLaneDefensive(modifierLane_,  3);
             advanceLaneDefensive(ratchetLane_,   4);
-            advanceLaneDefensive(conditionLane_, 5);
             // 076-conditional-trigs: check condition lane wrap for loopCount_ increment (FR-037)
-            if (conditionLane_.currentStep() == 0) {
+            if (advanceLaneDefensive(conditionLane_, 5)) {
                 ++loopCount_;
             }
             ratchetSubStepsRemaining_ = 0;   // 074-ratcheting: clear any pending sub-steps
