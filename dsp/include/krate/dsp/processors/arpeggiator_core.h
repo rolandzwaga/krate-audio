@@ -407,7 +407,9 @@ public:
     /// Spec 142 (T030e, FR-022): in Sequencer mode the Latch parameter is
     /// inert — the transposition root must revert on physical key release.
     /// We bypass the switch entirely and always remove the note.
-    /// A pitch that several keys hold (two MIDI channels) goes with the last of them (GRA-F301).
+    /// The note that goes is the one the key put there, not the key's own pitch: input quantize may have snapped it
+    /// (RUI-001). A note that several keys hold (two MIDI channels, two keys snapped to one pitch) goes with the last
+    /// of them (GRA-F301).
     void noteOff(uint8_t note) noexcept {
         if (physicalKeysHeld_ > 0) {
             --physicalKeysHeld_;
@@ -415,17 +417,16 @@ public:
         if (note < keyDownCount_.size() && keyDownCount_[note] > 0) {
             --keyDownCount_[note];
         }
-        const bool stillDown = note < keyDownCount_.size() && keyDownCount_[note] > 0;
 
         if (sourceMode_ == SourceMode::Sequencer) {
-            if (!stillDown) heldNotes_.noteOff(note);
+            dropNotesWithoutKey();
             return;
         }
 
         switch (latchMode_) {
             case LatchMode::Off:
                 // Remove from held buffer
-                if (!stillDown) heldNotes_.noteOff(note);
+                dropNotesWithoutKey();
                 // If buffer empty, signal that current arp note needs NoteOff
                 if (heldNotes_.empty()) {
                     needsDisableNoteOff_ = true;
@@ -1267,7 +1268,8 @@ private:
     // Internal Methods
     // =========================================================================
 
-    /// @brief Remove from heldNotes_ every note that no pressed key stands for (a latched note whose key is up).
+    /// @brief Remove from heldNotes_ every note that no pressed key stands for: its last key went up, now or
+    /// while it was latched.
     void dropNotesWithoutKey() noexcept {
         std::array<bool, 256> hasKey{};
         for (size_t key = 0; key < keyDownCount_.size(); ++key) {
