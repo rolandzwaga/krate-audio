@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -168,7 +169,7 @@ TEST_CASE("setActive(false) does not strand sounding arp notes",
           "[processor][gradus][lifecycle][F4]")
 {
     Harness h;
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
 
     // Long note value so a note is still sounding when we deactivate: 1/2 note
     // at 120 BPM is ~58k samples, far longer than the run below.
@@ -186,14 +187,14 @@ TEST_CASE("setActive(false) does not strand sounding arp notes",
     REQUIRE(soundingBeforeDeactivate > 0);
 
     // Host deactivates, then reactivates and resumes processing.
-    h.proc->setActive(false);
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->setActive(static_cast<TBool>(true));
     h.runBlock();
 
     INFO("outstanding after reactivation + one block: " << h.outstanding());
     REQUIRE(h.outstanding() == 0);
 
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     h.proc->terminate();
 }
 
@@ -209,7 +210,7 @@ TEST_CASE("GMF-001: setupProcessing between deactivate and reactivate does not s
     // setupProcessing, so echo NoteOffs still fired -- the two flush paths were
     // asymmetric and the arp NoteOns were stranded downstream.
     Harness h;
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
 
     Krate::Test::ParameterChanges setupParams;
     setupParams.add(kArpTempoSyncId, 1.0);
@@ -225,9 +226,9 @@ TEST_CASE("GMF-001: setupProcessing between deactivate and reactivate does not s
     INFO("outstanding note-ons at deactivate: " << soundingBeforeDeactivate);
     REQUIRE(soundingBeforeDeactivate > 0);
 
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     h.reconfigure(48000.0, 1024);
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
     h.runBlock();
 
     for (int p = 0; p < 128; ++p) {
@@ -235,7 +236,7 @@ TEST_CASE("GMF-001: setupProcessing between deactivate and reactivate does not s
         REQUIRE(h.offCount[p] >= h.onCount[p]);
     }
 
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     h.proc->terminate();
 }
 
@@ -243,7 +244,7 @@ TEST_CASE("setActive(false) does not strand pending MIDI-delay echoes",
           "[processor][gradus][lifecycle][midi-delay][F4]")
 {
     Harness h;
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
 
     // Echoes whose NoteOn has been emitted but whose NoteOff is still pending
     // are the other half of the obligation: midiDelay_.reset() used to discard
@@ -267,14 +268,14 @@ TEST_CASE("setActive(false) does not strand pending MIDI-delay echoes",
     INFO("outstanding note-ons at deactivate: " << soundingBeforeDeactivate);
     REQUIRE(soundingBeforeDeactivate > 0);
 
-    h.proc->setActive(false);
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->setActive(static_cast<TBool>(true));
     h.runBlock();
 
     INFO("outstanding after reactivation + one block: " << h.outstanding());
     REQUIRE(h.outstanding() == 0);
 
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     h.proc->terminate();
 }
 
@@ -341,13 +342,13 @@ TEST_CASE("BR-128: a key held across deactivation does not keep the arp running"
           "[processor][gradus][lifecycle][BR-128]")
 {
     Harness h;
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
     h.noteOn(60);  // never released
     h.runBlocks(8);
     REQUIRE(totalNoteOns(h) > 0);
 
-    h.proc->setActive(false);
-    h.proc->setActive(true);  // no setupProcessing in between
+    h.proc->setActive(static_cast<TBool>(false));
+    h.proc->setActive(static_cast<TBool>(true));  // no setupProcessing in between
     h.runBlock();
     INFO("outstanding after reactivation + one block: " << h.outstanding());
     REQUIRE(h.outstanding() == 0);
@@ -357,7 +358,7 @@ TEST_CASE("BR-128: a key held across deactivation does not keep the arp running"
     INFO("NoteOns emitted after the first block of the re-activation: " << totalNoteOns(h) - noteOnsBefore);
     CHECK(totalNoteOns(h) == noteOnsBefore);
 
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     h.proc->terminate();
 }
 
@@ -365,7 +366,7 @@ TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
           "[processor][gradus][lifecycle][BR-199]")
 {
     Harness live;
-    live.proc->setActive(true);
+    live.proc->setActive(static_cast<TBool>(true));
     Krate::Test::ParameterChanges params;
     params.add(kArpModeId, kRandomModeNorm);
     live.noteOn(60);
@@ -375,14 +376,14 @@ TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
     live.runBlocks(static_cast<int>(2.0 * kSampleRate) / kBlockSize);
     REQUIRE(totalNoteOns(live) > 8);
 
-    live.proc->setActive(false);
+    live.proc->setActive(static_cast<TBool>(false));
     live.reconfigure(96000.0, 64);
-    live.proc->setActive(true);
+    live.proc->setActive(static_cast<TBool>(true));
     const auto liveNoteOns = playRandomTriadAt96k(live);
 
     Harness fresh;
     fresh.reconfigure(96000.0, 64);
-    fresh.proc->setActive(true);
+    fresh.proc->setActive(static_cast<TBool>(true));
     const auto freshNoteOns = playRandomTriadAt96k(fresh);
 
     REQUIRE(freshNoteOns.size() > 8);
@@ -400,9 +401,9 @@ TEST_CASE("BR-199: re-setup at another rate plays the fresh random pattern",
                          : std::string()));
     CHECK(liveNoteOns == freshNoteOns);
 
-    live.proc->setActive(false);
+    live.proc->setActive(static_cast<TBool>(false));
     live.proc->terminate();
-    fresh.proc->setActive(false);
+    fresh.proc->setActive(static_cast<TBool>(false));
     fresh.proc->terminate();
 }
 
@@ -422,7 +423,7 @@ struct TimedEvent {
     bool operator==(const TimedEvent&) const = default;
 };
 
-enum class MoveKind { Reconfigure, Reactivate, SetStateAfterSetup };
+enum class MoveKind : std::uint8_t { Reconfigure, Reactivate, SetStateAfterSetup };
 
 struct Move {
     const char* name;
@@ -451,7 +452,9 @@ std::vector<TimedEvent> playGroove(Harness& h, double rate, int32 block, double 
     h.data.numSamples = block;
     h.ctx.projectTimeSamples = 0;
     std::vector<TimedEvent> events;
-    bool roll1 = false, release1 = false, roll2 = false;
+    bool roll1 = false;
+    bool release1 = false;
+    bool roll2 = false;
     const auto total = static_cast<int64>(seconds * rate);
     for (int64 clock = 0; clock < total; clock += block) {
         Krate::Test::ParameterChanges params;
@@ -496,7 +499,7 @@ std::vector<TimedEvent> playGroove(Harness& h, double rate, int32 block, double 
 
 void performMove(Harness& h, const Move& m)
 {
-    h.proc->setActive(false);
+    h.proc->setActive(static_cast<TBool>(false));
     IPtr<MemoryStream> state;
     if (m.kind == MoveKind::SetStateAfterSetup) {
         state = owned(new MemoryStream());
@@ -505,7 +508,7 @@ void performMove(Harness& h, const Move& m)
     }
     if (m.kind != MoveKind::Reactivate) h.reconfigure(m.toRate, m.toBlock);
     if (state) REQUIRE(h.proc->setState(state) == kResultOk);
-    h.proc->setActive(true);
+    h.proc->setActive(static_cast<TBool>(true));
 }
 
 constexpr double kGrooveFirstPlay = 2.2;
@@ -531,7 +534,7 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
             // live: played the scenario (two rolls) before the move, then plays it again with no roll.
             Harness live;
             live.reconfigure(m.fromRate, m.fromBlock);
-            live.proc->setActive(true);
+            live.proc->setActive(static_cast<TBool>(true));
             playGroove(live, m.fromRate, m.fromBlock, kGrooveFirstPlay, true, true);
             performMove(live, m);
             const auto liveEvents = playGroove(live, m.toRate, m.toBlock, kGrooveWindow, true, false);
@@ -539,7 +542,7 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
             // twin: the same two rolls (no notes held), the same move, the same second play.
             Harness twin;
             twin.reconfigure(m.fromRate, m.fromBlock);
-            twin.proc->setActive(true);
+            twin.proc->setActive(static_cast<TBool>(true));
             playGroove(twin, m.fromRate, m.fromBlock, kGrooveFirstPlay, false, true);
             performMove(twin, m);
             const auto twinEvents = playGroove(twin, m.toRate, m.toBlock, kGrooveWindow, true, false);
@@ -547,7 +550,7 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
             // fresh: configured directly at the target, never rolled.
             Harness fresh;
             fresh.reconfigure(m.toRate, m.toBlock);
-            fresh.proc->setActive(true);
+            fresh.proc->setActive(static_cast<TBool>(true));
             const auto freshEvents = playGroove(fresh, m.toRate, m.toBlock, kGrooveWindow, true, false);
 
             REQUIRE(liveEvents.size() > 4);
@@ -555,7 +558,7 @@ TEST_CASE("BR-199: a moved instance keeps the performed Dice overlay, a fresh on
             CHECK(liveEvents != freshEvents);
 
             for (Harness* h : {&live, &twin, &fresh}) {
-                h->proc->setActive(false);
+                h->proc->setActive(static_cast<TBool>(false));
                 h->proc->terminate();
             }
         }
