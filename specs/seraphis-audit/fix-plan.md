@@ -68,6 +68,12 @@ Tasks that stop for the user's ruling
 | T5.8 | before | The formants of Vowel and Choir move with the played note, so high notes lose the vowel. Accept this as the nature of a spectrum table, or add a formant envelope at fixed frequencies for these two spectra (a new feature)? | Accept it and describe it. | NOT the default: Add a formant envelope at fixed frequencies for Vowel and Choir (user, 2027-01-01) |
 | T5.9 | before | The audible threshold of Inharmonicity lies within the first percent of the knob. May the knob get a curved travel? Projects and presets keep their sound, but recorded automation of this parameter plays differently. | Curved travel. | Default accepted: Curved travel (user, 2027-01-01) |
 
+## Rulings made during the fixes
+
+- **Sample rate rows, all tasks** (user, 2027-01-02): a row against 44.1 kHz that a fix of this plan exposes may be listed in plugins/seraphis/tests/block_rate_baseline.txt, also for a scenario or preset without a listed rate row. Each row names its task, a row that no longer fails is removed, and the user gets the list after each batch. Rows about block sizes are never added and no bar changes.
+- **Seed table** (user, 2027-01-02): `kSeedValues` is picked again once per phase, after its last task that changes the sound, with the gate of 2.0 unchanged. Until then `Seraphis_Seed_IsDeterministicAndDistinct` may be red on the branch (1.36 with T1.1 and T1.11).
+- **Presets that come too close** (user, 2027-01-02): Motion/Wander Lamp or Pads/Cathedral Moss is authored again a little at the end of the phase, and the user sees what changed. Until then `Seraphis_PresetSweep_PresetsAreDistinct` may be red on the branch (0.0137 with T1.1 and T1.11, floor 0.02).
+
 ## Phase 1 — Critical and high defects
 
 Make pitch, level, envelopes, freeze and edited spectra of a played note right; high findings that correct a sound model itself are in phase 3, and the silent Entropy macro is in phase 4.
