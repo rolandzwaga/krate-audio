@@ -40,13 +40,13 @@ using namespace Steinberg::Vst;
 // Test Helpers
 // =============================================================================
 
-static constexpr int32 kBlockSize = 512;
+constexpr int32 kBlockSize = 512;
 
 // Parameter-change mocks consolidated into tests/test_helpers/vst_param_changes.h
 using EmptyParamChanges = Krate::Test::ParameterChanges;
 
 
-class MpeEventList : public IEventList {
+class MpeEventList final : public IEventList {
 public:
     tresult PLUGIN_API queryInterface(const TUID, void**) override { return kNoInterface; }
     uint32 PLUGIN_API addRef() override { return 1; }
@@ -122,7 +122,7 @@ struct TestProcessor {
     MpeTestProcessor proc;
     std::vector<float> outL = std::vector<float>(static_cast<size_t>(kBlockSize), 0.0f);
     std::vector<float> outR = std::vector<float>(static_cast<size_t>(kBlockSize), 0.0f);
-    float* channels[2];
+    float* channels[2]{};
     AudioBusBuffers bus{};
     EmptyParamChanges paramChanges;
     MpeEventList eventList;
@@ -152,11 +152,11 @@ struct TestProcessor {
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = kBlockSize;
         proc.setupProcessing(setup);
-        proc.setActive(true);
+        proc.setActive(static_cast<Steinberg::TBool>(true));
     }
 
     ~TestProcessor() {
-        proc.setActive(false);
+        proc.setActive(static_cast<Steinberg::TBool>(false));
         proc.terminate();
     }
 
@@ -649,7 +649,7 @@ struct StealRig {
             samples -= n;
         }
     }
-    void tuning(int32_t id, double value) {
+    void tuning(int32_t id, double value) const {
         engine->setNoteExpression(id, NoteExpressionTypeIDs::kTuningTypeID, value);
     }
     /// The pitch from 50 to 150 ms after now.
