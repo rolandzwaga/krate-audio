@@ -1989,6 +1989,26 @@ private:
         return cached.mean;
     }
 
+    /// @brief The timing deviation of the next humanized note, in [-1, 1]: a slow drift plus a smaller random part, both
+    /// from the step's one draw (GRA-069). Players drift: the deviations of neighbouring notes correlate by 0.2 to 0.8
+    /// (Datseris et al., Does it Swing?, 2019, arXiv 1904.03442, Table 1), over many notes (Sogorski, Geisel, Priesemann,
+    /// Correlated Microtiming Deviations in Jazz and Rock Music, 2017, arXiv 1710.05608). With these two amounts the late
+    /// notes correlate by about 0.6. What passes the range turns back at its end, so every deviation in it stays as
+    /// likely as with independent draws, and none piles up at the 20 ms.
+    /// @param draw Uniform in [-1, 1]. Either sign of it would do; with the minus the notes after an activation soon drift
+    /// late instead of staying on the grid.
+    [[nodiscard]] float nextHumanizeTiming(float draw) noexcept {
+        constexpr float kDriftStep = 0.5f;
+        constexpr float kRandomPart = 0.8f;
+        const auto turnBack = [](float x) noexcept {
+            if (x > 1.0f) return 2.0f - x;
+            return x < -1.0f ? -2.0f - x : x;
+        };
+        const float timing = turnBack(humanizeDrift_ - kRandomPart * draw);
+        humanizeDrift_ = turnBack(humanizeDrift_ - kDriftStep * draw);
+        return timing;
+    }
+
     /// @brief Fire a step: advance NoteSelector, emit NoteOn, schedule NoteOff.
     void fireStep(const BlockContext& ctx,
                           int32_t sampleOffset,
@@ -2150,8 +2170,8 @@ private:
         stepClock_.prepare(sampleRate_);
     }
 
-    /// @brief Every PRNG back at its construction seed, as on a fresh object. The Dice overlays, spice_, humanize_
-    /// and fillActive_ are left alone (R17 (b), FR-022).
+    /// @brief Every PRNG back at its construction seed and the Humanize drift at 0, as on a fresh object. The Dice
+    /// overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b), FR-022).
     void reseedRandomState() noexcept {
         selector_.reseed(kSelectorSeed);
         strumRandomState_ = kStrumSeed;
@@ -2159,6 +2179,7 @@ private:
         conditionRng_.seed(kConditionSeed);
         spiceDiceRng_.seed(kSpiceDiceSeed);
         humanizeRng_.seed(kHumanizeSeed);
+        humanizeDrift_ = 0.0f;
     }
 
     // =========================================================================
@@ -2396,6 +2417,7 @@ private:
     float humanize_{0.0f};                       ///< Humanize amount [0, 1]
     Xorshift32 spiceDiceRng_{kSpiceDiceSeed};             ///< PRNG for overlay generation
     Xorshift32 humanizeRng_{kHumanizeSeed};              ///< PRNG for per-step offsets
+    float humanizeDrift_{0.0f};                  ///< Slow part of the timing deviation [-1, 1] (nextHumanizeTiming)
 
     // =========================================================================
     // Configuration State

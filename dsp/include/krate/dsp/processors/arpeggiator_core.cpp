@@ -1284,7 +1284,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)
             // Always consume 3 PRNG values for deterministic advancement (FR-018)
-            const float timingRand = humanizeRng_.nextFloat();    // [-1, 1]
+            const float timingRand = nextHumanizeTiming(humanizeRng_.nextFloat());  // [-1, 1]
             const float velocityRand = humanizeRng_.nextFloat();  // [-1, 1]
             const float gateRand = humanizeRng_.nextFloat();      // [-1, 1]
 
