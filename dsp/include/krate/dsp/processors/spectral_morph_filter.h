@@ -41,6 +41,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <utility>
 #include <vector>
 
 
@@ -178,6 +179,9 @@ public:
         tiltSmoother_.configure(kSmoothingTimeMs, frameRate);
         tiltSmoother_.snapTo(spectralTilt_);
 
+        polarityKnown_ = false;
+        invertB_ = false;
+
         // Clear snapshot state
         hasSnapshot_ = false;
         captureRequested_ = false;
@@ -220,6 +224,9 @@ public:
         snapshotFramesAccumulated_ = 0;
         captureRequested_ = false;
         // Note: hasSnapshot_ and snapshotSpectrum_ preserved intentionally
+
+        polarityKnown_ = false;
+        invertB_ = false;
 
         morphSmoother_.reset();
         morphSmoother_.snapTo(morphAmount_);
@@ -538,6 +545,8 @@ private:
         const float morph = morphSmoother_.process();
         const float tilt = tiltSmoother_.process();
 
+        if (phaseSource_ == PhaseSource::Blend) alignPolarityOfB();
+
         // Step 1: Magnitude interpolation (FR-004)
         applyMagnitudeInterpolation(spectrumA_, spectrumB_, outputSpectrum_, morph);
 
@@ -615,6 +624,41 @@ private:
 
         hasSnapshot_ = true;
         captureRequested_ = false;
+    }
+
+    /// @brief Blend: give source B the polarity of source A if the two are in antiphase
+    ///
+    /// A saw and a square at the same pitch have opposite signs. Their blend passes through
+    /// zero on the way from one to the other, where its phase flips from one frame to the
+    /// next: the two frames cancel where they overlap, a dropout in the middle of a morph.
+    /// The polarity alone is not heard. It is settled once, in the first frame after a
+    /// reset in which both sources sound, so it never changes within a note.
+    void alignPolarityOfB() noexcept {
+        const std::size_t numBins = spectrumB_.numBins();
+        if (!polarityKnown_) {
+            const Complex* const a = std::as_const(spectrumA_).data();
+            const Complex* const b = std::as_const(spectrumB_).data();
+            double dot = 0.0;
+            double energyA = 0.0;
+            double energyB = 0.0;
+            for (std::size_t bin = 0; bin < numBins; ++bin) {
+                dot += static_cast<double>(a[bin].real * b[bin].real + a[bin].imag * b[bin].imag);
+                energyA += static_cast<double>(a[bin].real * a[bin].real + a[bin].imag * a[bin].imag);
+                energyB += static_cast<double>(b[bin].real * b[bin].real + b[bin].imag * b[bin].imag);
+            }
+            constexpr double kSilence = 1e-6;
+            if (energyA > kSilence && energyB > kSilence) {
+                polarityKnown_ = true;
+                invertB_ = dot < -0.5 * std::sqrt(energyA * energyB);
+            }
+        }
+        if (invertB_) {
+            Complex* const b = spectrumB_.data();
+            for (std::size_t bin = 0; bin < numBins; ++bin) {
+                b[bin].real = -b[bin].real;
+                b[bin].imag = -b[bin].imag;
+            }
+        }
     }
 
     /// @brief Apply magnitude interpolation between two spectra
@@ -807,6 +851,10 @@ private:
     // Parameter smoothing
     OnePoleSmoother morphSmoother_;
     OnePoleSmoother tiltSmoother_;
+
+    // alignPolarityOfB(): settled once after a reset
+    bool polarityKnown_ = false;
+    bool invertB_ = false;
 
     // Temp buffers for spectral shift
     std::vector<float> shiftedMagnitudes_;

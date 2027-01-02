@@ -3697,7 +3697,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/spectral_morph_filter.h",
-      "line": 68
+      "line": 69
     },
     {
       "name": "SpectralShapeRecipe",
