@@ -269,12 +269,12 @@ TEST_CASE("Audition: each note of a chord glides from the nearest note of the ch
         int heard = 0;
         double best = -1.0;
         std::string strengths;
-        for (const int start : starts) {
-            const double strength = strengthOfGlide(r, kStepMs, kSlideMs, start, after[i]);
-            strengths += "from " + std::to_string(start) + ": " + std::to_string(strength) + "  ";
+        for (const int note : starts) {
+            const double strength = strengthOfGlide(r, kStepMs, kSlideMs, note, after[i]);
+            strengths += "from " + std::to_string(note) + ": " + std::to_string(strength) + "  ";
             if (strength > best) {
                 best = strength;
-                heard = start;
+                heard = note;
             }
         }
         INFO("note " << after[i] << ": " << strengths);

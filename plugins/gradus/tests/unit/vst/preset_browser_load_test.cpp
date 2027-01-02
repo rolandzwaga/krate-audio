@@ -140,6 +140,7 @@ std::vector<char> stateBytes(Gradus::Processor& proc) {
 
 Steinberg::IPtr<Steinberg::MemoryStream> streamOf(const std::vector<char>& bytes) {
     auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): write() takes void* and only reads
     stream->write(const_cast<char*>(bytes.data()), static_cast<Steinberg::int32>(bytes.size()), nullptr);
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     return stream;
