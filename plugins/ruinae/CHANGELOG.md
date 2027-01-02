@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Square and Pulse waves of the Sync oscillator are as clean as its Sawtooth** — Only one of the two edges of each wave was smoothed, in all sync modes.
 - **The harmonizer's Phase Vocoder mode plays the interval you set** — Voices shifted down often sounded at a wrong pitch or hardly at all (A4 an octave down came out at 237 Hz instead of 220 Hz), and voices shifted up by a fifth or more lost up to 8 dB to a rough warble. Every interval is now in tune, clean and at full level. Patches that use this mode sound clearer.
 - **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
-- **Spectral Morph plays OSC B at the OSC B end of the pad** — With the oscillators at different pitches it gave a rough buzz there, with most of the energy away from OSC B's notes. Positions between the two are clean now as well, and the clicks that a Shift adds are much quieter; its metallic sound stays. Patches that use Spectral Morph with differently tuned oscillators change their sound, older ones included.
+- **Spectral Morph plays OSC B at the OSC B end of the pad** — With the oscillators at different pitches it gave a rough buzz there, with most of the energy away from OSC B's notes. Positions between the two are clean now as well, and the clicks that a Shift adds are much quieter; its metallic sound stays. A shifted sound is up to about 4 dB quieter than before (about 3 dB at +12 semitones). A single pure tone could always drop out at certain notes under a Shift; those notes are now other ones. Patches that use Spectral Morph with differently tuned oscillators change their sound, older ones included.
 
 ## [1.3.2] - 2026-12-28
 
