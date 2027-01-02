@@ -688,10 +688,10 @@ static std::vector<PresetDef> createAllPresets() {
             0.7f, 0.25f, 0.4f, 0.3f,  1.3f, 0.4f, 0.3f, 0.45f
         };
         setGateLane(p.state, 16, gate16);
-        // Pitch: bass movement with octave jumps
+        // Pitch, in scale degrees (5 = an octave): bass movement with octave jumps
         int32_t pitch16[] = {
-            0, 0, 3, 0,  -12, 0, 5, 0,
-            0, 3, 0, 7,  -12, 0, 0, 5
+            0, 0, 1, 0, -5, 0, 2, 0,
+            0, 1, 0, 3, -5, 0, 0, 2
         };
         setPitchLane(p.state, 16, pitch16);
         // Modifier: classic 303 slide+accent pattern
@@ -732,8 +732,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: very short stabs with one sustained
         float gate8[] = {0.3f, 0.2f, 0.35f, 0.15f, 0.3f, 0.2f, 1.2f, 0.25f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: octave jumps for aggression
-        int32_t pitch8[] = {0, 12, 0, -12, 0, 12, 0, 0};
+        // Pitch, in scale degrees (6 = an octave): octave jumps for aggression, on the accented steps
+        int32_t pitch8[] = {0, 0, 6, 0, -6, 0, 0, 6};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: accent on stabs, slide into sustained note
         int32_t mod8[] = {
@@ -769,8 +769,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: all long for slide effect
         float gate8[] = {1.4f, 1.3f, 1.5f, 1.2f, 1.4f, 1.3f, 1.5f, 0.6f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: minor pentatonic walk
-        int32_t pitch8[] = {0, 3, 5, 7, 10, 7, 5, 3};
+        // Pitch, in scale degrees: minor pentatonic walk
+        int32_t pitch8[] = {0, 1, 2, 3, 4, 3, 2, 1};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: nearly all slides, accent on last (break) note
         int32_t mod8[] = {
@@ -812,10 +812,10 @@ static std::vector<PresetDef> createAllPresets() {
             0.35f, 0.9f, 0.25f, 0.4f,  0.3f, 0.3f, 0.7f, 0.2f
         };
         setGateLane(p.state, 16, gate16);
-        // Pitch: bouncy intervals
+        // Pitch, in scale degrees (6 = an octave): bouncy intervals
         int32_t pitch16[] = {
-            0, 7, -5, 3,  12, -3, 5, 0,
-            7, -7, 3, 10, -5, 0, 12, -12
+            0, 4, -2, 1, 6, -1, 2, 0,
+            4, -4, 1, 5, -2, 0, 6, -6
         };
         setPitchLane(p.state, 16, pitch16);
         // Modifier: scattered slides and accents
@@ -859,8 +859,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: mostly short, long on tied notes
         float gate8[] = {0.6f, 0.3f, 1.4f, 0.3f, 0.5f, 0.3f, 1.3f, 0.25f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: repetitive octave root movement
-        int32_t pitch8[] = {0, 0, 0, -12, 0, 0, 0, 12};
+        // Pitch, in scale degrees (5 = an octave): repetitive octave root movement
+        int32_t pitch8[] = {0, 0, 0, -5, 0, 0, 0, 5};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: ties create connected phrases, accents on 1 and 5
         int32_t mod8[] = {
@@ -1128,8 +1128,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Velocity lane length=5
         float vel5[] = {0.9f, 0.5f, 0.7f, 0.6f, 1.0f};
         setVelocityLane(p.state, 5, vel5);
-        // Pitch lane length=11
-        int32_t pitch11[] = {0, 2, 5, 7, 3, -2, 0, 5, 7, 10, 12};
+        // Pitch lane length=11, in scale degrees
+        int32_t pitch11[] = {0, 1, 3, 4, 2, -1, 0, 3, 4, 6, 7};
         setPitchLane(p.state, 11, pitch11);
         // Gate lane length=7
         float gate7[] = {1.0f, 0.6f, 0.8f, 1.2f, 0.5f, 0.9f, 0.7f};
@@ -1250,8 +1250,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate lane length=7
         float gate7[] = {0.9f, 0.5f, 1.2f, 0.4f, 0.8f, 1.1f, 0.6f};
         setGateLane(p.state, 7, gate7);
-        // Pitch lane length=11: harmonic minor exploration
-        int32_t pitch11[] = {0, 3, 5, 7, 8, 11, 12, 8, 7, 5, 3};
+        // Pitch lane length=11, in scale degrees: harmonic minor exploration
+        int32_t pitch11[] = {0, 2, 3, 4, 5, 6, 7, 5, 4, 3, 2};
         setPitchLane(p.state, 11, pitch11);
         // Ratchet lane length=5: asymmetric
         int32_t ratch5[] = {1, 1, 2, 1, 3};
@@ -1304,8 +1304,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: variation
         float gate8[] = {0.8f, 0.5f, 1.1f, 0.6f, 0.9f, 0.4f, 1.0f, 0.7f};
         setGateLane(p.state, 8, gate8);
-        // Pitch: pentatonic intervals
-        int32_t pitch5[] = {0, 2, 4, 7, 9};
+        // Pitch, in scale degrees: pentatonic intervals
+        int32_t pitch5[] = {0, 1, 2, 3, 4};
         setPitchLane(p.state, 5, pitch5);
         // Ratchet: occasional bursts
         int32_t ratch4[] = {1, 1, 2, 1};
@@ -1354,8 +1354,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: wide range
         float gate7[] = {0.3f, 1.5f, 0.4f, 0.8f, 1.2f, 0.25f, 0.9f};
         setGateLane(p.state, 7, gate7);
-        // Pitch: wide intervals
-        int32_t pitch8[] = {0, 6, -6, 12, -12, 4, 8, -4};
+        // Pitch, in scale degrees (6 = an octave): wide intervals
+        int32_t pitch8[] = {0, 3, -3, 6, -6, 2, 4, -2};
         setPitchLane(p.state, 8, pitch8);
         // Ratchet: chaotic subdivisions
         int32_t ratch5[] = {1, 3, 1, 2, 4};
@@ -1387,8 +1387,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: long and flowing
         float gate5[] = {1.3f, 1.1f, 1.5f, 0.9f, 1.2f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: lydian intervals
-        int32_t pitch7[] = {0, 4, 7, 11, 7, 4, 2};
+        // Pitch, in scale degrees: lydian intervals
+        int32_t pitch7[] = {0, 2, 4, 6, 4, 2, 1};
         setPitchLane(p.state, 7, pitch7);
         // Condition: very light probability
         int32_t cond4[] = {kCondAlways, kCondAlways, kCondProb90, kCondAlways};
@@ -1437,8 +1437,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: mixed lengths
         float gate5[] = {0.5f, 1.2f, 0.3f, 0.8f, 1.5f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: melodic minor intervals
-        int32_t pitch8[] = {0, 2, 3, 7, 9, 11, 7, 3};
+        // Pitch, in scale degrees: melodic minor intervals
+        int32_t pitch8[] = {0, 1, 2, 4, 5, 6, 4, 2};
         setPitchLane(p.state, 8, pitch8);
         // Ratchet: chaotic
         int32_t ratch3[] = {1, 2, 3};
@@ -1486,8 +1486,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: extremes
         float gate7[] = {0.2f, 1.8f, 0.15f, 0.5f, 1.5f, 0.25f, 1.0f};
         setGateLane(p.state, 7, gate7);
-        // Pitch: wide leaps
-        int32_t pitch11[] = {0, -12, 7, 15, -7, 3, 12, -5, 10, -10, 24};
+        // Pitch, in scale degrees (8 = an octave): wide leaps
+        int32_t pitch11[] = {0, -8, 4, 10, -5, 2, 8, -4, 6, -7, 16};
         setPitchLane(p.state, 11, pitch11);
         // Ratchet: wild
         int32_t ratch7[] = {1, 4, 1, 2, 3, 1, 4};
@@ -1723,8 +1723,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Ratchet: triplets on main beat for impact
         int32_t ratch4[] = {3, 1, 1, 1};
         setRatchetLane(p.state, 4, ratch4);
-        // Pitch: drops with fills ascending
-        int32_t pitch8[] = {0, 3, 5, 7, 0, 5, 7, 12};
+        // Pitch, in scale degrees (5 = an octave): drops with fills ascending
+        int32_t pitch8[] = {0, 1, 2, 3, 0, 2, 3, 5};
         setPitchLane(p.state, 8, pitch8);
         // Modifier: accents on main, slides on fills
         int32_t mod8[] = {
@@ -2025,8 +2025,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=7
         float gate7[] = {1.1f, 0.5f, 0.8f, 1.3f, 0.4f, 0.9f, 0.6f};
         setGateLane(p.state, 7, gate7);
-        // Pitch length=13
-        int32_t pitch13[] = {0, 3, 7, 8, 0, -4, 3, 7, 11, 12, 8, 3, 0};
+        // Pitch length=13, in scale degrees
+        int32_t pitch13[] = {0, 2, 4, 5, 0, -2, 2, 4, 6, 7, 5, 2, 0};
         setPitchLane(p.state, 13, pitch13);
         // Ratchet length=5
         int32_t ratch5[] = {1, 2, 1, 1, 3};
@@ -2072,9 +2072,10 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate: extremes (length=5)
         float gate5[] = {0.3f, 1.4f, 0.2f, 0.8f, 1.6f};
         setGateLane(p.state, 5, gate5);
-        // Pitch: angular intervals (length=11)
-        int32_t pitch11[] = {0, -6, 3, 9, -3, 6, -9, 12, -12, 1, 5};
-        setPitchLane(p.state, 11, pitch11);
+        // Pitch, in scale degrees (8 = an octave): angular intervals (length=10, so that it shifts against the
+        // 11 Euclidean steps and every pitch step sounds)
+        int32_t pitch10[] = {0, -4, 2, 6, -2, 4, -6, 8, -8, 1};
+        setPitchLane(p.state, 10, pitch10);
         // Ratchet: wild (length=7)
         int32_t ratch7[] = {1, 3, 1, 2, 4, 1, 2};
         setRatchetLane(p.state, 7, ratch7);
@@ -2125,8 +2126,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=4
         float gate4[] = {0.8f, 1.3f, 0.5f, 1.0f};
         setGateLane(p.state, 4, gate4);
-        // Pitch length=5
-        int32_t pitch5[] = {0, 3, 7, 11, -2};
+        // Pitch length=5, in scale degrees
+        int32_t pitch5[] = {0, 2, 4, 6, -1};
         setPitchLane(p.state, 5, pitch5);
         // Modifier length=7
         int32_t mod7[] = {
@@ -2246,8 +2247,8 @@ static std::vector<PresetDef> createAllPresets() {
         // Gate length=5
         float gate5[] = {0.5f, 1.3f, 0.3f, 0.9f, 1.5f};
         setGateLane(p.state, 5, gate5);
-        // Pitch length=11: Phrygian intervals
-        int32_t pitch11[] = {0, 1, 3, 5, 7, 8, 10, 12, 8, 5, 1};
+        // Pitch length=11, in scale degrees: Phrygian intervals
+        int32_t pitch11[] = {0, 1, 2, 3, 4, 5, 6, 7, 5, 3, 1};
         setPitchLane(p.state, 11, pitch11);
         // Modifier length=9: every flag combination
         int32_t mod9[] = {
@@ -2439,7 +2440,8 @@ static std::vector<PresetDef> createAllPresets() {
         };
         setGateLane(p.state, 16, gate16);
 
-        int32_t pitch12[] = {0, 0, 5, 7, 12, 7, 5, 0, -5, 0, 5, 0};
+        // Pitch, in scale degrees (7 = an octave)
+        int32_t pitch12[] = {0, 0, 3, 4, 7, 4, 3, 0, -3, 0, 3, 0};
         setPitchLane(p.state, 12, pitch12);
 
         setScale(p.state, kScaleMixolydian, kRootD);
@@ -2523,9 +2525,10 @@ static std::vector<PresetDef> createAllPresets() {
         // ...clamp to bass register: C1-C3 (MIDI 24-48)
         setNoteRange(p.state, 24, 48, kRangeWrap);
 
-        // Pitch lane adds variation that would escape the register without wrap
+        // Pitch lane, in scale degrees (7 = an octave), adds variation that would escape the register without wrap
         int32_t pitch16[] = {
-            0, 12, 0, 7, 0, 12, -12, 7, 0, 12, 0, 7, -5, 12, 0, 7
+            0, 7, 0, 4, 0, 7, -7, 4,
+            0, 7, 0, 4, -3, 7, 0, 4
         };
         setPitchLane(p.state, 16, pitch16);
 

@@ -88,6 +88,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arp Operating Mode and Arp MIDI Out are no longer shown in the host** — Gradus always runs the arp and always sends its notes, so neither had an effect. Saved projects load as before.
 - **Eight factory presets sound as they were written** — The file generator left three things out. Breathing Pulse, Accelerando Rush, Polymetric Drift, Meditative Loops and Octave Rain had flat speed curves and now have their sine, triangle and saw shapes. Jazz Improv and Meditative Loops played the uniform Markov table and now use Jazz and Minimal. Bass Register Lock was in E Mixolydian and is in E Phrygian, Evolving Haze was in D Lydian and is in D Mixolydian. Projects that already use one of them keep their saved settings.
 - **MIDI Delay steps you turn on in a factory preset play at full length** — In 55 presets the unused delay steps held a gate scale of 0.47x instead of 1.0x. Nothing changes until you turn such a step on.
+- **19 factory presets play the pitches they were written for** — Their pitch lanes held semitones, but with a scale a pitch step counts scale degrees, so an octave jump moved 1.5 to 2.4 octaves and a walk through the scale became a series of leaps. They now hold degrees: all five Acid presets, 5x11 Hypnosis, Prime Cascade, Spice Evolver, Chaos Garden, Random Walk Drift, Probability Machine, Cosmic Entropy, Build and Drop, Polyrhythmic Cathedral, Chaos Matrix, Metamorphosis, Kitchen Sink, Evolving Haze and Bass Register Lock. They sound different. Projects that already use one of them keep their saved settings.
+- **The octave jumps of Acid Stab are on its accented steps** — They sat on the ghost steps, under 9 ms long and barely heard.
+- **Chaos Matrix plays its whole pitch lane** — Six of the eleven pitch steps always fell on a Euclidean rest. The lane now has ten steps and shifts against the eleven Euclidean steps.
 
 ## [1.12.2] - 2026-12-28
 
