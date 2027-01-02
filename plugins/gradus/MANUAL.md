@@ -66,7 +66,16 @@ The second control row holds timing and generative controls:
 - **Euclidean** — Toggle Euclidean rhythm generation on/off
 - **Hits** — Number of active hits in the Euclidean pattern (0-32)
 - **Steps** — Total steps in the Euclidean pattern (2-32)
-- **Rotation** — Rotational offset of the Euclidean pattern (0-31)
+- **Rotation** — Rotational offset of the Euclidean pattern (0-31). Each step of Rotation moves every hit one step earlier; a hit that passes the first step comes back at the end.
+
+At Rotation 0 the pattern starts with a hit and has its longer gaps first, so some well-known rhythms need a Rotation to start where they are usually written:
+
+| Rhythm | Hits | Steps | Rotation | Pattern |
+|--------|------|-------|----------|---------|
+| Tresillo | 3 | 8 | 0 | `x..x..x.` |
+| Cinquillo | 5 | 8 | 2 | `x.xx.xx.` |
+| Bossa nova | 5 | 16 | 4 | `x..x..x..x..x...` |
+| West African bell | 7 | 12 | 4 | `x.xx.x.xx.x.` |
 
 ### Generative
 - **Spice** — Blend amount for random pattern variations (0-100%)

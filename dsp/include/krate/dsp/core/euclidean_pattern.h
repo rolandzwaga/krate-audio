@@ -4,10 +4,17 @@
 // Implements the Bjorklund/Euclidean rhythm algorithm for Pattern Freeze Mode.
 //
 // The Euclidean algorithm distributes k pulses among n steps as evenly as
-// possible, producing rhythmic patterns found in traditional music worldwide:
-// - E(3,8) = Tresillo (Cuban/Afro-Cuban)
-// - E(5,8) = Cinquillo
-// - E(5,12) = West African bell pattern
+// possible, producing rhythmic patterns found in traditional music worldwide.
+// Written with the rotation that gives the published start:
+// - E(3,8), rotation 0 = Tresillo (Cuban/Afro-Cuban), x..x..x.
+// - E(5,8), rotation 2 = Cinquillo, x.xx.xx.
+// - E(5,16), rotation 4 = Bossa nova, x..x..x..x..x...
+// - E(7,12), rotation 4 = West African bell pattern, x.xx.x.xx.x.
+//
+// Rotation r moves every hit r steps earlier. Rotation 0 starts with a hit and
+// puts the long gaps first, so for 24 of the 40 rhythms listed by Demaine et al.
+// (The Distance Geometry of Music, arXiv:0705.4085, section 2.4) it starts on
+// another hit than the published pattern; the cycle is the same for all 40.
 //
 // Uses the accumulator method from Paul Batchelor's sndkit for simplicity
 // and real-time safety (no allocation, O(n) generation, O(1) lookup).

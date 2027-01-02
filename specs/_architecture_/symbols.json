@@ -1041,7 +1041,7 @@
       "scope": "Krate::DSP",
       "layer": "core",
       "header": "dsp/include/krate/dsp/core/euclidean_pattern.h",
-      "line": 53
+      "line": 60
     },
     {
       "name": "Evaluation",
