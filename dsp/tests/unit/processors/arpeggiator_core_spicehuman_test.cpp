@@ -2769,4 +2769,208 @@ TEST_CASE("ArpeggiatorCore: a humanized ratchet before a Tie or Slide keeps its 
     }, false);
 }
 
+// =============================================================================
+// Humanize drifts like a player (Gradus audit T3.5: GRA-069)
+// =============================================================================
+
+TEST_CASE("ArpeggiatorCore: Humanize lets neighbouring notes drift together",
+          "[processors][arpeggiator_core][humanize]") {
+    // Players drift: the deviations of neighbouring notes are alike, their correlation is mostly 0.2 to 0.8 (Datseris
+    // et al., Does it Swing?, 2019, arXiv 1904.03442, Table 1). Independent deviations read 0.
+    constexpr size_t kSteps = 8000;
+    constexpr int32_t kRange = 960;  // 20 ms at 48 kHz
+    const auto [noteValue, stepSamples] =
+        GENERATE(std::pair{NoteValue::Sixteenth, 6000}, std::pair{NoteValue::Eighth, 12000});
+    INFO("step of " << stepSamples << " samples");
+
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 500);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(noteValue, NoteModifier::None);
+    arp.setHumanize(1.0f);
+
+    /// From the activation reset on: each step's NoteOn.
+    const auto play = [&]() {
+        arp.prepare(48000.0, 500);
+        arp.noteOn(60, 100);
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        auto noteOns = filterNoteOns(collectEvents(arp, ctx, (kSteps + 1) * static_cast<size_t>(stepSamples) / 500));
+        REQUIRE(noteOns.size() >= kSteps);
+        noteOns.resize(kSteps);
+        return noteOns;
+    };
+    const auto lateness = [&](const std::vector<ArpEvent>& noteOns) {
+        std::vector<int32_t> late;
+        for (size_t k = 0; k < noteOns.size(); ++k) {
+            late.push_back(noteOns[k].sampleOffset - static_cast<int32_t>(k) * stepSamples);
+        }
+        return late;
+    };
+    const auto noteOns = play();
+    const auto late = lateness(noteOns);
+
+    double mean = 0.0;
+    for (const int32_t d : late) mean += static_cast<double>(d);
+    mean /= static_cast<double>(kSteps);
+    double variance = 0.0;
+    double covariance = 0.0;
+    for (size_t k = 0; k < kSteps; ++k) {
+        const double here = static_cast<double>(late[k]) - mean;
+        variance += here * here;
+        if (k > 0) covariance += here * (static_cast<double>(late[k - 1]) - mean);
+    }
+    REQUIRE(variance > 0.0);
+    const double neighbours = covariance / variance;
+    INFO("mean delay " << mean / 48.0 << " ms, correlation of neighbouring notes " << neighbours);
+    CHECK(neighbours >= 0.2);
+    CHECK(neighbours <= 0.8);
+
+    // The range of 20 ms stays, and no note is early (R11 (a))
+    const auto [earliest, latest] = std::minmax_element(late.begin(), late.end());
+    CHECK(*earliest >= 0);
+    CHECK(*latest <= kRange);
+    CHECK(*latest > kRange * 3 / 4);
+
+    // Velocity humanize stays as it is: the second of the three draws of each step, 15 at most
+    Xorshift32 rng(48271);
+    size_t otherVelocities = 0;
+    for (const auto& on : noteOns) {
+        (void)rng.nextFloat();
+        const int expected = 100 + static_cast<int>(rng.nextFloat() * 15.0f);
+        (void)rng.nextFloat();
+        if (std::abs(static_cast<int>(on.velocity) - expected) > 1) ++otherVelocities;
+    }
+    CHECK(otherVelocities == 0);
+
+    // An activation starts the drift again too
+    CHECK(lateness(play()) == late);
+}
+
+// =============================================================================
+// Spice before the first Dice (Gradus audit T3.9: GRA-073)
+// =============================================================================
+
+TEST_CASE("ArpeggiatorCore: Spice varies the pattern before the first Dice",
+          "[processors][arpeggiator_core][spice_dice]") {
+    constexpr size_t kSteps = 16;
+    constexpr size_t kStepSamples = 12000;  // 1/8 at 120 BPM and 48 kHz
+    constexpr int kVelocity = 40;           // what the lanes ask for on every step: velocity 0.4 of 100,
+    constexpr int kGateSamples = 3000;      // gate 0.5 of the 50 % gate length, one hit
+
+    struct Step {
+        int velocity = 0;       ///< of the first hit, 0 = the step is silent
+        int hits = 0;
+        int soundingSamples = 0;  ///< of all hits together
+        bool operator==(const Step&) const = default;
+    };
+    struct Run {
+        float spice = 0.0f;
+        int dice = 0;               ///< presses of Dice before the notes
+        bool reactivated = false;   ///< a new activation after them
+        size_t conditionLength = kSteps;
+    };
+    const auto play = [](const Run& run) {
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        arp.setGateLength(50.0f);
+        arp.velocityLane().setLength(kSteps);
+        arp.gateLane().setLength(kSteps);
+        arp.ratchetLane().setLength(kSteps);
+        arp.conditionLane().setLength(run.conditionLength);  // its steps are Always, the default
+        for (size_t i = 0; i < kSteps; ++i) {
+            arp.velocityLane().setStep(i, 0.4f);
+            arp.gateLane().setStep(i, 0.5f);
+            arp.ratchetLane().setStep(i, uint8_t{1});
+        }
+        arp.setSpice(run.spice);
+        for (int i = 0; i < run.dice; ++i) arp.triggerDice();
+        if (run.reactivated) arp.prepare(48000.0, 500);
+        arp.noteOn(60, 100);
+
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        std::array<Step, kSteps> steps{};
+        int32_t onAt = 0;
+        size_t step = 0;
+        for (const auto& e : sortedByOffset(collectEvents(arp, ctx, kSteps * kStepSamples / 500))) {
+            if (e.type == ArpEvent::Type::NoteOn) {
+                onAt = e.sampleOffset;
+                step = std::min(static_cast<size_t>(onAt) / kStepSamples, kSteps - 1);
+                if (steps[step].hits++ == 0) steps[step].velocity = e.velocity;
+            } else if (e.type == ArpEvent::Type::NoteOff) {
+                steps[step].soundingSamples += e.sampleOffset - onAt;
+            }
+        }
+        return steps;
+    };
+    const auto listed = [](const std::array<Step, kSteps>& steps) {
+        std::string s;
+        for (const Step& step : steps) {
+            s += std::to_string(step.velocity) + "/" + std::to_string(step.soundingSamples) + "/" +
+                 std::to_string(step.hits) + " ";
+        }
+        return s;
+    };
+
+    // Below 50 % Spice leaves the conditions alone, so every step plays.
+    constexpr float kSpice = 0.45f;
+    const auto spiced = play({.spice = kSpice});
+    {
+        INFO("velocity/sounding samples/hits of each step: " << listed(spiced));
+        std::vector<int> velocities;
+        for (const Step& step : spiced) velocities.push_back(step.velocity);
+        std::sort(velocities.begin(), velocities.end());
+        REQUIRE(velocities.front() > 0);
+        const auto distinct = std::unique(velocities.begin(), velocities.end()) - velocities.begin();
+        CHECK(distinct >= static_cast<std::ptrdiff_t>(kSteps / 2));
+        CHECK(std::ranges::any_of(spiced, [](const Step& step) { return step.velocity < kVelocity; }));
+        CHECK(std::ranges::any_of(spiced, [](const Step& step) { return step.velocity > kVelocity; }));
+        CHECK(std::ranges::any_of(spiced, [](const Step& step) { return step.soundingSamples < kGateSamples - 100; }));
+        CHECK(std::ranges::any_of(spiced, [](const Step& step) { return step.soundingSamples > kGateSamples + 100; }));
+        CHECK(std::ranges::any_of(spiced, [](const Step& step) { return step.hits > 1; }));
+    }
+
+    // From 50 % on it takes the conditions too: not every step plays any more.
+    {
+        const auto full = play({.spice = 1.0f});
+        INFO("at 100 %: " << listed(full));
+        CHECK(std::ranges::any_of(full, [](const Step& step) { return step.hits == 0; }));
+        CHECK(std::ranges::any_of(full, [](const Step& step) { return step.hits > 0; }));
+    }
+    // But it silences no pattern: a short condition lane, 1 step by default, plays only the first conditions again and
+    // again, and goes on playing.
+    for (const size_t length : {size_t{1}, size_t{2}, size_t{3}, size_t{4}}) {
+        const auto full = play({.spice = 1.0f, .conditionLength = length});
+        INFO("at 100 %, condition lane of " << length << ": " << listed(full));
+        CHECK(std::any_of(full.begin() + kSteps / 2, full.end(), [](const Step& step) { return step.hits > 0; }));
+    }
+
+    // The starting pattern is fixed: the same in every instance and after every activation.
+    CHECK(play({.spice = kSpice}) == spiced);
+    CHECK(play({.spice = kSpice, .reactivated = true}) == spiced);
+
+    // The first press of Dice is heard, and its roll survives an activation (R17 (b)).
+    const auto diced = play({.spice = kSpice, .dice = 1});
+    CHECK(diced != spiced);
+    CHECK(play({.spice = kSpice, .dice = 1, .reactivated = true}) == diced);
+
+    // Without Spice the lanes play as they stand.
+    const auto plain = play({});
+    INFO("without Spice: " << listed(plain));
+    CHECK(std::ranges::all_of(plain, [](const Step& step) {
+        return step.velocity == kVelocity && step.hits == 1 && std::abs(step.soundingSamples - kGateSamples) <= 1;
+    }));
+}
+
 }} // namespace KRATE_UNITY_ID

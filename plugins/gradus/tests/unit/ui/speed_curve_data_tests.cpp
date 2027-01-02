@@ -313,4 +313,69 @@ TEST_CASE("Speed curve presets bake to reasonable values", "[speed-curve]") {
     REQUIRE(table[255] < 0.15f);
 }
 
+TEST_CASE("Speed curve presets have the shapes they are named after", "[speed-curve]") {
+    // Gradus audit GRA-071: every preset point had horizontal handles, so the sine was flat where a sine is steepest, and
+    // the straight lines of Triangle and Saw were S-curves.
+    using Gradus::SpeedCurvePreset;
+    const auto baked = [](const std::vector<Gradus::SpeedCurvePoint>& points) {
+        Gradus::SpeedCurveData data;
+        data.points = points;
+        std::array<float, 256> table{};
+        data.bakeToTable(table);
+        return table;
+    };
+
+    struct Shape {
+        SpeedCurvePreset preset;
+        float (*ideal)(float x);
+    };
+    const std::array<Shape, 4> shapes = {{
+        {.preset = SpeedCurvePreset::Sine,
+         .ideal = [](float x) { return 0.5f + 0.5f * std::sin(2.0f * 3.14159265f * x); }},
+        {.preset = SpeedCurvePreset::Triangle, .ideal = [](float x) { return 1.0f - std::abs(2.0f * x - 1.0f); }},
+        {.preset = SpeedCurvePreset::SawtoothUp, .ideal = [](float x) { return x; }},
+        {.preset = SpeedCurvePreset::SawtoothDown, .ideal = [](float x) { return 1.0f - x; }},
+    }};
+    for (const Shape& shape : shapes) {
+        const auto table = baked(Gradus::generatePreset(shape.preset));
+        float worst = 0.0f;
+        float worstAt = 0.0f;
+        for (size_t i = 0; i < table.size(); ++i) {
+            const float x = static_cast<float>(i) / 255.0f;
+            const float error = std::abs(table[i] - shape.ideal(x));
+            if (error > worst) {
+                worst = error;
+                worstAt = x;
+            }
+        }
+        INFO(Gradus::speedCurvePresetName(shape.preset) << ": furthest from its shape at x = " << worstAt);
+        CHECK(worst <= 0.01f);
+    }
+
+    // Flat, Square and Exponential are right as they are: the same tables as before.
+    const auto level = [](float x, float y, float left, float right) {
+        return Gradus::SpeedCurvePoint{.x = x, .y = y, .cpLeftX = left, .cpLeftY = y, .cpRightX = right, .cpRightY = y};
+    };
+    struct Kept {
+        SpeedCurvePreset preset;
+        std::vector<Gradus::SpeedCurvePoint> points;
+    };
+    const std::array<Kept, 3> kept = {{
+        {.preset = SpeedCurvePreset::Flat, .points = {level(0.0f, 0.5f, 0.0f, 0.33f), level(1.0f, 0.5f, 0.67f, 1.0f)}},
+        {.preset = SpeedCurvePreset::Square,
+         .points = {level(0.0f, 1.0f, 0.0f, 0.01f), level(0.49f, 1.0f, 0.48f, 0.5f), level(0.5f, 0.0f, 0.49f, 0.51f),
+                    level(0.99f, 0.0f, 0.98f, 1.0f), level(1.0f, 0.0f, 0.99f, 1.0f)}},
+        {.preset = SpeedCurvePreset::Exponential,
+         .points = {level(0.0f, 0.0f, 0.0f, 0.6f), level(1.0f, 1.0f, 0.9f, 1.0f)}},
+    }};
+    for (const Kept& k : kept) {
+        const auto table = baked(Gradus::generatePreset(k.preset));
+        const auto before = baked(k.points);
+        float change = 0.0f;
+        for (size_t i = 0; i < table.size(); ++i) change = std::max(change, std::abs(table[i] - before[i]));
+        INFO(Gradus::speedCurvePresetName(k.preset));
+        CHECK(change <= 1e-4f);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
