@@ -16,7 +16,6 @@
 // ==============================================================================
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/catch_approx.hpp>
 
 #include "processor/processor.h"
 #include "plugin_ids.h"
@@ -43,8 +42,6 @@
 #endif
 namespace { namespace KRATE_UNITY_ID {
 
-using Catch::Approx;
-
 // =============================================================================
 // Mock Infrastructure (same pattern as arp_integration_test.cpp)
 // =============================================================================
@@ -70,61 +67,61 @@ using ArpModEmptyParamChanges = Krate::Test::ParameterChanges;
 // =============================================================================
 
 /// Convert a mod matrix source index (0..kModSourceCount-1) to normalized [0,1]
-static double normalizeSource(int sourceIdx) {
+double normalizeSource(int sourceIdx) {
     return static_cast<double>(sourceIdx) / static_cast<double>(Ruinae::kModSourceCount - 1);
 }
 
 /// Convert a mod matrix destination index (0..kModDestCount-1) to normalized [0,1]
-static double normalizeDest(int destIdx) {
+double normalizeDest(int destIdx) {
     return static_cast<double>(destIdx) / static_cast<double>(Ruinae::kModDestCount - 1);
 }
 
 /// Convert a bipolar amount [-1,+1] to normalized [0,1] for VST parameter
-static double normalizeAmount(double amount) {
+double normalizeAmount(double amount) {
     return (amount + 1.0) / 2.0;
 }
 
 /// Convert a free rate Hz value to normalized [0,1] for kArpFreeRateId
 /// kArpFreeRateId maps 0..1 -> 0.5..50 Hz (via RangeParameter)
-static double normalizeFreeRate(double hz) {
+double normalizeFreeRate(double hz) {
     return (hz - 0.5) / (50.0 - 0.5);
 }
 
 /// Convert a gate length percentage to normalized [0,1] for kArpGateLengthId
 /// kArpGateLengthId maps 0..1 -> 1..200 percent
-static double normalizeGateLength(double percent) {
+double normalizeGateLength(double percent) {
     return (percent - 1.0) / (200.0 - 1.0);
 }
 
 /// Convert a swing percentage to normalized [0,1] for kArpSwingId
 /// kArpSwingId maps 0..1 -> 0..75 percent
-static double normalizeSwing(double percent) {
+double normalizeSwing(double percent) {
     return percent / 75.0;
 }
 
 /// Convert an octave range value (1-4) to normalized [0,1] for kArpOctaveRangeId
 /// kArpOctaveRangeId maps 0..1 -> 1..4 (via RangeParameter with integer steps)
-static double normalizeOctaveRange(int octave) {
+double normalizeOctaveRange(int octave) {
     return static_cast<double>(octave - 1) / 3.0;
 }
 
 /// Macro 1 source index in the ModSource enum (None=0, LFO1=1, ..., Macro1=5)
-static constexpr int kMacro1SourceIdx = 5;
+constexpr int kMacro1SourceIdx = 5;
 
 /// ArpRate destination index in the Global tab (index 10)
-static constexpr int kArpRateDestIdx = 10;
+constexpr int kArpRateDestIdx = 10;
 
 /// ArpGateLength destination index in the Global tab (index 11)
-static constexpr int kArpGateLengthDestIdx = 11;
+constexpr int kArpGateLengthDestIdx = 11;
 
 /// ArpOctaveRange destination index in the Global tab (index 12)
-static constexpr int kArpOctaveRangeDestIdx = 12;
+constexpr int kArpOctaveRangeDestIdx = 12;
 
 /// ArpSwing destination index in the Global tab (index 13)
-static constexpr int kArpSwingDestIdx = 13;
+constexpr int kArpSwingDestIdx = 13;
 
 /// ArpSpice destination index in the Global tab (index 14)
-static constexpr int kArpSpiceDestIdx = 14;
+constexpr int kArpSpiceDestIdx = 14;
 
 // =============================================================================
 // Test Fixture
@@ -136,7 +133,7 @@ struct ArpModFixture {
     ArpModEmptyParamChanges emptyParams;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* channelBuffers[2];
+    float* channelBuffers[2]{};
     Steinberg::Vst::AudioBusBuffers outputBus{};
     Steinberg::Vst::ProcessData data{};
     Steinberg::Vst::ProcessContext processContext{};
@@ -177,11 +174,11 @@ struct ArpModFixture {
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kBlockSize);
         processor.setupProcessing(setup);
-        processor.setActive(true);
+        processor.setActive(static_cast<Steinberg::TBool>(true));
     }
 
     ~ArpModFixture() {
-        processor.setActive(false);
+        processor.setActive(static_cast<Steinberg::TBool>(false));
         processor.terminate();
     }
 
@@ -352,7 +349,7 @@ TEST_CASE("ArpRateFreeMode_PositiveOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         // Detect transitions (new note events cause transients)
@@ -411,7 +408,7 @@ TEST_CASE("ArpRateFreeMode_NegativeOffset", "[arp_mod]") {
     for (int i = 0; i < 100; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f && prevPeakL < 0.001f) {
@@ -458,7 +455,7 @@ TEST_CASE("ArpRateFreeMode_ZeroOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f && prevPeakL < 0.001f) {
@@ -516,7 +513,7 @@ TEST_CASE("ArpRateFreeMode_ClampingMaxMin", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 200; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -560,7 +557,7 @@ TEST_CASE("ArpRateTempoSync_PositiveOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f && prevPeakL < 0.001f) {
@@ -611,7 +608,7 @@ TEST_CASE("ArpRateTempoSync_NegativeOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f && prevPeakL < 0.001f) {
@@ -728,7 +725,7 @@ TEST_CASE("ArpRate modulation in sync mode scales the step and keeps grid lock",
         // 1/16 at 120 BPM = 5512.5 samples; / 1.5 = 3675 samples = 1/6 beat,
         // so the scaled grid puts a step on every multiple of 3675 samples.
         constexpr Steinberg::int64 kStep = 3675;
-        constexpr Steinberg::int64 kBarSamples = 4 * 22050;
+        constexpr Steinberg::int64 kBarSamples = Steinberg::int64{4} * 22050;
         rig.runUntilSample(kBarSamples);  // the route settles
         // The host loops back to PPQ 0.1 (2205 samples), off the scaled grid:
         // the arp restarts there and must then follow PPQ * 1.5.
@@ -809,7 +806,7 @@ TEST_CASE("ArpDisabled_SkipModReads", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -857,7 +854,7 @@ TEST_CASE("ArpGateLength_PositiveOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f) {
@@ -907,7 +904,7 @@ TEST_CASE("ArpGateLength_NegativeClamp", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 200; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.0001f) {
                 audioFound = true;
                 break;
@@ -953,7 +950,7 @@ TEST_CASE("ArpGateLength_ZeroOffset", "[arp_mod]") {
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         if (peakL > 0.001f) {
@@ -1004,7 +1001,7 @@ TEST_CASE("ArpSpice_BipolarPositive", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1041,7 +1038,7 @@ TEST_CASE("ArpSpice_BipolarClampHigh", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1078,7 +1075,7 @@ TEST_CASE("ArpSpice_NegativeReducesSpice", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1116,7 +1113,7 @@ TEST_CASE("ArpSpice_ZeroBaseZeroMod", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1159,7 +1156,7 @@ TEST_CASE("ArpOctaveRange_MaxExpansion", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 120; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1197,7 +1194,7 @@ TEST_CASE("ArpOctaveRange_HalfAmountClamped", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 120; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1234,7 +1231,7 @@ TEST_CASE("ArpOctaveRange_NegativeClampMin", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 120; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1284,7 +1281,7 @@ TEST_CASE("ArpOctaveRange_ChangeDetection", "[arp_mod]") {
     for (int i = 0; i < 80; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         bool isAudio = peakL > 0.001f;
@@ -1345,7 +1342,7 @@ TEST_CASE("ArpSwing_PositiveOffset", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1382,7 +1379,7 @@ TEST_CASE("ArpSwing_ClampMax", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1417,7 +1414,7 @@ TEST_CASE("ArpSwing_ZeroOffset", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1434,10 +1431,10 @@ TEST_CASE("ArpSwing_ZeroOffset", "[arp_mod]") {
 // =============================================================================
 
 // LFO 1 source index in the dropdown (None=0, LFO1=1, LFO2=2, ...)
-static constexpr int kLFO1SourceIdx = 1;
+constexpr int kLFO1SourceIdx = 1;
 
 // GlobalFilterCutoff destination index (index 0 in the global dest list)
-static constexpr int kGlobalFilterCutoffDestIdx = 0;
+constexpr int kGlobalFilterCutoffDestIdx = 0;
 
 // T075: ArpModRouting_SaveLoadRoundtrip (SC-004)
 // Configure routing LFO1 -> ArpRate (index 10) with known amount/curve/smooth,
@@ -1454,10 +1451,11 @@ TEST_CASE("ArpModRouting_SaveLoadRoundtrip", "[arp_mod]") {
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     original.setupProcessing(setup);
-    original.setActive(true);
+    original.setActive(static_cast<Steinberg::TBool>(true));
 
     // Need output buffers for processBlock
-    std::vector<float> outL(512, 0.0f), outR(512, 0.0f);
+    std::vector<float> outL(512, 0.0f);
+    std::vector<float> outR(512, 0.0f);
     float* channelBuffers[2] = { outL.data(), outR.data() };
     Steinberg::Vst::AudioBusBuffers outputBus{};
     outputBus.numChannels = 2;
@@ -1514,7 +1512,7 @@ TEST_CASE("ArpModRouting_SaveLoadRoundtrip", "[arp_mod]") {
     Ruinae::Processor loaded;
     loaded.initialize(nullptr);
     loaded.setupProcessing(setup);
-    loaded.setActive(true);
+    loaded.setActive(static_cast<Steinberg::TBool>(true));
 
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     REQUIRE(loaded.setState(stream) == Steinberg::kResultTrue);
@@ -1550,14 +1548,15 @@ TEST_CASE("ArpModRouting_SaveLoadRoundtrip", "[arp_mod]") {
     auto stream2 = Steinberg::owned(new Steinberg::MemoryStream());
     REQUIRE(loaded.getState(stream2) == Steinberg::kResultTrue);
 
-    Steinberg::int64 size1 = 0, size2 = 0;
+    Steinberg::int64 size1 = 0;
+    Steinberg::int64 size2 = 0;
     stream->seek(0, Steinberg::IBStream::kIBSeekEnd, &size1);
     stream2->seek(0, Steinberg::IBStream::kIBSeekEnd, &size2);
     REQUIRE(size1 == size2);
 
-    loaded.setActive(false);
+    loaded.setActive(static_cast<Steinberg::TBool>(false));
     loaded.terminate();
-    original.setActive(false);
+    original.setActive(static_cast<Steinberg::TBool>(false));
     original.terminate();
 }
 
@@ -1576,10 +1575,11 @@ TEST_CASE("Phase9Preset_NoArpModActive", "[arp_mod]") {
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     original.setupProcessing(setup);
-    original.setActive(true);
+    original.setActive(static_cast<Steinberg::TBool>(true));
 
     // Enable arp with known params but NO mod routing to arp destinations
-    std::vector<float> outL(512, 0.0f), outR(512, 0.0f);
+    std::vector<float> outL(512, 0.0f);
+    std::vector<float> outR(512, 0.0f);
     float* channelBuffers[2] = { outL.data(), outR.data() };
     Steinberg::Vst::AudioBusBuffers outputBus{};
     outputBus.numChannels = 2;
@@ -1632,7 +1632,7 @@ TEST_CASE("Phase9Preset_NoArpModActive", "[arp_mod]") {
     Ruinae::Processor loaded;
     loaded.initialize(nullptr);
     loaded.setupProcessing(setup);
-    loaded.setActive(true);
+    loaded.setActive(static_cast<Steinberg::TBool>(true));
 
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     REQUIRE(loaded.setState(stream) == Steinberg::kResultTrue);
@@ -1659,9 +1659,9 @@ TEST_CASE("Phase9Preset_NoArpModActive", "[arp_mod]") {
     // Arp should produce audio at the base rate (4 Hz) without any modulation
     REQUIRE(audioFound);
 
-    loaded.setActive(false);
+    loaded.setActive(static_cast<Steinberg::TBool>(false));
     loaded.terminate();
-    original.setActive(false);
+    original.setActive(static_cast<Steinberg::TBool>(false));
     original.terminate();
 }
 
@@ -1678,9 +1678,10 @@ TEST_CASE("AllFiveArpDestinations_SaveLoadRoundtrip", "[arp_mod]") {
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     original.setupProcessing(setup);
-    original.setActive(true);
+    original.setActive(static_cast<Steinberg::TBool>(true));
 
-    std::vector<float> outL(512, 0.0f), outR(512, 0.0f);
+    std::vector<float> outL(512, 0.0f);
+    std::vector<float> outR(512, 0.0f);
     float* channelBuffers[2] = { outL.data(), outR.data() };
     Steinberg::Vst::AudioBusBuffers outputBus{};
     outputBus.numChannels = 2;
@@ -1770,7 +1771,7 @@ TEST_CASE("AllFiveArpDestinations_SaveLoadRoundtrip", "[arp_mod]") {
     Ruinae::Processor loaded;
     loaded.initialize(nullptr);
     loaded.setupProcessing(setup);
-    loaded.setActive(true);
+    loaded.setActive(static_cast<Steinberg::TBool>(true));
 
     stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     REQUIRE(loaded.setState(stream) == Steinberg::kResultTrue);
@@ -1800,14 +1801,15 @@ TEST_CASE("AllFiveArpDestinations_SaveLoadRoundtrip", "[arp_mod]") {
     auto stream2 = Steinberg::owned(new Steinberg::MemoryStream());
     REQUIRE(loaded.getState(stream2) == Steinberg::kResultTrue);
 
-    Steinberg::int64 size1 = 0, size2 = 0;
+    Steinberg::int64 size1 = 0;
+    Steinberg::int64 size2 = 0;
     stream->seek(0, Steinberg::IBStream::kIBSeekEnd, &size1);
     stream2->seek(0, Steinberg::IBStream::kIBSeekEnd, &size2);
     REQUIRE(size1 == size2);
 
-    loaded.setActive(false);
+    loaded.setActive(static_cast<Steinberg::TBool>(false));
     loaded.terminate();
-    original.setActive(false);
+    original.setActive(static_cast<Steinberg::TBool>(false));
     original.terminate();
 }
 
@@ -1838,7 +1840,7 @@ TEST_CASE("ExistingDestinations_UnchangedAfterExtension", "[arp_mod]") {
     bool audioFound = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioFound = true;
                 break;
@@ -1917,7 +1919,7 @@ TEST_CASE("StressTest_10000Blocks_NoNaNInf", "[arp_mod]") {
         f.processBlockWithParams(params);
 
         // Check output buffers for NaN/Inf
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::isnan(f.outL[s]) || std::isnan(f.outR[s])) {
                 ++nanCount;
             }
@@ -1994,7 +1996,7 @@ TEST_CASE("AllFiveDestinations_Simultaneous", "[arp_mod]") {
     for (int i = 0; i < 100; ++i) {
         f.processBlock();
         float peakL = 0.0f;
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             peakL = std::max(peakL, std::abs(f.outL[s]));
         }
         bool isAudio = peakL > 0.001f;
@@ -2034,7 +2036,7 @@ TEST_CASE("AllFiveDestinations_Simultaneous", "[arp_mod]") {
     bool audioAfterChange = false;
     for (int i = 0; i < 60; ++i) {
         f.processBlock();
-        for (size_t s = 0; s < f.kBlockSize; ++s) {
+        for (size_t s = 0; s < ArpModFixture::kBlockSize; ++s) {
             if (std::abs(f.outL[s]) > 0.001f) {
                 audioAfterChange = true;
                 break;
