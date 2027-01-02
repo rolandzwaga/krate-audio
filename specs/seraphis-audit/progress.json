@@ -331,6 +331,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )\nwith expansion:\n  25.58652348055367298 < 0.10000000000000001\nwith message:\n  B = 0.03: partial 1 at 446.551 Hz, 25.5865 cents from the played 440 Hz;\n  partial 10 / partial 1 is -0.000113156 cents from the law\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "0b3a9380aa3e24328ec4b49a5ccd1d6491ff8b16"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonicCloud_InharmonicityKeepsTheFundamentalInTune\"\nRandomness seeded to: 258738966\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -345,6 +351,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:\n  68.70528183049145809 < 0.5\nwith message:\n  Organ rank 0, ratio 0.5: 101.489 Hz, the law says 97.5401 Hz (68.7053 cents)\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "3f8da3c8e1e937e882bf547ca1194a46b8dbf174"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonicCloud_TargetStretchFollowsPartialRatio\"\nRandomness seeded to: 2998518101\n===============================================================================\nAll tests passed (15 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -359,6 +371,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5111: FAILED:\n  CHECK( std::abs(defaultCents) <= kToleranceCents )\nwith expansion:\n  29.40149759866789836 <= 5.0\nwith message:\n  default engine, note 45 (110 Hz): 29.4015 cents from the written pitch\n\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5132: FAILED:\n  CHECK( cents <= allowedCents + kToleranceCents )\nwith expansion:",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "05ca99fbbd94f3c9ef87fcb27a522523c98392d5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SeraphisEngine_PlayedNoteIsInTune\"\nRandomness seeded to: 253398693\n===============================================================================\nAll tests passed (96 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -373,6 +391,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.06357839703559875 < 0.02522140741348267\nwith message:\n  left: largest second difference in the 50 ms after the load 0.0635784, around\n  it 0.0126107, ratio 5.04162\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "e1f41d5753f275dd086472082b916ba3dcba87d7"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick\"\nRandomness seeded to: 3193121317\n===============================================================================\nAll tests passed (3170 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -387,6 +411,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5462: FAILED:\n  CHECK( moved == std::size_t{0} )\nwith expansion:\n  64 == 0\nwith message:\n  64 of 64 oscillators jumped in the seed change, the worst by 2.24189\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 5 | 4 passed | 1 failed",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "d901e48ef379cdd1106ea8da552396e67c51ee84"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"HarmonicCloud_SeedChangeKeepsTheSoundingPhases\"\nRandomness seeded to: 2367786883\n===============================================================================\nAll tests passed (17 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -401,6 +431,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4648: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  442.14966320948036582 <= 30.0\nwith message:\n  breath depth 0.2: the tail of the burst at 2 s is -442.15 cents from 440 Hz\n  one second later\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4648: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "d92ca90c317abba0662de8c53135412c810f0cc8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"AetherReverb_SizeBreath_KeepsTailInTune\"\nRandomness seeded to: 3946563696\n===============================================================================\nAll tests passed (2 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -415,6 +451,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:148: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  443.43122657522718555 <= 30.0\nwith message:\n  the tail of the burst at 2 s is -443.431 cents from 440 Hz one second later\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "d66dc8452571c192aad88cf3b9216de6ad70ab8c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_ReverbTail_StaysInTuneWhileItBreathes\"\nRandomness seeded to: 3691708589\n===============================================================================\nAll tests passed (1 assertion in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -429,6 +471,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.02530838549137115 < 0.00876715034246445\nwith messages:\n  the load changes: another Seed\n  left: largest second difference in the 50 ms after the load 0.0253084, around\n  it 0.00438358, ratio 5.77346\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "8a7addd989e5ecc051264e7b9d439d5864363dfc"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_PresetLoad_ReverbTailDoesNotPop\"\nRandomness seeded to: 170967812\n===============================================================================\nAll tests passed (8699 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -443,6 +491,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4697: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  137.96440724300697411 <= 0.5\nwith message:\n  breath depth 0.2: mean line length 174.536 samples against 161.167 without\n  breath (137.964 cents)\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4697: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "d95f8e8e497823c469e6f5f765019c81e7881f2c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"AetherReverb_SizeBreath_KeepsTheMeanSize\"\nRandomness seeded to: 2700658455\n===============================================================================\nAll tests passed (3 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -457,6 +511,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:115: FAILED:\n  CHECK( meanDb < kLimitDb )\nwith expansion:\n  -37.91855535145226241 < -50.0\nwith message:\n  energy more than 250 Hz away from the 440 Hz tone: mean -37.9186 dB, worst -\n  30.937 dB over 17 windows\n\n===============================================================================\ntest cases:  1 |  0 passed | 1 failed",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "be2a65f0df4632de0a52c931914760f8f093248f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_ReverbTail_HasNoControlRateStaircase\"\nRandomness seeded to: 563211282\n===============================================================================\nAll tests passed (19 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -471,6 +531,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5864: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  Vast: -240 dBFS 12 to 14 s after the release, -240 dBFS 16 to 18 s after it\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5864: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "1cf3e245e869f14555fbab25950c29e3291bd760"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_StoredAetherFreezeHoldsTheFirstNote\"\nRandomness seeded to: 234931557\n===============================================================================\nAll tests passed (24772 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -485,6 +551,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5910: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  default patch, mix 0.4: isolated return -240 dBFS 3 to 5 s after the release,\n  -240 dBFS one second earlier\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5910: FAILED:\n  CHECK( held > kStoredFreezeFloor )",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "99df8c8701c8279a3f994331aaaf97ee5ff945aa"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_StoredSpectralFreezeCapturesTheFirstSound\"\nRandomness seeded to: 1177501337\n===============================================================================\nAll tests passed (15202 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -499,6 +571,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5970: FAILED:\n  CHECK( reverb.isFrozen() )\nwith expansion:\n  false\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5971: FAILED:\n  CHECK( reverb.getActiveBloomResonatorCount() > std::size_t{0} )\nwith expansion:\n  0 > 0\n",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "ba12c38f24f263a6e6410d1a652defed66b83547"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Seraphis_NonFiniteRecoveryKeepsAetherFreeze\"\nRandomness seeded to: 3606369615\n===============================================================================\nAll tests passed (8868 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     },
     {
@@ -514,6 +592,12 @@
       "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the captured sound\"\nRandomness seeded to: 2569827153\n===============================================================================\nAll tests passed (48 assertions in 1 test case)",
       "head": "b0350414ea025f32f235d6936303c90896de75e7",
       "body": "3e5b2dc39ab6da0bd90755b175d0e61917f6734b"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the captured sound\"\nRandomness seeded to: 3141644888\n===============================================================================\nAll tests passed (48 assertions in 1 test case)",
+      "head": "b170f5113cc65293e18dee4cee5b85271b416f87",
+      "dirty": false
      }
     }
    ],
