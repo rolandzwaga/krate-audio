@@ -720,6 +720,9 @@
                   arc-color="arpeggiator" guide-color="knob-guide"
                   popup-position="top"
                   tooltip="Sequencer Note lane speed-curve depth (0-1)"/>
+            <!-- Speed Curve switch and shape (Controller::createSequencerCurveView) -->
+            <view custom-view-name="SequencerCurveSwitch" origin="360, 18" size="14, 14"/>
+            <view custom-view-name="SequencerCurveShape" origin="382, 16" size="80, 18"/>
         </view>
 
         <!-- Scrollable piano roll: viewport 660x620, inner content 660x1152
@@ -733,6 +736,10 @@
                   origin="0, 0" size="660, 1152"
                   transparent="false"/>
         </view>
+
+        <!-- The speed curve of the lane, while it is on: the controller moves the top of the piano roll down to its
+             lower edge. Behind the piano roll in this file, because the controller places both when it gets this one. -->
+        <view custom-view-name="SequencerCurveEditor" origin="0, 40" size="660, 100"/>
     </template>
 
 </vstgui-ui-description>

@@ -79,7 +79,7 @@ At Rotation 0 the pattern starts with a hit and has its longer gaps first, so so
 
 ### Generative
 - **Spice** — Blend amount for random pattern variations (0-100%)
-- **Dice** — Re-roll the random variation seed
+- **Dice** — Roll a new random variation. Until you press it, Spice uses a fixed one, the same every time
 - **Humanize** — Subtle timing randomization (0-100%) for a more natural feel
 - **Fill** — Toggle fill mode for live performance (activates fill-conditional steps)
 
@@ -200,6 +200,8 @@ Click the power icon toggle in the pin-row area (between the per-lane controls a
 - **Depth** (knob, 0-100%) — How much the curve affects the speed. At 0% the curve has no effect; at 100% the full curve range is applied.
 - **Preset** (dropdown) — Choose from 7 shape presets: Flat, Sine, Triangle, Saw Up, Saw Down, Square, Exponential.
 
+Every lane has a speed curve, the MIDI Delay lane and the Sequencer Note lane included. The curve of the Sequencer Note lane is on the piano-roll page (Source = Sequencer): the power icon and the shape menu are next to the **Curve** knob, its depth, which starts at 0. While the curve is on, it lies between the header and the notes.
+
 ### Curve Editor
 
 When the speed curve is enabled, a semi-transparent overlay appears on the lane editor showing the curve shape. The curve represents speed offset over one loop cycle:
@@ -221,7 +223,8 @@ When the speed curve is enabled, a semi-transparent overlay appears on the lane 
 The speed curve uses a center+offset model:
 - The lane's existing speed multiplier (e.g., 1x) acts as the center
 - The curve offsets the speed above and below the center, scaled by the depth knob
-- For example: with a 1x speed and 100% depth, a curve that ramps from top to bottom would start at 2x speed and slow down to near 0x (clamped to 0.1x minimum)
+- The lane keeps its average speed: one loop takes as long as without the curve, which only moves the steps inside it (approximately, when the lane also has Swing)
+- For example: at 100% depth, a curve that ramps from top to bottom runs through the first steps quickly and slows down until it stays longest on the last one
 
 ---
 

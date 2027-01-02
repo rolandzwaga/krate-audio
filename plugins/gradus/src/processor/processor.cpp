@@ -5,6 +5,7 @@
 #include "processor.h"
 #include "../plugin_ids.h"
 #include "../parameters/component_state.h"
+#include "../parameters/speed_curve_message.h"
 #include "preset/preset_state_transport.h"
 
 #include <krate/dsp/core/block_context.h>
@@ -133,9 +134,8 @@ tresult PLUGIN_API Processor::setActive(TBool state)
             midiDelay_.reset();
         (*slicer_).reset();
         wasTransportPlaying_ = false;  // a transport that plays on gives Sequencer mode its rising edge
-        // setActive(false) silenced the audition voices; they also start at phase 0 and are allocated as on a fresh
-        // instance (setupProcessing prepares them; a re-activation without it does not).
-        for (auto& voice : auditionVoices_) voice.resetOscillatorPhase();
+        // setActive(false) silenced the audition voices, and a fresh voice starts at phase 0; they are also allocated as
+        // on a fresh instance.
         auditionAllocator_.reset();
     } else {
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
@@ -314,7 +314,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
 
     // Thread hand-offs from the editor's SpeedCurveTable message (notify): staged curve tables and the enabled flags.
     arpCore_.consumePendingCurveTables();
-    for (size_t i = 0; i < 8; ++i) {
+    for (size_t i = 0; i < kSpeedCurveLaneCount; ++i) {
         arpCore_.setLaneSpeedCurveEnabled(i,
             arpParams_.speedCurveEnabledFlags[i].load(std::memory_order_relaxed));
     }
@@ -781,15 +781,16 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     // the loaded depths, to arpCore. A load (host or preset browser) has this one
     // writer; the SpeedCurveTable message carries only the editor's own edits.
     // Curves, depths and engine lanes share one order (Vel, Gate, Pitch, Mod,
-    // Ratchet, Cond, Chord, Inv).
+    // Ratchet, Cond, Chord, Inv, MIDI Delay, Sequencer Note).
     {
-        const std::array<const std::atomic<float>*, 8> depths = {
+        const std::array<const std::atomic<float>*, kSpeedCurveLaneCount> depths = {
             &arpParams_.velocityLaneSpeedCurveDepth, &arpParams_.gateLaneSpeedCurveDepth,
             &arpParams_.pitchLaneSpeedCurveDepth,    &arpParams_.modifierLaneSpeedCurveDepth,
             &arpParams_.ratchetLaneSpeedCurveDepth,  &arpParams_.conditionLaneSpeedCurveDepth,
-            &arpParams_.chordLaneSpeedCurveDepth,    &arpParams_.inversionLaneSpeedCurveDepth};
+            &arpParams_.chordLaneSpeedCurveDepth,    &arpParams_.inversionLaneSpeedCurveDepth,
+            &arpParams_.midiDelayLaneSpeedCurveDepth, &arpParams_.seqNoteLaneSpeedCurveDepth};
         std::scoped_lock lock(arpParams_.speedCurveMutex_);
-        for (size_t i = 0; i < 8; ++i) {
+        for (size_t i = 0; i < kSpeedCurveLaneCount; ++i) {
             const auto& curve = arpParams_.speedCurves[i];
             arpParams_.speedCurveEnabledFlags[i].store(
                 curve.enabled, std::memory_order_relaxed);
@@ -830,7 +831,7 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
         int64 lane = 0;
         int64 enabled = 0;
         if (attrs->getInt("lane", lane) != kResultOk) return kResultFalse;
-        if (lane < 0 || lane >= 8) return kResultFalse;
+        if (lane < 0 || lane >= static_cast<int64>(kSpeedCurveLaneCount)) return kResultFalse;
         attrs->getInt("enabled", enabled);
 
         auto laneIdx = static_cast<size_t>(lane);
@@ -843,8 +844,7 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
             float depthVal = 0.0f;
             std::memcpy(&depthVal, &depthBits, sizeof(float));
             // The parameter first: applyParamsToEngine pushes it, so the next push keeps this depth.
-            handleArpParamChange(arpParams_,
-                static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIdx), static_cast<ParamValue>(depthVal));
+            handleArpParamChange(arpParams_, kSpeedCurveDepthIds[laneIdx], static_cast<ParamValue>(depthVal));
             arpCore_.setLaneSpeedCurveDepth(laneIdx, depthVal);
         }
 
@@ -1281,9 +1281,6 @@ void Processor::applyParamsToEngine()
             arpParams_.midiDelayLaneSwing.load(std::memory_order_relaxed));
         arpCore_.setLaneLengthJitter(8,
             arpParams_.midiDelayLaneJitter.load(std::memory_order_relaxed));
-        // Depth only takes effect once lane 8's speed curve is enabled; the
-        // enabled flags currently cover lanes 0-7 only. Applied anyway so the
-        // engine matches the stored value if that changes.
         arpCore_.setLaneSpeedCurveDepth(8,
             arpParams_.midiDelayLaneSpeedCurveDepth.load(std::memory_order_relaxed));
 

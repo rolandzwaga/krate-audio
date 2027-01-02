@@ -352,6 +352,10 @@ VSTGUI::CView* Controller::createCustomView(
     if (viewName == "PianoRollView")
         return new PianoRollView(viewRect, this);
 
+    // The speed curve of that lane, on the same page
+    if (auto* curveView = createSequencerCurveView(viewName, viewRect, windows_.of(editor)))
+        return curveView;
+
     return nullptr;
 }
 
@@ -399,7 +403,7 @@ void Controller::willClose(VSTGUI::VST3Editor* editor) { windows_.willClose(edit
 // Speed Curve IMessage Sending
 // ==============================================================================
 // `laneIndex` is the engine lane (Vel, Gate, Pitch, Mod, Ratchet, Cond, Chord,
-// Inv); editor call sites map their ring lane through kSpeedCurveRingToEngineLane.
+// Inv, MIDI Delay, Sequencer Note); editor call sites map their ring lane through kSpeedCurveRingToEngineLane.
 
 void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data)
 {
@@ -410,11 +414,7 @@ void Controller::sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& dat
     // programmatically-created knob values back to processParameterChanges).
     // Read from the lane's own parameter (engine order, like laneIndex): the
     // depth knob writes it before its sub-listener calls here (R-208).
-    float depthVal = 0.0f;
-    if (laneIndex < 8) {
-        depthVal = static_cast<float>(getParamNormalized(
-            static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIndex)));
-    }
+    const auto depthVal = static_cast<float>(getParamNormalized(kSpeedCurveDepthIds[laneIndex]));
     if (!fillSpeedCurveTableMessage(*msg, laneIndex, data, depthVal)) return;
 
     sendMessage(msg);
@@ -434,19 +434,49 @@ void Controller::commitSpeedCurve(size_t ringLane, const SpeedCurveData& data)
     sendSpeedCurveTable(kSpeedCurveRingToEngineLane[ringLane], kept);
 }
 
+void Controller::switchSpeedCurve(const SpeedCurveViews& views, size_t ringLane, bool on)
+{
+    const auto* editor = views.editors[ringLane].get();
+    if (!editor) return;
+    auto data = editor->curveData();
+    data.enabled = on;
+    commitSpeedCurve(ringLane, data);
+}
+
 void Controller::refreshSpeedCurveBar(SpeedCurveViews& views)
 {
-    const int lane = views.selectedLane;
-    // The MIDI Delay lane (index 8) has no speed curve — hide everything.
-    const bool hasSpeedCurve = (lane >= 0 && lane < 8);
-    const SpeedCurveEditor* selected = hasSpeedCurve ? views.editors[static_cast<size_t>(lane)].get() : nullptr;
+    // The piano-roll page: the curve lies between the header and the notes.
+    if (auto* editor = views.editors[SpeedCurveViews::kSequencerNoteLane].get()) {
+        const bool on = editor->curveData().enabled;
+        editor->setVisible(on);
+        if (views.sequencerToggle) {
+            views.sequencerToggle->setValueNormalized(on ? 1.0f : 0.0f);
+            views.sequencerToggle->invalid();
+        }
+        if (views.sequencerPresetMenu) {
+            views.sequencerPresetMenu->setVisible(on);
+            const int shape = editor->curveData().presetIndex;
+            if (shape >= 0 && shape < kSpeedCurvePresetCount)
+                views.sequencerPresetMenu->setCurrent(shape);
+        }
+        if (views.sequencerScroll) {
+            auto r = views.sequencerScroll->getViewSize();
+            r.top = on ? editor->getViewSize().bottom : editor->getViewSize().top;
+            views.sequencerScroll->setViewSize(r);
+            views.sequencerScroll->setMouseableArea(r);
+            views.sequencerScroll->invalid();
+        }
+    }
+
+    const auto lane = static_cast<size_t>(views.selectedLane);
+    const SpeedCurveEditor* selected = views.editors[lane].get();
     const bool curveEnabled = selected != nullptr && selected->curveData().enabled;
-    for (int i = 0; i < 8; ++i) {
+    for (size_t i = 0; i < views.depthKnobs.size(); ++i) {
         const bool shown = i == lane && curveEnabled;
-        if (views.editors[static_cast<size_t>(i)])
-            views.editors[static_cast<size_t>(i)]->setVisible(shown);
-        if (views.depthKnobs[static_cast<size_t>(i)])
-            views.depthKnobs[static_cast<size_t>(i)]->setVisible(shown);
+        if (views.editors[i])
+            views.editors[i]->setVisible(shown);
+        if (views.depthKnobs[i])
+            views.depthKnobs[i]->setVisible(shown);
     }
     if (views.toggle) {
         views.toggle->setValueNormalized(curveEnabled ? 1.0f : 0.0f);
@@ -461,16 +491,13 @@ void Controller::refreshSpeedCurveBar(SpeedCurveViews& views)
         if (views.presetMenu && presetIdx >= 0 && presetIdx < kSpeedCurvePresetCount)
             views.presetMenu->setCurrent(presetIdx);
     }
-    // Hide the entire bar on the MIDI Delay lane, otherwise resize it to match the enabled/collapsed state
+    // Resize the bar to match the enabled/collapsed state
     if (views.container) {
-        views.container->setVisible(hasSpeedCurve);
-        if (hasSpeedCurve) {
-            auto r = views.container->getViewSize();
-            r.right = r.left + (curveEnabled ? 208.0f : 74.0f);
-            views.container->setViewSize(r);
-            views.container->setMouseableArea(r);
-            views.container->invalid();
-        }
+        auto r = views.container->getViewSize();
+        r.right = r.left + (curveEnabled ? 208.0f : 74.0f);
+        views.container->setViewSize(r);
+        views.container->setMouseableArea(r);
+        views.container->invalid();
     }
 }
 

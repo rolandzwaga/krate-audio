@@ -226,13 +226,10 @@ public:
         // ChordType::None (0) and InversionType::Root (0) = single note behavior.
         // ArpLane<uint8_t> zero-initializes to 0, which is correct for both.
 
-        // 077-spice-dice-humanize: initialize overlay arrays to identity (FR-002)
-        // velocity = 1.0 (full passthrough), gate = 1.0 (full passthrough),
-        // ratchet = 1 (no subdivision), condition = 0 (Always)
-        velocityOverlay_.fill(1.0f);
-        gateOverlay_.fill(1.0f);
-        ratchetOverlay_.fill(1);
-        conditionOverlay_.fill(static_cast<uint8_t>(TrigCondition::Always));
+        // Until the first Dice, Spice varies the lanes with a fixed roll, the same in every instance, so a preset always
+        // sounds the same (GRA-073). Its own generator: the first Dice still rolls from kSpiceDiceSeed.
+        Xorshift32 startingRng{kStartingOverlaySeed};
+        rollOverlays(startingRng);
 
         // 084-arp-scale-mode: default to Chromatic for backward compatibility (FR-004)
         // ScaleHarmonizer defaults to Major, but the arp must default to Chromatic
@@ -1079,25 +1076,7 @@ public:
 
     /// Generate new random overlay values for all four lanes (FR-005).
     /// Real-time safe: no allocation, no exceptions, no I/O.
-    void triggerDice() noexcept {
-        // Velocity: 32 unipolar floats in [0.0, 1.0]
-        for (auto& v : velocityOverlay_) {
-            v = spiceDiceRng_.nextUnipolar();
-        }
-        // Gate: 32 unipolar floats in [0.0, 1.0]
-        for (auto& g : gateOverlay_) {
-            g = spiceDiceRng_.nextUnipolar();
-        }
-        // Ratchet: 32 values in [1, 4]
-        for (auto& r : ratchetOverlay_) {
-            r = static_cast<uint8_t>(spiceDiceRng_.next() % 4 + 1);
-        }
-        // Condition: 32 values in [0, 17]
-        for (auto& c : conditionOverlay_) {
-            c = static_cast<uint8_t>(
-                spiceDiceRng_.next() % static_cast<uint32_t>(TrigCondition::kCount));
-        }
-    }
+    void triggerDice() noexcept { rollOverlays(spiceDiceRng_); }
 
     // =========================================================================
     // Scale Mode (084-arp-scale-mode)
@@ -1989,6 +1968,26 @@ private:
         return cached.mean;
     }
 
+    /// @brief The timing deviation of the next humanized note, in [-1, 1]: a slow drift plus a smaller random part, both
+    /// from the step's one draw (GRA-069). Players drift: the deviations of neighbouring notes correlate by 0.2 to 0.8
+    /// (Datseris et al., Does it Swing?, 2019, arXiv 1904.03442, Table 1), over many notes (Sogorski, Geisel, Priesemann,
+    /// Correlated Microtiming Deviations in Jazz and Rock Music, 2017, arXiv 1710.05608). With these two amounts the late
+    /// notes correlate by about 0.6. What passes the range turns back at its end, so every deviation in it stays as
+    /// likely as with independent draws, and none piles up at the 20 ms.
+    /// @param draw Uniform in [-1, 1]. Either sign of it would do; with the minus the notes after an activation soon drift
+    /// late instead of staying on the grid.
+    [[nodiscard]] float nextHumanizeTiming(float draw) noexcept {
+        constexpr float kDriftStep = 0.5f;
+        constexpr float kRandomPart = 0.8f;
+        const auto turnBack = [](float x) noexcept {
+            if (x > 1.0f) return 2.0f - x;
+            return x < -1.0f ? -2.0f - x : x;
+        };
+        const float timing = turnBack(humanizeDrift_ - kRandomPart * draw);
+        humanizeDrift_ = turnBack(humanizeDrift_ - kDriftStep * draw);  // float-state-ok: once per arp step, a random walk
+        return timing;
+    }
+
     /// @brief Fire a step: advance NoteSelector, emit NoteOn, schedule NoteOff.
     void fireStep(const BlockContext& ctx,
                           int32_t sampleOffset,
@@ -2150,8 +2149,28 @@ private:
         stepClock_.prepare(sampleRate_);
     }
 
-    /// @brief Every PRNG back at its construction seed, as on a fresh object. The Dice overlays, spice_, humanize_
-    /// and fillActive_ are left alone (R17 (b), FR-022).
+    /// @brief New values in all four overlays, drawn from `rng`.
+    void rollOverlays(Xorshift32& rng) noexcept {
+        // Velocity: 32 unipolar floats in [0.0, 1.0]
+        for (auto& v : velocityOverlay_) {
+            v = rng.nextUnipolar();
+        }
+        // Gate: 32 unipolar floats in [0.0, 1.0]
+        for (auto& g : gateOverlay_) {
+            g = rng.nextUnipolar();
+        }
+        // Ratchet: 32 values in [1, 4]
+        for (auto& r : ratchetOverlay_) {
+            r = static_cast<uint8_t>(rng.next() % 4 + 1);
+        }
+        // Condition: 32 values in [0, 17]
+        for (auto& c : conditionOverlay_) {
+            c = static_cast<uint8_t>(rng.next() % static_cast<uint32_t>(TrigCondition::kCount));
+        }
+    }
+
+    /// @brief Every PRNG back at its construction seed and the Humanize drift at 0, as on a fresh object. The Dice
+    /// overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b), FR-022).
     void reseedRandomState() noexcept {
         selector_.reseed(kSelectorSeed);
         strumRandomState_ = kStrumSeed;
@@ -2159,6 +2178,7 @@ private:
         conditionRng_.seed(kConditionSeed);
         spiceDiceRng_.seed(kSpiceDiceSeed);
         humanizeRng_.seed(kHumanizeSeed);
+        humanizeDrift_ = 0.0f;
     }
 
     // =========================================================================
@@ -2210,6 +2230,10 @@ private:
     static constexpr uint32_t kConditionSeed = 7919;
     static constexpr uint32_t kSpiceDiceSeed = 31337;
     static constexpr uint32_t kHumanizeSeed = 48271;
+    /// The roll before the first Dice. A lane plays only the first values of its overlay, by default one, so this seed is
+    /// one whose first step is mild (velocity 0.72, gate 0.67, one hit, condition Always), and no condition of it is
+    /// First or Fill, which would leave a short condition lane silent.
+    static constexpr uint32_t kStartingOverlaySeed = 687531;
 
     // =========================================================================
     // Composed Components (Layer 1)
@@ -2385,7 +2409,7 @@ private:
     // Spice/Dice State (077-spice-dice-humanize)
     // =========================================================================
 
-    /// Variation overlay arrays generated by triggerDice().
+    /// Variation overlay arrays generated by triggerDice(); before the first one, the constructor's fixed roll.
     /// Indexed by each lane's own step position (polymetric-aware).
     std::array<float, 32> velocityOverlay_{};    ///< [0.0, 1.0] velocity scaling
     std::array<float, 32> gateOverlay_{};        ///< [0.0, 1.0] gate scaling
@@ -2396,6 +2420,7 @@ private:
     float humanize_{0.0f};                       ///< Humanize amount [0, 1]
     Xorshift32 spiceDiceRng_{kSpiceDiceSeed};             ///< PRNG for overlay generation
     Xorshift32 humanizeRng_{kHumanizeSeed};              ///< PRNG for per-step offsets
+    float humanizeDrift_{0.0f};                  ///< Slow part of the timing deviation [-1, 1] (nextHumanizeTiming)
 
     // =========================================================================
     // Configuration State

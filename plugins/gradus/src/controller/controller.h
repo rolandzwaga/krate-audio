@@ -17,6 +17,7 @@
 #include <atomic>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace Steinberg {
@@ -173,21 +174,29 @@ private:
 
     // The curves of the last load, or as edited since: what an editor window shows when it opens. In ring/UI lane
     // order, like SpeedCurveViews::editors.
-    std::array<SpeedCurveData, 8> speedCurveData_{};
+    std::array<SpeedCurveData, kSpeedCurveLaneCount> speedCurveData_{};
     bool hasSpeedCurveData_ = false;
 
     // The speed-curve editors and depth knobs sit in ring/UI lane order (Vel,
-    // Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv); the engine, the state stream
+    // Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv, MIDI Delay, and the Sequencer
+    // Note lane of the piano-roll page); the engine, the state stream
     // and the SpeedCurveTable message use lane-param order (..., Ratchet, Cond,
     // ...). The swap is its own inverse, so this one table maps both ways (R-208).
-    static constexpr std::array<size_t, 8> kSpeedCurveRingToEngineLane = {0, 1, 2, 3, 5, 4, 6, 7};
+    static constexpr std::array<size_t, kSpeedCurveLaneCount> kSpeedCurveRingToEngineLane = {0, 1, 2, 3, 5,
+                                                                                             4, 6, 7, 8, 9};
 
     // Speed curve IMessage helper (laneIndex: engine lane)
     void sendSpeedCurveTable(size_t laneIndex, const SpeedCurveData& data);
-    /// Shows the selected lane's curve and controls in one window, as its data says.
+    /// Shows the curve and controls of the selected lane, and of the Sequencer Note lane on its page, in one window, as
+    /// their data says.
     static void refreshSpeedCurveBar(SpeedCurveViews& views);
     /// An edit of `ringLane`'s curve: keeps it, shows it in every window and sends it to the processor.
     void commitSpeedCurve(size_t ringLane, const SpeedCurveData& data);
+    /// The power switch of `ringLane`'s curve in one window.
+    void switchSpeedCurve(const SpeedCurveViews& views, size_t ringLane, bool on);
+    /// The switch, the shape menu or the curve editor of the piano-roll page, by its name in editor.uidesc; else null.
+    VSTGUI::CView* createSequencerCurveView(const std::string& name, const VSTGUI::CRect& rect,
+                                            EditorWindows::Window& window);
 
     // Clipboard for copy/paste: one for all windows, and kept when the last one closes
     Krate::Plugins::LaneClipboard clipboard_{};

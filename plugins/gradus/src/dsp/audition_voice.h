@@ -58,7 +58,8 @@ public:
     ///        from the MIDI note, so the voice does not repeat a std::pow on the
     ///        audio thread the way the old monophonic path did.
     /// A voice that still sounds attacks from its present level and glides to the new velocity over the attack time: a
-    /// jump of either is a click (GRA-042). A fresh voice starts at level 0, with its velocity.
+    /// jump of either is a click (GRA-042). A fresh voice starts at level 0, with its velocity and its wave at phase 0:
+    /// a wave that ran on from the last note would be at another place at every sample rate.
     void noteOn(float frequencyHz, uint8_t velocity) noexcept {
         osc_.setFrequency(frequencyHz);
         velocityTarget_ = static_cast<float>(velocity) / 127.0f;
@@ -68,6 +69,7 @@ public:
             velocityStep_ = (velocityTarget_ - velocity_) / static_cast<float>(velocityGlide_);
         } else {
             velocity_ = velocityTarget_;
+            osc_.reset();
         }
         envPhase_ = EnvPhase::Attack;
         active_ = true;
@@ -149,11 +151,6 @@ public:
         velocityGlide_ = 0;
         active_ = false;
     }
-
-    /// @brief The oscillator back at phase 0, as after prepare(); its waveform and frequency stay. The activation reset
-    /// (Processor::setActive(true)) calls it so a re-activated monitor sounds as a fresh one (BR-128); reset() keeps the
-    /// phase.
-    void resetOscillatorPhase() noexcept { osc_.reset(); }
 
     [[nodiscard]] bool isActive() const noexcept { return active_; }
 

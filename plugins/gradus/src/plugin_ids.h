@@ -30,7 +30,8 @@ constexpr Steinberg::int32 kCurrentStateVersion = 3;
 
 // Oldest state version the processor and the controller load. v1 is what Gradus 1.0-1.5 wrote (user presets and
 // projects of those versions carry it); v2 added the speed curves, v3 the Sequencer Note lane. The factory presets
-// are v3: tools/gradus_preset_generator.cpp writes them through the processor (Processor::getState). Every later
+// are v3: tools/gradus_preset_generator.cpp writes them through the processor (Processor::getState). The speed curves
+// of the MIDI Delay and Sequencer Note lanes end a v3 state that uses one (saveLateSpeedCurves). Every later
 // block is EOF-tolerant, so an older stream leaves the newer fields at their defaults. Both components must use this
 // one check: when they disagree, one keeps defaults while the other shows the loaded patch.
 constexpr Steinberg::int32 kOldestStateVersion = 1;

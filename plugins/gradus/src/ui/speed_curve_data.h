@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace Gradus {
@@ -36,11 +37,17 @@ struct SpeedCurvePoint {
     float cpLeftY  = 0.5f;   ///< Left Bezier handle Y (absolute)
     float cpRightX = 0.0f;   ///< Right Bezier handle X (absolute)
     float cpRightY = 0.5f;   ///< Right Bezier handle Y (absolute)
+
+    friend bool operator==(const SpeedCurvePoint&, const SpeedCurvePoint&) = default;
 };
 
 // =============================================================================
 // Speed Curve Data
 // =============================================================================
+
+/// The lanes with a speed curve, in engine order: Velocity, Gate, Pitch, Modifier, Ratchet, Condition, Chord,
+/// Inversion, MIDI Delay, Sequencer Note.
+inline constexpr size_t kSpeedCurveLaneCount = 10;
 
 /// Per-lane speed curve data: variable-count control points + bake-to-table.
 struct SpeedCurveData {
@@ -50,6 +57,8 @@ struct SpeedCurveData {
 
     /// Initialize with a flat curve (two endpoints at y=0.5).
     SpeedCurveData() { resetToFlat(); }
+
+    friend bool operator==(const SpeedCurveData&, const SpeedCurveData&) = default;
 
     /// Reset to a flat line (no speed modulation).
     void resetToFlat() {

@@ -2179,4 +2179,63 @@ TEST_CASE("ArpeggiatorCore: a speed curve keeps the lane's mean speed",
     }
 }
 
+TEST_CASE("ArpeggiatorCore: a deep speed curve keeps the mean speed at the lowest and highest lane speeds",
+          "[processors][arpeggiator_core][lanes][curve]") {
+    // Gradus audit GRA-U07: a clamp of the curved speed to 0.1 to 8 raised the slow steps of a slow lane and lowered the
+    // fast steps of a fast one.
+    constexpr size_t kSteps = 6400;
+    constexpr size_t kLength = 16;
+    constexpr size_t kLoops2 = 2 * kLength;
+    struct Curve {
+        const char* name;
+        CurveTable table;
+    };
+    const std::array<Curve, 3> curves = {{{.name = "sine", .table = sineCurve()},
+                                          {.name = "triangle", .table = triangleCurve()},
+                                          {.name = "saw", .table = sawCurve()}}};
+    const auto playedWith = [](size_t length, const CurveTable& table, float speed, float depth) {
+        return playedPitchLaneSteps(length, kSteps, [&](ArpeggiatorCore& arp) {
+            arp.setLaneSpeed(kAuditPitchLane, speed);
+            arp.setLaneSpeedCurveTable(kAuditPitchLane, table);
+            arp.consumePendingCurveTables();
+            arp.setLaneSpeedCurveDepth(kAuditPitchLane, depth);
+            arp.setLaneSpeedCurveEnabled(kAuditPitchLane, true);
+        });
+    };
+    // At 4x the lane can move on by more than half a loop in one arp step, and a count modulo 16 would lose a whole one.
+    // So a lane of 32 steps runs the curve twice: its steps k and k + 16 read the values that step k of the 16-step lane
+    // reads, so it moves as that lane does, and it shows that no arp step covers a loop.
+    const auto twice = [](const CurveTable& table) {
+        CurveTable out{};
+        for (size_t i = 0; i < out.size(); ++i) {
+            const size_t step = std::min((i * kLoops2 + 254) / 255, kLoops2 - 1);  // the step that reads entry i
+            out[i] = table[(step % kLength) * 255 / kLength];
+        }
+        return out;
+    };
+
+    for (const float speed : {0.25f, 2.0f, 4.0f}) {
+        // A whole number of loops of 64, 8 or 4 arp steps
+        constexpr size_t kLast = 6336;
+        for (const Curve& curve : curves) {
+            for (const float depth : {0.85f, 1.0f}) {
+                const auto played = playedWith(kLength, curve.table, speed, depth);
+                const auto counted = playedWith(kLoops2, twice(curve.table), speed, depth);
+                REQUIRE(played.size() == kSteps);
+                REQUIRE(counted.size() == kSteps);
+                INFO("speed " << speed << "x, " << curve.name << " at depth " << depth << ": " << listOf(counted, kLoops2));
+                size_t furthest = 0;
+                for (size_t k = 1; k < kSteps; ++k) {
+                    furthest = std::max(furthest, (static_cast<size_t>(counted[k]) + kLoops2 -
+                                                   static_cast<size_t>(counted[k - 1])) % kLoops2);
+                }
+                CHECK(furthest < kLength);
+                const double set = static_cast<double>(speed);
+                CHECK(lanePace(played, 0, kLast, kLength) == Catch::Approx(set).margin(0.02 * set));
+                CHECK(lanePace(counted, 0, kLast, kLoops2) == Catch::Approx(set).margin(0.02 * set));
+            }
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

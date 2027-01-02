@@ -8,7 +8,8 @@
 // shows in each window the page that they ask for. A tree that attachTree() has prepared follows by itself.
 // ==============================================================================
 
-#include "editor_windows_probe.h"  // includes this file again, after its types: so no #pragma once here
+// It includes this file again, after its types: so no #pragma once here.
+#include "editor_windows_probe.h"  // NOLINT(misc-header-include-cycle) on purpose, see above
 
 #ifndef KRATE_EDITOR_WINDOWS_PAGES_H
 #define KRATE_EDITOR_WINDOWS_PAGES_H

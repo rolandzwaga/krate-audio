@@ -6,18 +6,30 @@
 // (parameters/speed_curve_message.h); this case pins what the controller puts on the wire, so moving the encoder
 // cannot change a byte.
 
+#include <editor_windows_probe.h>
+#include <preset_browser_probe.h>
+
 #include "controller/controller.h"
 #include "plugin_ids.h"
+#include "processor/processor.h"
+#include "ui/detail_strip.h"
 #include "ui/speed_curve_data.h"
+#include "ui/speed_curve_editor.h"
+#include "ui/speed_curve_presets.h"
+#include "ui/toggle_button.h"
 
+#include "base/source/updatehandler.h"
 #include "pluginterfaces/vst/ivstmessage.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstring>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -48,10 +60,11 @@ std::vector<char> binary(Steinberg::Vst::IAttributeList& attrs, const char* key)
     return {first, first + size};
 }
 
-// The processor end of the connection: records every message the controller sends.
+// The processor end of the connection: records every message the controller sends, and hands it on to `processor`.
 class RecordingPeer final : public Steinberg::Vst::IConnectionPoint {
 public:
     std::vector<CapturedMessage> messages;
+    Steinberg::Vst::IConnectionPoint* processor = nullptr;
 
     Steinberg::tresult PLUGIN_API connect(IConnectionPoint* /*other*/) override { return Steinberg::kResultOk; }
     Steinberg::tresult PLUGIN_API disconnect(IConnectionPoint* /*other*/) override { return Steinberg::kResultOk; }
@@ -66,6 +79,7 @@ public:
             m.curveData = binary(*attrs, "curveData");
         }
         messages.push_back(std::move(m));
+        if (processor != nullptr) processor->notify(message);
         return Steinberg::kResultOk;
     }
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID /*iid*/, void** obj) override {
@@ -161,6 +175,106 @@ TEST_CASE("Gradus SpeedCurveTable message carries the curve byte for byte", "[gr
 
     ctrl->disconnect(&peer);
     ctrl->terminate();
+}
+
+// Gradus audit GRA-044: the curves of the MIDI Delay and the Sequencer Note lane (ruling T4.1 (a)). Whatever page or strip
+// shows them: each of the ten lanes has a switch and a curve editor, and both reach the processor's lane.
+TEST_CASE("Gradus: every lane with a Speed Curve Depth has a curve in the editor", "[gradus][controller][ui][speedcurve]") {
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    using Steinberg::Vst::ParamID;
+    const std::set<Steinberg::int64> allLanes{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};  // engine order: 8 MIDI Delay, 9 Sequencer Note
+    const auto depthId = [](Steinberg::int64 lane) -> ParamID {
+        if (lane == 8) return Gradus::kArpMidiDelayLaneSpeedCurveDepthId;
+        if (lane == 9) return Gradus::kArpSequencerNoteLaneSpeedCurveDepthId;
+        return static_cast<ParamID>(Gradus::kArpVelocityLaneSpeedCurveDepthId + lane);
+    };
+    const auto depthOf = [](Steinberg::int64 lane) { return 0.05 + 0.09 * static_cast<double>(lane); };
+    const std::string uidesc = std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc";
+    constexpr auto kPreset = Gradus::SpeedCurvePreset::Triangle;
+
+    Krate::TestSupport::ensureVstguiInitialized();
+    Steinberg::Vst::HostApplication host;
+    Gradus::Processor processor;
+    REQUIRE(processor.initialize(&host) == Steinberg::kResultOk);
+    RecordingPeer peer;
+    peer.processor = &processor;
+    const auto ctrl = Steinberg::owned(new Gradus::Controller());
+    REQUIRE(ctrl->initialize(&host) == Steinberg::kResultOk);
+    REQUIRE(ctrl->connect(&peer) == Steinberg::kResultOk);
+    for (const Steinberg::int64 lane : allLanes) ctrl->setParamNormalized(depthId(lane), depthOf(lane));
+
+    const auto curveEditorsOf = [](const ProbeEditor& window) {
+        std::vector<Gradus::SpeedCurveEditor*> curves;
+        window.frame().getChildViewsOfType<Gradus::SpeedCurveEditor>(curves, true);
+        return curves;
+    };
+    // A headless frame attaches no view, so the container of the pages stays empty by itself (editor_windows_pages.h).
+    const auto showPageOfSource = [](const ProbeEditor& window) {
+        Steinberg::UpdateHandler::instance()->triggerDeferedUpdates();
+        Krate::TestSupport::EditorWindowsProbeDetail::followControls(window.frame());
+    };
+    // The page of Source = Live, then the one of Sequencer: on each, every lane of the strip in turn.
+    for (const double source : {0.0, 1.0}) {
+        ctrl->setParamNormalized(Gradus::kArpSourceModeId, source);
+        ProbeEditor window(*ctrl, "editor", uidesc);
+        showPageOfSource(window);
+        std::vector<Gradus::DetailStrip*> strips;
+        window.frame().getChildViewsOfType<Gradus::DetailStrip>(strips, true);
+        REQUIRE(strips.size() == 1);
+        for (int lane = 0; lane <= 8; ++lane) {
+            strips.front()->selectLane(lane);
+            // The switch of a curve is bound to no parameter.
+            std::vector<Krate::Plugins::ToggleButton*> switches;
+            window.frame().getChildViewsOfType<Krate::Plugins::ToggleButton>(switches, true);
+            for (auto* const toggle : switches) {
+                if (toggle->getTag() != -1 || !toggle->isVisible()) continue;
+                toggle->setValueNormalized(1.0F);
+                toggle->valueChanged();
+            }
+        }
+        for (auto* const curve : curveEditorsOf(window)) curve->applyPreset(kPreset);
+        window.close();
+    }
+
+    std::set<Steinberg::int64> lanesOn;
+    std::set<Steinberg::int64> lanesShaped;
+    Gradus::SpeedCurveData shape;
+    shape.points = Gradus::generatePreset(kPreset);
+    for (const CapturedMessage& m : peer.messages) {
+        if (m.id != "SpeedCurveTable") continue;
+        INFO("a message for lane " << m.lane);
+        CHECK(allLanes.contains(m.lane));
+        CHECK(m.depth == depthBits(static_cast<float>(ctrl->getParamNormalized(depthId(m.lane)))));
+        if (m.enabled != 1) continue;
+        lanesOn.insert(m.lane);
+        if (m.table == expectedTable(shape)) lanesShaped.insert(m.lane);
+    }
+    CHECK(lanesOn == allLanes);
+    CHECK(lanesShaped == allLanes);
+
+    // The project that the processor saves shows every curve again.
+    Steinberg::MemoryStream saved;
+    REQUIRE(processor.getState(&saved) == Steinberg::kResultOk);
+    const auto reopened = Steinberg::owned(new Gradus::Controller());
+    REQUIRE(reopened->initialize(&host) == Steinberg::kResultOk);
+    saved.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+    REQUIRE(reopened->setComponentState(&saved) == Steinberg::kResultOk);
+    reopened->setParamNormalized(Gradus::kArpSourceModeId, 1.0);  // with the page of the Sequencer Note lane
+    {
+        ProbeEditor window(*reopened, "editor", uidesc);
+        showPageOfSource(window);
+        const auto curves = curveEditorsOf(window);
+        const auto shown = std::ranges::count_if(curves, [](const Gradus::SpeedCurveEditor* curve) {
+            return curve->curveData().enabled && curve->curveData().presetIndex == static_cast<int>(kPreset);
+        });
+        CHECK(shown == static_cast<std::ptrdiff_t>(allLanes.size()));
+        window.close();
+    }
+
+    reopened->terminate();
+    ctrl->disconnect(&peer);
+    ctrl->terminate();
+    processor.terminate();
 }
 
 }} // namespace KRATE_UNITY_ID

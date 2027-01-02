@@ -3646,8 +3646,9 @@ TEST_CASE("SpiceHumanize_ControllerSync_AfterLoad",
 }
 
 // T081: Overlay is ephemeral: NOT restored after save/load.
-// Trigger Dice, save state, load into fresh ArpeggiatorCore -- overlay should
-// be identity (default), not the random values from before save (FR-030)
+// Trigger Dice, save state, load into fresh ArpeggiatorCore -- it plays the fixed
+// starting pattern of a core that was never diced, not the random values from
+// before the save (FR-030)
 TEST_CASE("SpiceHumanize_OverlayEphemeral_NotRestoredAfterLoad",
           "[arp][integration][spice-dice-humanize][state]") {
     using namespace Krate::DSP;
@@ -3661,6 +3662,7 @@ TEST_CASE("SpiceHumanize_OverlayEphemeral_NotRestoredAfterLoad",
     arp1.setTempoSync(true);
     arp1.setNoteValue(NoteValue::Eighth, NoteModifier::None);
     arp1.setGateLength(80.0f);
+    arp1.velocityLane().setLength(8);  // 8 overlay values, not only the first
 
     arp1.noteOn(60, 100);
     arp1.triggerDice();
@@ -3703,45 +3705,53 @@ TEST_CASE("SpiceHumanize_OverlayEphemeral_NotRestoredAfterLoad",
         REQUIRE(ok);
     }
 
-    ArpeggiatorCore arp2;
-    arp2.prepare(44100.0, 512);
-    arp2.setEnabled(true);
-    arp2.setMode(ArpMode::Up);
-    arp2.setTempoSync(true);
-    arp2.setNoteValue(NoteValue::Eighth, NoteModifier::None);
-    arp2.setGateLength(80.0f);
-    arp2.setSpice(loadedParams.spice.load());  // 1.0
-    // Note: triggerDice() NOT called -- overlay should be identity
+    // A core that was never diced, playing its first 8 notes at the given Spice
+    auto playUndiced = [&](float spice) {
+        ArpeggiatorCore arp;
+        arp.prepare(44100.0, 512);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setTempoSync(true);
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        arp.setGateLength(80.0f);
+        arp.velocityLane().setLength(8);
+        arp.setSpice(spice);
+        // Note: triggerDice() NOT called -- overlay should be the starting pattern
 
-    arp2.noteOn(60, 100);
+        arp.noteOn(60, 100);
 
-    std::vector<uint8_t> postLoadVelocities;
-    for (int block = 0; block < 200; ++block) {
-        size_t n = arp2.processBlock(ctx, events);
-        for (size_t i = 0; i < n; ++i) {
-            if (events[i].type == ArpEvent::Type::NoteOn) {
-                postLoadVelocities.push_back(events[i].velocity);
+        std::vector<uint8_t> velocities;
+        for (int block = 0; block < 200; ++block) {
+            size_t n = arp.processBlock(ctx, events);
+            for (size_t i = 0; i < n; ++i) {
+                if (events[i].type == ArpEvent::Type::NoteOn) {
+                    velocities.push_back(events[i].velocity);
+                }
             }
+            if (velocities.size() >= 8) break;
         }
-        if (postLoadVelocities.size() >= 8) break;
-    }
+        return velocities;
+    };
+
+    auto postLoadVelocities = playUndiced(loadedParams.spice.load());  // 1.0
     REQUIRE(postLoadVelocities.size() >= 8);
 
-    // Step 4: Verify the two velocity sequences differ.
-    // arp1 had random overlay (from triggerDice), arp2 has identity overlay.
-    // With identity overlay at Spice=1.0, the velocity should reflect overlay values
-    // of 1.0 (identity), so all velocities should be 100 (original noteOn velocity).
-    // The pre-dice velocities should NOT all be 100 (they should be random).
-    bool allPostLoadAre100 = true;
-    for (size_t i = 0; i < std::min(postLoadVelocities.size(), size_t{8}); ++i) {
-        if (postLoadVelocities[i] != 100) allPostLoadAre100 = false;
-    }
-    CHECK(allPostLoadAre100);  // Identity overlay at Spice=1.0 -> velocity = base velocity
+    // The reference: the same core without any save or load
+    auto neverDicedVelocities = playUndiced(1.0f);
+    REQUIRE(neverDicedVelocities.size() >= 8);
+
+    // Step 4: The loaded core plays what a never-diced core plays, not what the
+    // diced arp1 played. At Spice=1.0 the velocities are the overlay's alone.
+    preDiceVelocities.resize(8);
+    postLoadVelocities.resize(8);
+    neverDicedVelocities.resize(8);
+    CHECK(postLoadVelocities == neverDicedVelocities);
+    CHECK(postLoadVelocities != preDiceVelocities);
 
     // At least some pre-dice velocities should NOT be 100 (they're random overlay values)
     bool anyPreDiceNot100 = false;
-    for (size_t i = 0; i < std::min(preDiceVelocities.size(), size_t{8}); ++i) {
-        if (preDiceVelocities[i] != 100) anyPreDiceNot100 = true;
+    for (uint8_t velocity : preDiceVelocities) {
+        if (velocity != 100) anyPreDiceNot100 = true;
     }
     CHECK(anyPreDiceNot100);  // Random overlay at Spice=1.0 -> velocities differ from base
 }

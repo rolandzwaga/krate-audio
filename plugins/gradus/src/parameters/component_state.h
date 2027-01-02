@@ -18,7 +18,9 @@
 // ranges and version gates differ from Ruinae's, which shares only the save prefix.
 //
 // Layout: state version (int32, kCurrentStateVersion), the arp block
-// (saveArpParams), the Sequencer Note lane appendix (saveSequencerNoteLaneParams).
+// (saveArpParams), the Sequencer Note lane appendix (saveSequencerNoteLaneParams), and, when one
+// of them is not off and flat, the speed curves of the MIDI Delay and Sequencer Note lanes
+// (saveLateSpeedCurves).
 // Audition params are session-only and never saved.
 // ==============================================================================
 
@@ -47,6 +49,9 @@ inline Steinberg::tresult writeComponentState(const ArpeggiatorParams& params, S
     // 3. Sequencer Note lane appendix (spec 142, v3)
     saveSequencerNoteLaneParams(params, streamer);
 
+    // 4. The speed curves of the two last lanes, if one is in use
+    saveLateSpeedCurves(params, streamer);
+
     return Steinberg::kResultOk;
 }
 
@@ -59,7 +64,7 @@ inline void makeFreshArpState(ArpeggiatorParams& params)
 
 /// Stream -> @p params: the one reader of the Gradus component state. @p params should be fresh (makeFreshArpState):
 /// whatever the stream does not carry (v1 / v2: the Sequencer Note lane appendix; an older arp block: its later
-/// sections) keeps that default (FR-039a). @return false when the stream is not a loadable Gradus state (no version,
+/// sections; the two curves at the end) keeps that default (FR-039a). @return false when the stream is not a loadable Gradus state (no version,
 /// a version isLoadableStateVersion refuses, or a section cut inside its data).
 inline bool readComponentState(Steinberg::IBStreamer& streamer, ArpeggiatorParams& params)
 {
@@ -71,6 +76,8 @@ inline bool readComponentState(Steinberg::IBStreamer& streamer, ArpeggiatorParam
     if (!loadArpParams(params, streamer))
         return false;
     if (!loadSequencerNoteLaneParams(params, streamer))
+        return false;
+    if (!loadLateSpeedCurves(params, streamer))
         return false;
     // The arp is always on in Gradus: MIDI mode whatever the stream says
     params.operatingMode.store(kArpMIDI, std::memory_order_relaxed);
