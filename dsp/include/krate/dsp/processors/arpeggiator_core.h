@@ -867,10 +867,12 @@ public:
                 readSlot, std::memory_order_acq_rel);
             readSlot = static_cast<uint8_t>(prev & kCurveSlotMask);
             laneSpeedCurveTables_[i] = laneSpeedCurveTablesStaging_[i][readSlot];
+            laneCurveMeans_[i].length = 0;  // of the old table
         }
     }
 
-    /// @brief Set speed curve depth for a lane (0 = off, 1 = full range).
+    /// @brief Set speed curve depth for a lane (0 = off, 1 = full range). The curve moves the steps inside the loop;
+    /// the loop takes length / speed arp steps at every depth (GRA-031, ruling T3.2 (a)).
     void setLaneSpeedCurveDepth(size_t laneIndex, float depth) noexcept {
         if (laneIndex < kNumLanes)
             laneSpeedCurveDepths_[laneIndex].store(std::clamp(depth, 0.0f, 1.0f),
@@ -1908,6 +1910,28 @@ private:
         }
     }
 
+    /// @brief What a lane's speed curve makes of its speed at a lane step: a table value of 0.5 leaves it, 0 takes
+    /// the depth off and 1 adds it. At least a tenth of the speed is left.
+    [[nodiscard]] float laneCurveFactor(size_t laneIdx, size_t step, size_t length, float depth) const noexcept {
+        const float loopPos = static_cast<float>(step) / std::max(1.0f, static_cast<float>(length));
+        const auto tableIdx = static_cast<size_t>(std::clamp(static_cast<int>(loopPos * 255.0f), 0, 255));
+        const float offset = (laneSpeedCurveTables_[laneIdx][tableIdx] - 0.5f) * 2.0f * depth;
+        return 1.0f + std::max(-0.9f, offset);
+    }
+
+    /// @brief The mean time the lane steps of one loop take under the curve, in units of the time at the lane's own
+    /// speed. The lane stays longer on its slow steps, so without this factor in the speed every curve would slow the
+    /// loop down. Audio thread; at most 32 table reads, when the table, the depth or the length has changed.
+    [[nodiscard]] float laneCurveMean(size_t laneIdx, size_t length, float depth) noexcept {
+        LaneCurveMean& cached = laneCurveMeans_[laneIdx];
+        if (cached.length != length || cached.depth != depth) {
+            float sum = 0.0f;
+            for (size_t step = 0; step < length; ++step) sum += 1.0f / laneCurveFactor(laneIdx, step, length, depth);
+            cached = {.length = length, .depth = depth, .mean = sum / static_cast<float>(length)};
+        }
+        return cached.mean;
+    }
+
     /// @brief Fire a step: advance NoteSelector, emit NoteOn, schedule NoteOff.
     void fireStep(const BlockContext& ctx,
                           int32_t sampleOffset,
@@ -2211,6 +2235,13 @@ private:
     // the same reason as laneSpeedCurveEnabled_ below.
     std::array<std::atomic<float>, kNumLanes> laneSpeedCurveDepths_{};
     std::array<std::atomic<bool>, kNumLanes> laneSpeedCurveEnabled_{};
+    /// laneCurveMean() and what it was worked out for (audio thread only). Length 0: not yet.
+    struct LaneCurveMean {
+        size_t length = 0;
+        float depth = 0.0f;
+        float mean = 1.0f;
+    };
+    std::array<LaneCurveMean, kNumLanes> laneCurveMeans_{};
 
     // =========================================================================
     // Modifier Configuration (073-per-step-mods)

@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dragging in the piano roll paints the step you start on** — A drag from step 1 to step 6 set steps 2 to 6 and left step 1 as it was, so the sequence missed its first note.
 - **Ratchet hits with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
 - **Source Sequencer: with a count-in, beat 0 plays the first step** — When the host started before beat 0, the pattern counted from there, so the whole song could play other notes than without the count-in. It now runs backwards from beat 0, with the speed and swing of each lane and the conditions, and First plays at beat 0.
+- **A Speed Curve keeps the loop length of its lane** — A curve also slowed the whole lane down, a sine at full depth to about a third, so the lane drifted away from the others. It now only moves the steps inside the loop, and the lane keeps the average speed you set. Patterns and presets with a curve play differently.
 
 ## [1.12.2] - 2026-12-28
 

@@ -742,7 +742,6 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // v1.5 Part 2: Length Jitter re-rolls pattern length on wrap.
             auto advanceLaneBySpeed = [this](auto& lane, size_t laneIdx) {
                 float& accum = laneAccumulators_[laneIdx];
-                float speed = laneSpeedMultipliers_[laneIdx];
 
                 // Apply speed curve modulation: curve offsets the center speed.
                 // Depth is written from the message thread, so load it once and
@@ -750,19 +749,17 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // separate loads could straddle a write and disagree.
                 const float curveDepth =
                     laneSpeedCurveDepths_[laneIdx].load(std::memory_order_relaxed);
-                if (laneSpeedCurveEnabled_[laneIdx].load(std::memory_order_relaxed) &&
-                    curveDepth > 0.0f) {
-                    float loopPos = static_cast<float>(lane.currentStep())
-                                  / std::max(1.0f, static_cast<float>(lane.length()));
-                    int tableIdx = std::clamp(
-                        static_cast<int>(loopPos * 255.0f), 0, 255);
-                    float curveVal = laneSpeedCurveTables_[laneIdx]
-                                     [static_cast<size_t>(tableIdx)];
-                    // curveVal 0.5 = no offset, 0.0 = -depth, 1.0 = +depth
-                    float offset = (curveVal - 0.5f) * 2.0f * curveDepth;
-                    speed *= (1.0f + offset);
-                    speed = std::clamp(speed, 0.1f, 8.0f);
-                }
+                const bool curved =
+                    laneSpeedCurveEnabled_[laneIdx].load(std::memory_order_relaxed) && curveDepth > 0.0f;
+                // Times the mean, so that one loop takes length / speed arp steps (GRA-031)
+                const float centerSpeed =
+                    laneSpeedMultipliers_[laneIdx] * (curved ? laneCurveMean(laneIdx, lane.length(), curveDepth) : 1.0f);
+                const auto speedHere = [&]() noexcept {
+                    if (!curved) return centerSpeed;
+                    const float factor = laneCurveFactor(laneIdx, lane.currentStep(), lane.length(), curveDepth);
+                    return std::clamp(centerSpeed * factor, 0.1f, 8.0f);
+                };
+                float speed = speedHere();
 
                 const float swing = laneSwingAmounts_[laneIdx];
                 uint8_t& counter = laneSwingCounters_[laneIdx];
@@ -809,6 +806,12 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
 
                     ++counter;
+                    if (curved) {
+                        // The rest of this arp step runs at the speed of the lane step it has reached
+                        const float reached = speedHere();
+                        accum *= reached / speed;
+                        speed = reached;
+                    }
                     threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };
