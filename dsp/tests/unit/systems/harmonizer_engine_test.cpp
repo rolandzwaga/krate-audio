@@ -6318,3 +6318,53 @@ TEST_CASE("HarmonizerEngine unmuted voice never replays old audio", "[systems][h
         }
     }
 }
+
+// RUI-034, follow-up: a voice starts on empty buffers while the input runs on. The edge of their refill left the shifter
+// up to 100 ms later, when the voice's fade-in was nearly open.
+TEST_CASE("HarmonizerEngine added voice brings no refill edge", "[systems][harmonizer][click]") {
+    using namespace Krate::DSP;
+    struct Mode {
+        PitchMode mode;
+        const char* name;
+    };
+    for (const auto& m : {Mode{PitchMode::Simple, "Simple"}, Mode{PitchMode::Granular, "Granular"},
+                          Mode{PitchMode::PhaseVocoder, "Phase Vocoder"}, Mode{PitchMode::PitchSync, "Pitch Sync"}}) {
+        for (const bool again : {true, false}) {
+            for (const float onsetMs : {0.0f, 20.0f, 50.0f}) {
+                DYNAMIC_SECTION(m.name << (again ? ", removed and added again" : ", added for the first time")
+                                       << ", onset " << onsetMs << " ms") {
+                    HarmonizerEngine engine;
+                    setupTransitionEngine(engine, m.mode, again ? 2 : 1);
+                    // Voice 1 alone on the right.
+                    engine.setVoicePan(0, -1.0f);
+                    engine.setVoicePan(1, 1.0f);
+                    engine.setVoiceInterval(1, 7);
+                    engine.setVoiceLevel(1, 0.0f);
+                    engine.setVoiceDelay(1, onsetMs);
+                    engine.snapParameters();
+
+                    TransitionSine src;
+                    src.frequency = 220.0;
+                    std::vector<float> outL;
+                    std::vector<float> outR;
+                    renderOne(engine, &src, blocks(80), outL, outR);
+                    if (again) {
+                        engine.setNumVoices(1);
+                        renderOne(engine, &src, blocks(40), outL, outR);
+                    }
+                    const std::size_t added = outR.size();
+                    REQUIRE(peakAbs(outR, added - blocks(5), added) < 1e-6f);
+                    engine.setNumVoices(2);
+                    renderOne(engine, &src, blocks(160), outL, outR);
+
+                    const std::size_t settled = added + blocks(80);  // ~0.46 s
+                    const float steady = maxAbsStep(outR, settled, outR.size());
+                    const float across = maxAbsStep(outR, added - 1, settled);
+                    INFO("largest step: steady " << steady << ", after the voice was added " << across);
+                    CHECK(steady > 0.01f);
+                    CHECK(across <= 1.5f * steady);
+                }
+            }
+        }
+    }
+}

@@ -61,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A hot Tape delay saturates instead of crackling** — Every time the repeats passed full scale, with Feedback above 100 % or a loud input, their level dropped by a quarter from one sample to the next. They now bend smoothly from 75 % of full scale on and never pass it. Loud repeats at a Feedback of about 100 % settle up to 1 dB lower than before; quieter ones are unchanged.
 - **Changing the delay type no longer clicks** — While a sound played, the second echo of the new type began with a click when it was Digital or Ping Pong, and a type chosen within 30 ms of the switch before it ended that switch with a click.
 - **A new delay type takes over after 5 s at most** — With a long synced time at a slow tempo the old one played on for up to 36 s.
-- **A harmonizer voice that comes back no longer plays old sound** — Raising a voice from -60 dB in Phase Vocoder mode began with up to 80 ms of sound from before it was muted, however long ago that was, and a click. A voice removed with Num Voices and added again did the same in every pitch mode, more quietly.
+- **A harmonizer voice that comes back no longer plays old sound** — Raising a voice from -60 dB in Phase Vocoder mode began with up to 80 ms of sound from before it was muted, however long ago that was, and a click. A voice removed with Num Voices and added again did the same in every pitch mode, more quietly. Nor does a voice added while the harmonizer sounds click any more: with a Delay of its own it began with a loud one in Simple, Granular and Pitch Sync mode.
 
 ## [1.3.2] - 2026-12-28
 
