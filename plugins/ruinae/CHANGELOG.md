@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Chorus no longer gets quieter with more Voices** — The wet signal lost 3 to 6 dB with 2 to 4 voices. Patches that use them get that much more chorus.
 - **The Sync oscillator's Reverse mode no longer adds harsh, inharmonic tones** — Every turn and every wave edge was smoothed the wrong way round, so notes from the middle of the keyboard up carried loud aliasing. Patches that use Reverse sound cleaner.
 - **The Square and Pulse waves of the Sync oscillator are as clean as its Sawtooth** — Only one of the two edges of each wave was smoothed, in all sync modes.
+- **The harmonizer's Phase Vocoder mode plays the interval you set** — Voices shifted down often sounded at a wrong pitch or hardly at all (A4 an octave down came out at 237 Hz instead of 220 Hz), and voices shifted up by a fifth or more lost up to 8 dB to a rough warble. Every interval is now in tune, clean and at full level. Patches that use this mode sound clearer.
+- **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
 
 ## [1.3.2] - 2026-12-28
 

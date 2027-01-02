@@ -2577,7 +2577,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 864
+      "line": 866
     },
     {
       "name": "Piece",
@@ -2633,7 +2633,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/pitch_shift_processor.h",
-      "line": 1208
+      "line": 1213
     },
     {
       "name": "PitchSyncGranularShifter",

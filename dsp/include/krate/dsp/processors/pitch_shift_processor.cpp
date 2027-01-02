@@ -485,17 +485,9 @@ void PhaseVocoderPitchShifter::processFrame(const SpectralBuffer& analysis, Spec
         }
 
         // Step 1b-reset: Transient detection and phase reset (FR-012)
-        // Note: prevPhase_[k] already holds the current frame's analysis phase
-        // (updated above at line: prevPhase_[k] = phase), which is correct for
-        // phase reset per FR-012.
-        if (phaseResetEnabled_) {
-            const bool isTransient = transientDetector_.detect(magnitude_.data(), numBins);
-            if (isTransient) {
-                for (std::size_t k = 0; k < numBins; ++k) {
-                    synthPhase_[k] = prevPhase_[k];
-                }
-            }
-        }
+        // The reset itself follows in Step 1d, where the path of this frame is known.
+        const bool isTransient = phaseResetEnabled_ &&
+            transientDetector_.detect(magnitude_.data(), numBins);
 
         // Step 1c: Phase locking setup (peak detection + region assignment)
         if (phaseLockingEnabled_) {
@@ -539,91 +531,77 @@ void PhaseVocoderPitchShifter::processFrame(const SpectralBuffer& analysis, Spec
             }
         }
 
-        // Toggle-to-basic re-initialization check
-        if (wasLocked_ && !phaseLockingEnabled_) {
-            for (std::size_t k = 0; k < numBins; ++k) {
-                synthPhase_[k] = prevPhase_[k];
-            }
+        // Step 1d: Start from the phases of the input at a transient, and when the path
+        // changes: the locked path keeps the rotation of each analysis bin in synthPhase_
+        // (0 = the phase of the input), the basic path the phase of each output bin.
+        // prevPhase_[k] already holds the analysis phase of this frame.
+        const bool shiftRegions = phaseLockingEnabled_ && numPeaks_ > 0;
+        const bool restartPhases = isTransient || shiftRegions != wasLocked_;
+        if (restartPhases && !shiftRegions) {
+            std::copy(prevPhase_.begin(), prevPhase_.end(), synthPhase_.begin());
         }
-        wasLocked_ = phaseLockingEnabled_;
+        wasLocked_ = shiftRegions;
 
-        // Step 2: Pitch shift by scaling frequencies and resampling spectrum
+        // Step 2: Pitch shift
         synthesis.reset();
 
-        if (phaseLockingEnabled_ && numPeaks_ > 0) {
-            // Two-pass synthesis: peaks first, then non-peaks
+        if (shiftRegions) {
+            // Shift the region of influence of each peak as a whole, so that its bins
+            // keep their relative magnitudes and phases, and rotate it by the phase that
+            // the frequency shift accumulates from hop to hop (J. Laroche, M. Dolson, "New
+            // phase-vocoder techniques for pitch-shifting, harmonizing and other exotic
+            // effects", IEEE WASPAA 1999, sections 3.1 to 3.5).
+            const float detune = pitchRatio - 1.0f;
+            const float binsPerPhaseInc = static_cast<float>(fftSize_) /
+                                          (kTwoPi * static_cast<float>(hopSize_));
 
-            // Pass 1: Process PEAK bins only (accumulate synthPhase_ for peaks)
-            for (std::size_t k = 0; k < numBins; ++k) {
-                float srcBin = static_cast<float>(k) / pitchRatio;
-                if (srcBin >= static_cast<float>(numBins - 1)) continue;
-
-                auto srcBinRounded = static_cast<std::size_t>(srcBin + 0.5f);
-                if (srcBinRounded >= numBins) srcBinRounded = numBins - 1;
-
-                if (!isPeak_[srcBinRounded]) continue; // Skip non-peaks in Pass 1
-
-                // Standard bin mapping and magnitude interpolation
-                auto srcBin0 = static_cast<std::size_t>(srcBin);
-                std::size_t srcBin1 = srcBin0 + 1;
-                if (srcBin1 >= numBins) srcBin1 = numBins - 1;
-
-                float frac = srcBin - static_cast<float>(srcBin0);
-                float mag = magnitude_[srcBin0] * (1.0f - frac) + magnitude_[srcBin1] * frac;
-                shiftedMagnitude_[k] = mag;
-
-                // Peak bin: standard horizontal phase propagation
-                float freq = frequency_[srcBin0] * pitchRatio;
-                synthPhase_[k] += freq;
-                synthPhase_[k] = wrapPhase(synthPhase_[k]);
-
-                float real = mag * std::cos(synthPhase_[k]);
-                float imag = mag * std::sin(synthPhase_[k]);
-                synthesis.setCartesian(k, real, imag);
+            // All rotations first: writing one region overwrites bins that the next
+            // peak may have belonged to in the last frame.
+            for (std::size_t i = 0; i < numPeaks_; ++i) {
+                const std::size_t peak = peakIndices_[i];
+                peakRotation_[i] = restartPhases
+                    ? 0.0f
+                    : wrapPhase(synthPhase_[peak] + frequency_[peak] * detune);
             }
 
-            // Pass 2: Process NON-PEAK bins (use peak phases from Pass 1)
-            for (std::size_t k = 0; k < numBins; ++k) {
-                float srcBin = static_cast<float>(k) / pitchRatio;
-                if (srcBin >= static_cast<float>(numBins - 1)) continue;
+            std::size_t k = 0;
+            for (std::size_t i = 0; i < numPeaks_; ++i) {
+                const std::size_t peak = peakIndices_[i];
+                const float shift = frequency_[peak] * detune * binsPerPhaseInc;
+                const auto wholeBins = static_cast<std::ptrdiff_t>(std::lround(shift));
+                // The whole-bin move turns the phase by pi per bin at the centre of the
+                // frame; the rest of the shift is added here, so the centre stays in phase
+                // when the rounding moves to another bin.
+                const float angle = peakRotation_[i] +
+                                    kPi * (shift - static_cast<float>(wholeBins));
+                const float rotationRe = std::cos(angle);
+                const float rotationIm = std::sin(angle);
 
-                auto srcBinRounded = static_cast<std::size_t>(srcBin + 0.5f);
-                if (srcBinRounded >= numBins) srcBinRounded = numBins - 1;
+                for (; k < numBins && regionPeak_[k] == peak; ++k) {
+                    synthPhase_[k] = peakRotation_[i];
 
-                if (isPeak_[srcBinRounded]) continue; // Skip peaks in Pass 2
+                    // Below 0 Hz the bin lands on its mirror image
+                    const std::ptrdiff_t shifted = static_cast<std::ptrdiff_t>(k) + wholeBins;
+                    const bool mirrored = shifted < 0;
+                    const auto target = static_cast<std::size_t>(mirrored ? -shifted : shifted);
+                    if (target >= numBins) continue;
 
-                // Standard bin mapping and magnitude interpolation
-                auto srcBin0 = static_cast<std::size_t>(srcBin);
-                std::size_t srcBin1 = srcBin0 + 1;
-                if (srcBin1 >= numBins) srcBin1 = numBins - 1;
+                    // Formant preservation: move the bin from the envelope at its old place
+                    // to the envelope at its new one. (An envelope of the shifted spectrum
+                    // would be pulled down by the empty bins between the regions.)
+                    const float gain = formantPreserve_
+                        ? std::clamp(originalEnvelope_[target] /
+                                         std::max(originalEnvelope_[k], 1e-10f), 0.01f, 100.0f)
+                        : 1.0f;
 
-                float frac = srcBin - static_cast<float>(srcBin0);
-                float mag = magnitude_[srcBin0] * (1.0f - frac) + magnitude_[srcBin1] * frac;
-                shiftedMagnitude_[k] = mag;
-
-                // Non-peak bin: identity phase locking via rotation angle
-                uint16_t analysisPeak = regionPeak_[srcBinRounded];
-
-                // Find the synthesis bin corresponding to the analysis peak
-                auto synthPeakBin = static_cast<std::size_t>(
-                    static_cast<float>(analysisPeak) * pitchRatio + 0.5f);
-                if (synthPeakBin >= numBins) synthPeakBin = numBins - 1;
-
-                // Rotation angle: peak's synthesis phase minus peak's analysis phase
-                float analysisPhaseAtPeak = prevPhase_[analysisPeak];
-                float rotationAngle = synthPhase_[synthPeakBin] - analysisPhaseAtPeak;
-
-                // Apply rotation to this bin's analysis phase (interpolated)
-                float analysisPhaseAtSrc = prevPhase_[srcBin0] * (1.0f - frac)
-                                         + prevPhase_[srcBin1] * frac;
-                float phaseForOutput = analysisPhaseAtSrc + rotationAngle;
-
-                // Store in synthPhase_ for formant step compatibility
-                synthPhase_[k] = phaseForOutput;
-
-                float real = mag * std::cos(phaseForOutput);
-                float imag = mag * std::sin(phaseForOutput);
-                synthesis.setCartesian(k, real, imag);
+                    const float re = analysis.getReal(k);
+                    const float im = analysis.getImag(k);
+                    const float outRe = gain * (re * rotationRe - im * rotationIm);
+                    const float outIm = gain * (re * rotationIm + im * rotationRe);
+                    synthesis.setCartesian(target,
+                                           synthesis.getReal(target) + outRe,
+                                           synthesis.getImag(target) + (mirrored ? -outIm : outIm));
+                }
             }
         } else {
             // Basic path: standard per-bin phase accumulation (pre-modification behavior)
@@ -660,8 +638,8 @@ void PhaseVocoderPitchShifter::processFrame(const SpectralBuffer& analysis, Spec
             }
         }
 
-        // Step 3: Apply formant preservation if enabled
-        if (formantPreserve_) {
+        // Step 3: Apply formant preservation if enabled (the locked path has done it)
+        if (formantPreserve_ && !shiftRegions) {
             // Extract envelope of the shifted spectrum
             formantPreserver_.extractEnvelope(shiftedMagnitude_.data(), shiftedEnvelope_.data());
 
