@@ -317,33 +317,59 @@ FILE_COUNT=0
 TEMP_DIR=$(mktemp -d)
 trap "rm -rf $TEMP_DIR" EXIT
 
-# Process files
-for file in "${SOURCE_FILES[@]}"; do
+# Process files: $PARALLEL workers, each takes the next file nobody has claimed (mkdir is atomic) and writes its
+# result to $TEMP_DIR/<index>.out. Plain bash jobs, because macOS has bash 3.2 (no wait -n). With --fix one worker:
+# two files that fix the same header at the same time would corrupt it.
+[[ $FIX -eq 1 ]] && PARALLEL=1
+
+analyze_file() {
+    local index=$1 file=$2 output rc=0
     if [[ $QUIET -eq 0 ]]; then
         echo -e "\033[0;37mAnalyzing: $file\033[0m"
     fi
-
     if [[ -n "$TIMEOUT_CMD" ]]; then
-        OUTPUT=$("$TIMEOUT_CMD" -k 10 "$FILE_TIMEOUT" "$CLANG_TIDY" "${TIDY_ARGS[@]}" "$file" 2>&1)
-        RC=$?
-        if [[ $RC -eq 124 || $RC -eq 137 ]]; then
-            OUTPUT="$OUTPUT"$'\n'"$file: error: clang-tidy exceeded ${FILE_TIMEOUT} s and was killed (hung translation unit; diagnose it alone)"
+        output=$("$TIMEOUT_CMD" -k 10 "$FILE_TIMEOUT" "$CLANG_TIDY" "${TIDY_ARGS[@]}" "$file" 2>&1) || rc=$?
+        if [[ $rc -eq 124 || $rc -eq 137 ]]; then
+            output="$output"$'\n'"$file: error: clang-tidy exceeded ${FILE_TIMEOUT} s and was killed (hung translation unit; diagnose it alone)"
         fi
     else
-        OUTPUT=$("$CLANG_TIDY" "${TIDY_ARGS[@]}" "$file" 2>&1 || true)
+        output=$("$CLANG_TIDY" "${TIDY_ARGS[@]}" "$file" 2>&1) || rc=$?
+    fi
+    if [[ $rc -ne 0 && "$output" != *"error:"* ]]; then
+        output="$output"$'\n'"$file: error: clang-tidy ended with exit code $rc"
+    fi
+    printf '%s\n' "$output" > "$TEMP_DIR/$index.out"
+}
+
+worker() {
+    local i
+    for i in "${!SOURCE_FILES[@]}"; do
+        if mkdir "$TEMP_DIR/$i.claim" 2>/dev/null; then
+            analyze_file "$i" "${SOURCE_FILES[$i]}"
+        fi
+    done
+}
+
+for ((w = 0; w < PARALLEL && w < ${#SOURCE_FILES[@]}; w++)); do
+    worker &
+done
+wait
+
+# Results, in file order
+for i in "${!SOURCE_FILES[@]}"; do
+    if [[ -f "$TEMP_DIR/$i.out" ]]; then
+        OUTPUT=$(cat "$TEMP_DIR/$i.out")
+    else
+        OUTPUT="${SOURCE_FILES[$i]}: error: no result (its worker was killed)"
     fi
 
-    if [[ -n "$OUTPUT" ]]; then
-        # Count warnings and errors
-        WARNINGS=$(echo "$OUTPUT" | grep -c "warning:" || true)
-        ERRORS=$(echo "$OUTPUT" | grep -c "error:" || true)
+    WARNINGS=$(echo "$OUTPUT" | grep -c "warning:" || true)
+    ERRORS=$(echo "$OUTPUT" | grep -c "error:" || true)
+    WARNING_COUNT=$((WARNING_COUNT + WARNINGS))
+    ERROR_COUNT=$((ERROR_COUNT + ERRORS))
 
-        WARNING_COUNT=$((WARNING_COUNT + WARNINGS))
-        ERROR_COUNT=$((ERROR_COUNT + ERRORS))
-
-        if [[ $WARNINGS -gt 0 || $ERRORS -gt 0 ]]; then
-            echo "$OUTPUT"
-        fi
+    if [[ $WARNINGS -gt 0 || $ERRORS -gt 0 ]]; then
+        echo "$OUTPUT"
     fi
 
     FILE_COUNT=$((FILE_COUNT + 1))
