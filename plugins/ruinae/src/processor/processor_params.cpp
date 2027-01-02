@@ -801,6 +801,12 @@ void Processor::applyModRoutingParams() {
         arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice);
 
     }
+    // A route that left the arp leaves its last offset until the engine's next modulation cell, which starts every
+    // destination at exactly 0: the ticks go on so that the arp reads that 0 (RUI-007).
+    for (const auto dest : {RuinaeModDest::ArpRate, RuinaeModDest::ArpGateLength, RuinaeModDest::ArpOctaveRange,
+                            RuinaeModDest::ArpSwing, RuinaeModDest::ArpSpice}) {
+        arpRouted = arpRouted || engine_.getGlobalModOffset(dest) != 0.0f;
+    }
     arpModRouted_ = arpRouted;
 
     // --- Voice Mod Routes (per-voice modulation routing) ---
