@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Shimmer and Freeze's Harmonic Drones shift to the right pitch** *(shared pitch shifter)* — Notes from about C4 to E4 came out up to more than a semitone off when shifted up by 11 semitones or more, which includes the default octave. Every other shifted note was up to 6 cents off and is now exact. This changes the sound of both modes slightly, and clearly for those notes.
-- **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level. This changes the factory preset Spectral Freeze.
 
 ## [1.2.5] - 2026-12-28
 
