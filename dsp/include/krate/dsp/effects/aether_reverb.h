@@ -4613,10 +4613,10 @@ private:
         // A replacement, never a counter increment: SC-014 clause 2 requires
         // this path to leave getNonFiniteRecoveryCount() at 0.
         for (std::size_t k = 0; k < slice; ++k) {
-            const float l = inL[k];
-            const float r = inR[k];
-            preScratchL_[k] = isFinite(l) ? l : 0.0f;
-            preScratchR_[k] = isFinite(r) ? r : 0.0f;
+            const float left = inL[k];
+            const float right = inR[k];
+            preScratchL_[k] = isFinite(left) ? left : 0.0f;
+            preScratchR_[k] = isFinite(right) ? right : 0.0f;
             dryScratchL_[k] = preScratchL_[k];
             dryScratchR_[k] = preScratchR_[k];
         }

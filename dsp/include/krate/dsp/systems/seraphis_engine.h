@@ -614,19 +614,19 @@ public:
     /// The 64-sample loop around the saturator is a CADENCE CHOICE, NOT A SIZE
     /// CONSTRAINT: TapeSaturator::prepare ignores its block-size argument
     /// (tape_saturator.h:141) and TapeSaturator::process is per-sample stateful
-    /// and partition-invariant, so `satL_.process(l, n)` over the whole block
+    /// and partition-invariant, so `satL_.process(left, n)` over the whole block
     /// would be equally correct. Phase 8 must not copy the loop as if it were a
     /// requirement. The limiter is ALWAYS LAST and takes the whole block.
-    void processOutputStage(float* l, float* r, std::size_t n) noexcept {
-        if (l == nullptr || r == nullptr || n == 0 || !prepared_) {
+    void processOutputStage(float* left, float* right, std::size_t n) noexcept {
+        if (left == nullptr || right == nullptr || n == 0 || !prepared_) {
             return;  // FR-006 guard order
         }
         for (std::size_t done = 0; done < n; done += kControlChunkSamples) {
             const std::size_t slice = std::min(kControlChunkSamples, n - done);
-            satL_.process(l + done, slice);  // tape_saturator.h:335 - mono, in place
-            satR_.process(r + done, slice);
+            satL_.process(left + done, slice);  // tape_saturator.h:335 - mono, in place
+            satR_.process(right + done, slice);
         }
-        limiter_.processBlock(l, r, static_cast<int>(n));  // true_peak_limiter.h:104
+        limiter_.processBlock(left, right, static_cast<int>(n));  // true_peak_limiter.h:104
     }
 
     // =========================================================================

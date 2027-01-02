@@ -1301,10 +1301,13 @@ struct PitchShiftProcessor::Impl {
 inline PitchShiftProcessor::PitchShiftProcessor() noexcept
     : pImpl_(std::make_unique<Impl>()) {}
 
+// Defined outside the class: without inline every file that includes this header would define them.
+// NOLINTBEGIN(readability-redundant-inline-specifier)
 inline PitchShiftProcessor::~PitchShiftProcessor() noexcept = default;
 
 inline PitchShiftProcessor::PitchShiftProcessor(PitchShiftProcessor&&) noexcept = default;
 inline PitchShiftProcessor& PitchShiftProcessor::operator=(PitchShiftProcessor&&) noexcept = default;
+// NOLINTEND(readability-redundant-inline-specifier)
 
 inline void PitchShiftProcessor::prepare(double sampleRate, std::size_t maxBlockSize) noexcept {
     pImpl_->sampleRate = sampleRate;
