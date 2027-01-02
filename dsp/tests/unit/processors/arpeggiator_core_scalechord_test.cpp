@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -1681,6 +1682,157 @@ TEST_CASE("ArpeggiatorCore: a strummed chord in Note Range Wrap runs in pitch or
         }
         CHECK(played == (direction == 0 ? "60@50 62@110 64@70 67@90 60@30 62@90 64@50 67@70 "
                                         : "67@90 64@70 62@110 60@50 67@70 64@50 62@90 60@30 "));
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-001: with Scale Quantize Input a release ends the note its key holds
+// =============================================================================
+// The key press put the snapped pitch into the held notes and the release took out the pitch of the key, so a key
+// outside the scale played for ever.
+namespace {
+
+/// A key player at 1/16 and 120 BPM in C major with Scale Quantize Input. Keeps the pitches that start and how many
+/// notes sound.
+struct QuantizedKeys {
+    ArpeggiatorCore arp;
+    BlockContext ctx;
+    std::vector<int> started;
+    int sounding = 0;
+
+    QuantizedKeys() {
+        arp.prepare(44100.0, 512);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        arp.setScaleType(ScaleType::Major);
+        arp.setRootNote(0);
+        arp.setScaleQuantizeInput(true);
+        ctx.sampleRate = 44100.0;
+        ctx.blockSize = 512;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+    }
+
+    /// The pitches that start in the next `s` seconds, in order and without repeats.
+    std::vector<int> play(double s) {
+        started.clear();
+        for (const ArpEvent& e : collectEvents(arp, ctx, static_cast<size_t>(s * 44100.0 / 512.0))) {
+            if (e.type == ArpEvent::Type::NoteOn) {
+                started.push_back(e.note);
+                ++sounding;
+            } else if (e.type == ArpEvent::Type::NoteOff) {
+                --sounding;
+            }
+        }
+        std::vector<int> pitches = started;
+        std::sort(pitches.begin(), pitches.end());
+        pitches.erase(std::unique(pitches.begin(), pitches.end()), pitches.end());
+        return pitches;
+    }
+
+    /// No key is down any more: nothing is held, nothing starts and nothing sounds.
+    void checkSilent() {
+        CHECK(arp.heldNotes().empty());
+        play(4.0);
+        INFO(started.size() << " NoteOns in the 4 s after the last release");
+        CHECK(started.empty());
+        CHECK(sounding == 0);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("ArpeggiatorCore: QuantizeInput_ReleaseOfAnOutOfScaleKey_StopsTheArp",
+          "[processors][arpeggiator_core][arpeggiator][scale-mode][quantize-input]") {
+    QuantizedKeys k;
+
+    SECTION("one key outside the scale") {
+        k.arp.noteOn(61, 100);
+        REQUIRE(k.play(1.0) == std::vector<int>{60});
+        k.arp.noteOff(61);
+        k.checkSilent();
+    }
+
+    SECTION("two keys on one note: the last release ends it") {
+        k.arp.noteOn(60, 100);
+        k.arp.noteOn(61, 100);
+        REQUIRE(k.play(1.0) == std::vector<int>{60});
+        SECTION("61 first") {
+            k.arp.noteOff(61);
+            CHECK(k.play(1.0) == std::vector<int>{60});
+            CHECK(k.started.size() >= 7);
+            k.arp.noteOff(60);
+        }
+        SECTION("60 first") {
+            k.arp.noteOff(60);
+            CHECK(k.play(1.0) == std::vector<int>{60});
+            CHECK(k.started.size() >= 7);
+            k.arp.noteOff(61);
+        }
+        k.checkSilent();
+    }
+
+    SECTION("Quantize, root or scale changes while the key is down") {
+        k.arp.noteOn(61, 100);
+        REQUIRE(k.play(1.0) == std::vector<int>{60});
+        SECTION("Quantize off") { k.arp.setScaleQuantizeInput(false); }
+        SECTION("root C sharp") { k.arp.setRootNote(1); }
+        SECTION("Chromatic") { k.arp.setScaleType(ScaleType::Chromatic); }
+        k.arp.noteOff(61);
+        k.checkSilent();
+    }
+
+    SECTION("a key pressed on two channels: it holds its note until the second release") {
+        k.arp.noteOn(61, 100);
+        k.arp.noteOn(61, 100);
+        k.arp.noteOff(61);
+        CHECK(k.play(1.0) == std::vector<int>{60});
+        k.arp.noteOff(61);
+        k.checkSilent();
+    }
+
+    SECTION("a key pressed again with another note after Quantize went off: neither note stays") {
+        k.arp.noteOn(61, 100);
+        k.arp.setScaleQuantizeInput(false);
+        k.arp.noteOn(61, 100);
+        k.play(1.0);
+        REQUIRE(!k.started.empty());
+        k.arp.noteOff(61);
+        k.play(1.0);
+        CHECK(!k.started.empty());  // one of the two presses is still down
+        k.arp.noteOff(61);
+        k.checkSilent();
+    }
+
+    SECTION("the same, and another key holds the first note: that one plays on") {
+        k.arp.noteOn(60, 100);
+        k.arp.noteOn(61, 100);
+        k.arp.setScaleQuantizeInput(false);
+        k.arp.noteOn(61, 100);
+        k.arp.noteOff(61);
+        k.arp.noteOff(61);
+        k.play(0.25);
+        CHECK(k.play(1.0) == std::vector<int>{60});
+        k.arp.noteOff(60);
+        k.checkSilent();
+    }
+
+    SECTION("Sequencer: a key from Live stops transposing when it is released") {
+        k.arp.seqNoteLane().setLength(1);
+        k.arp.seqNoteLane().setStep(0, 60);
+        k.arp.seqRestFlags()[0].store(0, std::memory_order_relaxed);
+        k.arp.noteOn(66, 100);
+        const std::vector<int> snapped = k.play(1.0);
+        REQUIRE(snapped.size() == 1);
+        REQUIRE(snapped.front() != 66);
+        k.arp.setSourceMode(SourceMode::Sequencer);
+        k.play(0.25);
+        REQUIRE(k.play(1.0) == snapped);
+        k.arp.noteOff(66);
+        CHECK(k.arp.heldNotes().empty());
+        k.play(0.25);
+        CHECK(k.play(1.0) == std::vector<int>{60});  // the pattern's own pitch
     }
 }
 

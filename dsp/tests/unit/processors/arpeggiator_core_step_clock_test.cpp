@@ -17,6 +17,7 @@
 #include <krate/dsp/processors/arpeggiator_core.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -612,6 +613,309 @@ TEST_CASE("ArpeggiatorCore: a rate that rises all the time loses no step", "[pro
                 CHECK(gap >= kFs / rateAt(ons[i]) - 1.0);
             }
         }
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-004: Retrigger Beat with Swing plays step 0 on every bar line
+// =============================================================================
+// A start or a loop put the swung clock on a whole sample and kept it there, while the bar line is rounded from the
+// host's ppq 0. Where the two rounded to neighbouring samples, the downbeat was swallowed or played the old lane step.
+namespace {
+
+struct BarLineResult {
+    int bars = 0;
+    int bad = 0;            ///< bar lines without exactly one NoteOn of step 0 within 1 sample
+    std::string firstBad;
+};
+
+/// 1/16 with Retrigger Beat; step 0 of the velocity lane is the only loud one. Plays `bars` bars from ppq `startPpq`.
+BarLineResult playBars(double bpm, float swing, double fs, double startPpq, int bars,
+                       NoteModifier modifier = NoteModifier::None) {
+    constexpr int kBlock = 256;
+    constexpr std::uint8_t kLoud = 100;
+    ArpeggiatorCore arp;
+    arp.prepare(fs, 512);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setTempoSync(true);
+    arp.setNoteValue(NoteValue::Sixteenth, modifier);
+    arp.setRetrigger(ArpRetriggerMode::Beat);
+    arp.setSwing(swing);
+    arp.velocityLane().setLength(5);
+    arp.velocityLane().setStep(0, 1.0f);
+    for (std::size_t i = 1; i < 5; ++i) arp.velocityLane().setStep(i, 0.3f);
+    arp.noteOn(60, kLoud);
+
+    const double samplesPerQuarter = 60.0 / bpm * fs;
+    const auto total = static_cast<std::int64_t>(std::llround(4.0 * bars * samplesPerQuarter));
+    std::vector<AbsEvent> ons;
+    std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+    for (std::int64_t start = 0; start < total; start += kBlock) {
+        BlockContext ctx;
+        ctx.sampleRate = fs;
+        ctx.blockSize = kBlock;
+        ctx.tempoBPM = bpm;
+        ctx.isPlaying = true;
+        ctx.projectTimeMusic = startPpq + static_cast<double>(start) / samplesPerQuarter;
+        ctx.projectTimeMusicValid = true;
+        ctx.transportPositionSamples = std::llround(ctx.projectTimeMusic * samplesPerQuarter);
+        arp.syncToMusicalPosition(ctx.projectTimeMusic);
+        const std::size_t count = arp.processBlock(ctx, events);
+        for (std::size_t i = 0; i < count; ++i) {
+            if (events[i].type != ArpEvent::Type::NoteOn) continue;
+            ons.push_back({events[i].type, events[i].note, events[i].velocity, start + events[i].sampleOffset});
+        }
+    }
+
+    BarLineResult r;
+    const int firstBar = static_cast<int>(std::ceil((startPpq - 1e-3) / 4.0));
+    for (int bar = firstBar; bar < firstBar + bars; ++bar) {
+        const double line = (4.0 * bar - startPpq) * samplesPerQuarter;  // in samples from the start
+        int loud = 0;
+        int quiet = 0;
+        for (const AbsEvent& e : ons) {
+            if (std::abs(static_cast<double>(e.sample) - line) > 1.5) continue;  // 1 sample from the rounded line
+            (e.velocity == kLoud ? loud : quiet) += 1;
+        }
+        ++r.bars;
+        if (loud == 1 && quiet == 0) continue;
+        ++r.bad;
+        if (r.firstBad.empty()) {
+            r.firstBad = "bar line at ppq " + std::to_string(4 * bar) + ": " + std::to_string(loud) +
+                         " NoteOns of step 0, " + std::to_string(quiet) + " of another step";
+        }
+    }
+    return r;
+}
+
+}  // namespace
+
+TEST_CASE("ArpeggiatorCore: RetriggerBeat_WithSwing_PlaysStepZeroOnEveryBarLine",
+          "[processors][arpeggiator_core][swing][retrigger]") {
+    SECTION("playback starts on a bar line, rounded to the sample") {
+        constexpr double kFs = 44100.0;
+        for (const double bpm : {95.0, 110.0, 128.0, 130.0}) {
+            for (const float swing : {20.0f, 50.0f}) {
+                int bars = 0;
+                int bad = 0;
+                std::string first;
+                for (int k = 1; k <= 8; ++k) {
+                    const double samplesPerQuarter = 60.0 / bpm * kFs;
+                    const double startPpq = static_cast<double>(roundedSample(4.0 * k * samplesPerQuarter)) /
+                                            samplesPerQuarter;
+                    const BarLineResult r = playBars(bpm, swing, kFs, startPpq, 32);
+                    bars += r.bars;
+                    bad += r.bad;
+                    if (first.empty() && !r.firstBad.empty()) {
+                        first = "start on bar " + std::to_string(k) + ", " + r.firstBad;
+                    }
+                }
+                INFO(bpm << " BPM, swing " << swing << " %: " << bad << " of " << bars << " bar lines; " << first);
+                CHECK(bad == 0);
+            }
+        }
+    }
+
+    SECTION("playback starts a fraction of a sample before the bar line") {
+        // 128 BPM at 44.1 kHz: a bar is exactly 82687.5 samples, so every second bar line is a tie of the rounding.
+        for (const float swing : {20.0f, 50.0f}) {
+            const BarLineResult r = playBars(128.0, swing, 44100.0, 3.99999, 200);
+            INFO("128 BPM from ppq 3.99999, swing " << swing << " %: " << r.bad << " of " << r.bars << " bar lines; "
+                                                    << r.firstBad);
+            CHECK(r.bad == 0);
+        }
+    }
+}
+
+// The triplet note values are floats a little above 1/3, so after some bars the step on the bar line rounds to the sample
+// after it. The running short step was then stretched over the downbeat.
+TEST_CASE("ArpeggiatorCore: Retrigger Beat with swung triplets plays step 0 on every bar line",
+          "[processors][arpeggiator_core][swing][retrigger]") {
+    for (const double bpm : {95.0, 110.0, 128.0, 130.0}) {
+        for (const float swing : {20.0f, 50.0f}) {
+            const BarLineResult r = playBars(bpm, swing, 44100.0, 0.0, 200, NoteModifier::Triplet);
+            INFO(bpm << " BPM, swing " << swing << " %: " << r.bad << " of " << r.bars << " bar lines; " << r.firstBad);
+            CHECK(r.bad == 0);
+        }
+    }
+}
+
+// A host sync that finds a step on the grid where one has just sounded does not play it again (RUI-027). Time that
+// passes while the arp is off or has no key counts, so the next step after such a gap is not taken for that one.
+TEST_CASE("ArpeggiatorCore: a gap that began right after a step loses no step on the host's grid",
+          "[processors][arpeggiator_core][tempo-sync][swing]") {
+    constexpr double kFs = 44100.0;
+    for (const float swing : {0.0f, 50.0f}) {
+        for (const bool switchOff : {true, false}) {
+            ArpeggiatorCore arp;
+            arp.prepare(kFs, 512);
+            arp.setEnabled(true);
+            arp.setMode(ArpMode::Up);
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(swing);
+            std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+            // 120 BPM; the host cuts its calls at every change. Returns the offsets of the NoteOns.
+            const auto play = [&](std::int64_t from, std::int64_t to) {
+                std::vector<std::int64_t> ons;
+                for (std::int64_t at = from; at < to;) {
+                    BlockContext ctx;
+                    ctx.sampleRate = kFs;
+                    ctx.blockSize = static_cast<std::size_t>(std::min<std::int64_t>(512, to - at));
+                    ctx.tempoBPM = 120.0;
+                    ctx.isPlaying = true;
+                    ctx.projectTimeMusic = static_cast<double>(at) / 22050.0;
+                    ctx.projectTimeMusicValid = true;
+                    ctx.transportPositionSamples = at;
+                    arp.syncToMusicalPosition(ctx.projectTimeMusic);
+                    const std::size_t count = arp.processBlock(ctx, events);
+                    for (std::size_t i = 0; i < count; ++i) {
+                        if (events[i].type == ArpEvent::Type::NoteOn) ons.push_back(at + events[i].sampleOffset);
+                    }
+                    at += static_cast<std::int64_t>(ctx.blockSize);
+                }
+                return ons;
+            };
+            INFO("swing " << swing << ", " << (switchOff ? "arp off" : "no key"));
+            arp.noteOn(60, 100);
+            REQUIRE(play(0, 11026).back() == 11025);  // step 2 starts a swing pair
+            if (switchOff) {
+                arp.setEnabled(false);
+            } else {
+                arp.noteOff(60);
+            }
+            CHECK(play(11026, 33075).empty());
+            if (switchOff) {
+                arp.setEnabled(true);
+            } else {
+                arp.noteOn(60, 100);
+            }
+            CHECK(play(33075, 33075 + 1000) == std::vector<std::int64_t>{33075});
+        }
+    }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-027: a step length that changes all the time neither doubles nor drops a step
+// =============================================================================
+// Every new step length (a route to Arp Rate, tempo automation) re-rounds the grid. A step that had just played could
+// land on the next slice's first sample and play again, and one that was due could land a sample in the past.
+namespace {
+
+struct ClockMotion {
+    const char* name;
+    double depth;     ///< of the sine on the rate scale
+    double hertz;     ///< of that sine
+    double bpmFrom;
+    double bpmTo;     ///< reached at the end of the run
+    float swing;
+    double seconds;
+};
+
+struct StepTally {
+    std::size_t ons = 0;
+    double steps = 0.0;    ///< the 1/16 steps the scaled song position walked
+    int close = 0;         ///< NoteOns less than 100 samples after the one before
+    int repeated = 0;      ///< a grid step that played twice
+    int skipped = 0;       ///< grid steps that never played
+    std::string first;     ///< the first fault
+};
+
+/// Plays 1/16 in calls of 64 samples, as the plugin does between two controller ticks, and names the grid step each
+/// NoteOn belongs to from the scaled song position.
+StepTally playMotion(const ClockMotion& m) {
+    constexpr double kFs = 44100.0;
+    constexpr std::int64_t kBlock = 64;
+    constexpr double kTwoPi = 6.283185307179586;
+    ArpeggiatorCore arp;
+    arp.prepare(kFs, 512);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setTempoSync(true);
+    arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+    arp.setSwing(m.swing);
+    arp.noteOn(60, 100);
+
+    const double shortOnset = 1.0 + static_cast<double>(m.swing) / 100.0;  // in steps from the start of its pair
+    const auto total = static_cast<std::int64_t>(m.seconds * kFs);
+    StepTally t;
+    std::int64_t lastSample = -1;
+    std::int64_t lastStep = -1;
+    double ppq = 0.0;
+    std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+    for (std::int64_t start = 0; start < total; start += kBlock) {
+        const double seconds = static_cast<double>(start) / kFs;
+        const auto scale = static_cast<float>(1.0 + m.depth * std::sin(kTwoPi * m.hertz * seconds));
+        const double bpm = m.bpmFrom + (m.bpmTo - m.bpmFrom) * seconds / m.seconds;
+        arp.setRateScale(scale);
+        BlockContext ctx;
+        ctx.sampleRate = kFs;
+        ctx.blockSize = kBlock;
+        ctx.tempoBPM = bpm;
+        ctx.isPlaying = true;
+        ctx.projectTimeMusic = ppq;
+        ctx.projectTimeMusicValid = true;
+        ctx.transportPositionSamples = start;
+        arp.syncToMusicalPosition(ppq);
+        const double stepsPerSample = 4.0 * static_cast<double>(scale) * bpm / (60.0 * kFs);
+        const std::size_t count = arp.processBlock(ctx, events);
+        for (std::size_t i = 0; i < count; ++i) {
+            if (events[i].type != ArpEvent::Type::NoteOn) continue;
+            ++t.ons;
+            const std::int64_t sample = start + events[i].sampleOffset;
+            const double at = t.steps + static_cast<double>(events[i].sampleOffset) * stepsPerSample;
+            const std::int64_t longStep = 2 * std::llround(at / 2.0);
+            const std::int64_t shortStep = 2 * std::llround((at - shortOnset) / 2.0) + 1;
+            const double toLong = std::abs(at - static_cast<double>(longStep));
+            const double toShort = std::abs(at - (static_cast<double>(shortStep - 1) + shortOnset));
+            const std::int64_t step = toLong <= toShort ? longStep : shortStep;
+            const bool isClose = lastSample >= 0 && sample - lastSample < 100;
+            if (isClose) ++t.close;
+            if (step <= lastStep) ++t.repeated;
+            if (step > lastStep + 1) t.skipped += static_cast<int>(step - lastStep - 1);
+            if (t.first.empty() && (isClose || step != lastStep + 1)) {
+                t.first = "at " + std::to_string(static_cast<double>(sample) / kFs) + " s step " +
+                          std::to_string(step) + " follows step " + std::to_string(lastStep) + " after " +
+                          std::to_string(sample - lastSample) + " samples";
+            }
+            lastSample = sample;
+            lastStep = step;
+        }
+        t.steps += static_cast<double>(kBlock) * stepsPerSample;
+        ppq += static_cast<double>(kBlock) * bpm / (60.0 * kFs);
+    }
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("ArpeggiatorCore: SyncedRateModulation_NeverDoublesOrDropsAStep",
+          "[processors][arpeggiator_core][tempo-sync]") {
+    const auto motion = GENERATE(values<ClockMotion>({
+        {.name = "rate 1 +/- 0.5 at 2 Hz", .depth = 0.5, .hertz = 2.0, .bpmFrom = 120.0, .bpmTo = 120.0, .swing = 0.0f,
+         .seconds = 600.0},
+        {.name = "rate 1 +/- 0.5 at 0.5 Hz", .depth = 0.5, .hertz = 0.5, .bpmFrom = 120.0, .bpmTo = 120.0,
+         .swing = 0.0f, .seconds = 600.0},
+        {.name = "rate 1 +/- 0.125 at 2 Hz", .depth = 0.125, .hertz = 2.0, .bpmFrom = 120.0, .bpmTo = 120.0,
+         .swing = 0.0f, .seconds = 600.0},
+        {.name = "tempo from 100 to 160 BPM", .depth = 0.0, .hertz = 0.0, .bpmFrom = 100.0, .bpmTo = 160.0,
+         .swing = 0.0f, .seconds = 300.0},
+        {.name = "swing 50 %, rate 1 +/- 0.5 at 0.5 Hz", .depth = 0.5, .hertz = 0.5, .bpmFrom = 120.0,
+         .bpmTo = 120.0, .swing = 50.0f, .seconds = 600.0},
+        {.name = "swing 50 %, rate 1 +/- 0.5 at 2 Hz", .depth = 0.5, .hertz = 2.0, .bpmFrom = 120.0, .bpmTo = 120.0,
+         .swing = 50.0f, .seconds = 600.0},
+        {.name = "swing 20 %, tempo from 100 to 160 BPM", .depth = 0.0, .hertz = 0.0, .bpmFrom = 100.0,
+         .bpmTo = 160.0, .swing = 20.0f, .seconds = 300.0},
+    }));
+    DYNAMIC_SECTION(motion.name) {
+        const StepTally t = playMotion(motion);
+        INFO(t.ons << " NoteOns for " << t.steps << " steps; " << t.close << " within 100 samples of the one before, "
+                   << t.repeated << " steps played twice, " << t.skipped << " never; first fault " << t.first);
+        CHECK(t.close == 0);
+        CHECK(std::abs(static_cast<double>(t.ons) - t.steps) <= 1.0);
+        CHECK(t.repeated == 0);
+        CHECK(t.skipped == 0);
     }
 }
 

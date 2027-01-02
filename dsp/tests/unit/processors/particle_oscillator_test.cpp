@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <vector>
 
@@ -1572,6 +1573,74 @@ TEST_CASE("ParticleOscillator: a long particle life at 192 kHz keeps its time",
             INFO(fs << " Hz, " << lifetimeMs << " ms: " << n << " samples (exact " << expected << ")");
             CHECK(std::abs(static_cast<double>(n) - expected) <= 1e-3 * expected);
         }
+    }
+}
+
+// Ruinae audit 2, RUI-023: startBurstCycle() repeats the burst once per lifetime, as Ruinae's voices use it.
+TEST_CASE("ParticleOscillator: a burst cycle starts the whole swarm once per lifetime",
+          "[ParticleOscillator][spawn]") {
+    const auto makeOsc = [](float density, float lifetimeMs) {
+        auto osc = std::make_unique<ParticleOscillator>();
+        osc->prepare(44100.0);
+        osc->seed(42);
+        osc->setDensity(density);
+        osc->setLifetime(lifetimeMs);
+        osc->setSpawnMode(SpawnMode::Burst);
+        osc->startBurstCycle();
+        return osc;
+    };
+
+    SECTION("a lifetime of 983.43 samples does not drift, and no particle is lost at the seam") {
+        auto osc = makeOsc(64.0f, 22.3f);
+        constexpr double kLifetime = 22.3 * 44.1;
+        size_t at = 0;
+        // Every burst after the first is due at least 0.01 samples from a whole one; an ulp of the float lifetime
+        // adds up to 0.006 in 99 bursts.
+        for (int burst = 0; burst < 100; ++burst) {
+            const auto start = static_cast<size_t>(std::ceil(burst * kLifetime));
+            while (at < start) {
+                (void)osc->process();
+                ++at;
+            }
+            (void)osc->process();
+            ++at;
+            INFO("burst " << burst << " at sample " << start);
+            REQUIRE(osc->activeParticleCount() == 64);
+        }
+    }
+
+    SECTION("a new density leaves the sounding burst as it is") {
+        auto osc = makeOsc(64.0f, 50.0f);
+        auto changed = makeOsc(64.0f, 50.0f);
+        constexpr size_t kLifetime = 2205;
+        std::vector<float> a(kLifetime);
+        std::vector<float> b(kLifetime);
+        osc->processBlock(a.data(), 1000);
+        changed->processBlock(b.data(), 1000);
+        changed->setDensity(4.0f);
+        osc->processBlock(a.data() + 1000, kLifetime - 1000);
+        changed->processBlock(b.data() + 1000, kLifetime - 1000);
+        float worst = 0.0f;
+        for (size_t i = 0; i < kLifetime; ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+        CHECK(worst < 1e-6f);
+        (void)changed->process();
+        CHECK(changed->activeParticleCount() == 4);
+    }
+
+    SECTION("a new note drops what the last one left behind") {
+        auto osc = makeOsc(16.0f, 50.0f);
+        std::vector<float> out(1000);
+        osc->processBlock(out.data(), out.size());
+        osc->startBurstCycle();
+        (void)osc->process();
+        CHECK(osc->activeParticleCount() == 16);
+    }
+
+    SECTION("reset() ends the cycle") {
+        auto osc = makeOsc(16.0f, 50.0f);
+        osc->reset();
+        (void)osc->process();
+        CHECK(osc->activeParticleCount() == 0);
     }
 }
 

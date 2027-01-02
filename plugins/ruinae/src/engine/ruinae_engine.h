@@ -870,12 +870,12 @@ public:
             const auto renderPiece = [&]() noexcept {
                 if (mode_ == VoiceMode::Poly) {
                     processBlockPoly(start, len, phase, heldMod_.voiceCutoff,
-                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceMorph,
                                      heldMod_.voiceTilt, heldMod_.voiceResonance,
                                      heldMod_.voiceFilterEnvAmt);
                 } else {
                     processBlockMono(start, len, phase, heldMod_.voiceCutoff,
-                                     heldMod_.voiceMorph, heldMod_.voiceTranceGate,
+                                     heldMod_.voiceMorph,
                                      heldMod_.voiceTilt, heldMod_.voiceResonance,
                                      heldMod_.voiceFilterEnvAmt);
                 }
@@ -1250,13 +1250,17 @@ public:
         // every sounding voice, so the free-run rate must land in the base too.
         if (detail::isFinite(params.rateHz))
             baseTranceGateRateHz_ = std::clamp(params.rateHz, 0.1f, 100.0f);
-        for (auto& voice : voices_) { voice.setTranceGateParams(params); }
+        // The voices get the rate with that offset at once: a gate slowed by it would jump over steps in the time
+        // until the block loop puts it back (RUI-038).
+        TranceGateParams voiceParams = params;
+        voiceParams.rateHz = modulatedGateRate();
+        for (auto& voice : voices_) { voice.setTranceGateParams(voiceParams); }
     }
 
     void setTranceGateRate(float hz) noexcept {
         if (detail::isNaN(hz) || detail::isInf(hz)) return;
         baseTranceGateRateHz_ = std::clamp(hz, 0.1f, 100.0f);
-        for (auto& voice : voices_) { voice.setTranceGateRate(baseTranceGateRateHz_); }
+        for (auto& voice : voices_) { voice.setTranceGateRate(modulatedGateRate()); }
     }
 
     void setTranceGateStep(int index, float level) noexcept {
@@ -2282,10 +2286,14 @@ private:
         }
     }
 
+    /// @brief The free-run Trance Gate rate the voices play: the base plus the AllVoice offset of the running cell.
+    [[nodiscard]] float modulatedGateRate() const noexcept {
+        return std::clamp(baseTranceGateRateHz_ + heldMod_.voiceTranceGate * 50.0f, 0.1f, 100.0f);
+    }
+
     void processBlockPoly(size_t start, size_t numSamples, size_t cellPhase,
                           float allVoiceFilterCutoffOffset,
                           float allVoiceMorphOffset,
-                          float allVoiceTranceGateOffset,
                           float allVoiceTiltOffset,
                           float allVoiceResonanceOffset,
                           float allVoiceFilterEnvAmtOffset) noexcept {
@@ -2323,9 +2331,7 @@ private:
             }
         }
         {
-            float modRate = std::clamp(
-                baseTranceGateRateHz_ + allVoiceTranceGateOffset * 50.0f,
-                0.1f, 100.0f);
+            const float modRate = modulatedGateRate();
             for (size_t i = 0; i < kMaxPolyphony; ++i) {
                 if (voices_[i].isActive()) voices_[i].setTranceGateRate(modRate);
             }
@@ -2448,7 +2454,6 @@ private:
     void processBlockMono(size_t blockStart, size_t numSamples, size_t gridPhase,
                           float allVoiceFilterCutoffOffset,
                           float allVoiceMorphOffset,
-                          float allVoiceTranceGateOffset,
                           float allVoiceTiltOffset,
                           float allVoiceResonanceOffset,
                           float allVoiceFilterEnvAmtOffset) noexcept {
@@ -2464,12 +2469,7 @@ private:
         }
         // The voice adds the offset to its smoothed base (BR-032).
         voices_[0].setMixPositionModOffset(allVoiceMorphOffset);
-        {
-            float modRate = std::clamp(
-                baseTranceGateRateHz_ + allVoiceTranceGateOffset * 50.0f,
-                0.1f, 100.0f);
-            voices_[0].setTranceGateRate(modRate);
-        }
+        voices_[0].setTranceGateRate(modulatedGateRate());
         {
             float modTilt = std::clamp(
                 voiceMixTilt_ + allVoiceTiltOffset * 24.0f,

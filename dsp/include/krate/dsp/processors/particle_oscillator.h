@@ -4,11 +4,11 @@
 // Generates complex textural timbres from up to 64 lightweight sine oscillators
 // ("particles") with individual frequency scatter, drift, lifetime, and spawn
 // behavior. Three spawn modes control temporal pattern: Regular (evenly spaced),
-// Random (stochastic), and Burst (manual trigger).
+// Random (stochastic), and Burst (all at once, by hand or once per lifetime).
 //
 // Features:
 // - Up to 64 simultaneous sine particles with individual frequency offsets
-// - 3 spawn modes: Regular, Random, Burst (manual trigger)
+// - 3 spawn modes: Regular, Random, Burst (triggerBurst() or a repeating cycle)
 // - 6 grain envelope types (Hann, Trapezoid, Sine, Blackman, Linear, Exponential)
 // - Per-particle frequency drift via low-pass filtered random walk (5-20 Hz)
 // - 1/sqrt(N) normalization for stable perceived loudness
@@ -62,7 +62,7 @@ namespace Krate::DSP {
 enum class SpawnMode : uint8_t {
     Regular = 0,  ///< Evenly spaced intervals (lifetime / density)
     Random  = 1,  ///< Stochastic (Poisson-like) timing
-    Burst   = 2   ///< Manual trigger only via triggerBurst()
+    Burst   = 2   ///< All together: by triggerBurst(), or once per lifetime after startBurstCycle()
 };
 
 // =============================================================================
@@ -176,13 +176,14 @@ public:
 
         // Reset spawn counter
         samplesUntilNextSpawn_ = 0.0f;
+        stopBurstCycle();
 
         prepared_ = true;
     }
 
     /// @brief Reset all particles and internal state (FR-002, T026).
     ///
-    /// Clears all active particles and resets spawn timing.
+    /// Clears all active particles, resets spawn timing and ends a burst cycle.
     /// Does not change configuration or sample rate.
     ///
     /// @note Real-time safe
@@ -190,6 +191,7 @@ public:
         activeCount_ = 0;
         slotActive_.fill(0);
         samplesUntilNextSpawn_ = 0.0f;
+        stopBurstCycle();
     }
 
     // =========================================================================
@@ -236,7 +238,8 @@ public:
             particles = 1.0f;
         }
         density_ = std::clamp(particles, 1.0f, static_cast<float>(kMaxParticles));
-        normFactor_ = 1.0f / std::sqrt(density_);
+        // A burst that sounds keeps the level of its own particle count: the next one takes the new density.
+        if (spawnMode_ != SpawnMode::Burst || !burstCycle_) updateNormFactor();
 
         if (prepared_) {
             recomputeTimingValues();
@@ -274,6 +277,25 @@ public:
         if (mode == spawnMode_) return;
         spawnMode_ = mode;
         samplesUntilNextSpawn_ = 0.0f;
+        samplesUntilBurst_ = 0.0;
+        updateNormFactor();
+    }
+
+    /// @brief Start the repeating bursts of a new note (RUI-023): in Burst mode `density` particles start together
+    /// at the next sample and again once per lifetime, until reset() or prepare().
+    ///
+    /// Particles that the last note of this voice left behind are dropped in Burst mode. In the other modes nothing
+    /// changes until setSpawnMode(Burst), which then starts with a burst. A new density or lifetime acts from the next
+    /// burst on, and that one comes when it was due.
+    ///
+    /// @note Real-time safe, noexcept
+    void startBurstCycle() noexcept {
+        burstCycle_ = true;
+        samplesUntilBurst_ = 0.0;
+        if (spawnMode_ == SpawnMode::Burst) {
+            activeCount_ = 0;
+            slotActive_.fill(0);
+        }
     }
 
     /// @brief Trigger burst spawn (FR-008a, T084).
@@ -491,6 +513,7 @@ private:
     /// @brief Handle per-sample spawn scheduling.
     void handleSpawn() noexcept {
         if (spawnMode_ == SpawnMode::Burst) {
+            if (burstCycle_) advanceBurstCycle();
             return;
         }
         samplesUntilNextSpawn_ -= 1.0f;
@@ -506,6 +529,32 @@ private:
             }
         }
     }
+
+    /// @brief One sample of the burst cycle. The countdown keeps the fraction of a lifetime that is no whole number of
+    /// samples, so the bursts stay one lifetime apart at every rate.
+    void advanceBurstCycle() noexcept {
+        if (samplesUntilBurst_ <= 0.0) {
+            // The last burst ends here. What would fall silent on this sample anyway must not hold a slot.
+            for (size_t i = 0; i < kMaxParticles; ++i) {
+                if (slotActive_[i] != 0 && envelopePhase_[i] + static_cast<double>(envelopeIncrement_[i]) >= 1.0) {
+                    slotActive_[i] = 0;
+                    --activeCount_;
+                }
+            }
+            updateNormFactor();
+            triggerBurst();
+            samplesUntilBurst_ += static_cast<double>(lifetimeSamples_);
+        }
+        samplesUntilBurst_ -= 1.0;
+    }
+
+    void stopBurstCycle() noexcept {
+        burstCycle_ = false;
+        samplesUntilBurst_ = 0.0;
+        updateNormFactor();
+    }
+
+    void updateNormFactor() noexcept { normFactor_ = 1.0f / std::sqrt(density_); }
 
     /// @brief Recompute timing values from current configuration.
     void recomputeTimingValues() noexcept {
@@ -635,6 +684,8 @@ private:
     // --- Processing state ---
     double sampleRate_{44100.0};         ///< Current sample rate
     float samplesUntilNextSpawn_{0.0f}; ///< Countdown to next spawn
+    double samplesUntilBurst_{0.0};    ///< Countdown to the next burst of the cycle
+    bool burstCycle_{false};           ///< startBurstCycle() armed the repeating bursts
     Xorshift32 rng_;            ///< PRNG (FR-020)
     bool prepared_{false};             ///< Whether prepare() has been called
 
