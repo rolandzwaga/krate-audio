@@ -282,6 +282,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1378: FAILED:\n  CHECK( struckWhileSounding == 0 )\nwith expansion:\n  90 == 0\nwith message:\n  first fault: on pitch 60 vel 50 at 11025\n\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:1379: FAILED:\n  CHECK( offWhileSilent == 0 )\nwith expansion:",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "c0c96d8e301ca908ec282fb9c9e149d6f45d5b77"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"MidiNoteDelay: one pitch is never struck twice before it ends\"\nRandomness seeded to: 554464528\n===============================================================================\nAll tests passed (216 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     },
     {
@@ -296,6 +302,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/markov_matrices_test.cpp:211: FAILED:\n  CHECK( static_cast<double>(plays[chain.keys[k]]) / kSteps == Catch::Approx(chain.shares[k]).margin(0.03) )\nwith expansion:\n  0.0514 == Approx( 0.52000000000000002 )\nwith message:\n  Jazz on C E G, Chromatic: key 60\n\n/home/user/krate-audio/dsp/tests/unit/processors/markov_matrices_test.cpp:211: FAILED:\n  CHECK( static_cast<double>(plays[chain.keys[k]]) / kSteps == Catch::Approx(chain.shares[k]).margin(0.03) )\nwith expansion:",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "951246b6d12dd8eab56c7cd626b3d4c8ad12788a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"NoteSelector - Markov keeps the chain's proportions when degrees are not held\"\nRandomness seeded to: 3147446380\n===============================================================================\nAll tests passed (80016 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     },
     {
@@ -310,6 +322,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1512: FAILED:\n  CHECK( plays[key] >= 200 )\nwith expansion:\n  0 >= 200\nwith message:\n  Major, an octave doubling: key 72\n\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1512: FAILED:\n  CHECK( plays[key] >= 200 )\nwith expansion:",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "372936933d34a7c84ad130a445b73b3dedc541e1"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"NoteSelector - Markov reaches every held note\"\nRandomness seeded to: 1015923941\n===============================================================================\nAll tests passed (35025 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     },
     {
@@ -324,6 +342,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/core/scale_harmonizer_test.cpp:1873: FAILED:\n  CHECK( farthest <= 2 )\nwith expansion:\n  11 <= 2\nwith message:\n  scale type 1: farthest move in key 0, note 23\n\n/home/user/krate-audio/dsp/tests/unit/core/scale_harmonizer_test.cpp:1873: FAILED:\n  CHECK( farthest <= 2 )\nwith expansion:",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "fb82dd60c682d78fa78321defc764848bea54651"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ScaleHarmonizer quantizeToScale never moves a note more than 2 semitones\"\nRandomness seeded to: 345541443\n===============================================================================\nAll tests passed (40 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     },
     {
@@ -338,6 +362,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:1535: FAILED:\n  CHECK( play({60, 64, 67}, 9) == std::vector<int>{60, 64, 67, 64, 60, 64, 67, 64, 60} )\nwith expansion:\n  { 60, 60, 60, 60, 60, 60, 60, 60, 60 }\n  ==\n  { 60, 64, 67, 64, 60, 64, 67, 64, 60 }\n\n-------------------------------------------------------------------------------\nNoteSelector - Gravity visits every held note, nearest first\n  seven keys",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "b19d958ba2a9c1eaf136ecd333eea3396e256d5f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"NoteSelector - Gravity visits every held note\\, nearest first\"\nRandomness seeded to: 237439726\n===============================================================================\nAll tests passed (94 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     },
     {
@@ -352,10 +382,33 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:264: FAILED:\n  CHECK( std::abs(notes[echo].lengthMs - 300.0) <= 1.0 )\nwith expansion:\n  157.89583333333337123 <= 1.0\nwith message:\n  echo 1\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:264: FAILED:\n  CHECK( std::abs(notes[echo].lengthMs - 300.0) <= 1.0 )\nwith expansion:",
       "head": "905fac9d1297956f2f6ec93304d5bb8befaed4cd",
       "body": "9be9c6eddb19d20462e9f5d7a4f45b908aeb23e8"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus MIDI Delay presets keep their written gate scale\"\nRandomness seeded to: 2336375108\n===============================================================================\nAll tests passed (538 assertions in 1 test case)",
+      "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "08ed1b5e5e01dbf776ea3941c28ee0ee615082ca",
+    "done": [
+     "T1.3",
+     "T1.5",
+     "T1.6",
+     "T1.8",
+     "T1.10"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "dsp_core_tests": "green at 08ed1b5e in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/r4-gate.log; no later commit (HEAD is 08ed1b5e)",
+     "dsp_primitives_tests": "green at 08ed1b5e in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/r4-gate.log; no later commit (HEAD is 08ed1b5e)",
+     "dsp_processors_tests": "green at 08ed1b5e in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/r4-gate.log; no later commit (HEAD is 08ed1b5e)",
+     "dsp_systems_tests": "green at 08ed1b5e in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/r4-gate.log; no later commit (HEAD is 08ed1b5e)",
+     "gradus_tests": "green at 08ed1b5e in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/r4-gate.log; no later commit (HEAD is 08ed1b5e)"
+    }
+   }
   }
  ]
 }
