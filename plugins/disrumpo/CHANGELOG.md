@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **The Random and Sample & Hold modulation sources modulate from the start** *(shared modulation sources)* — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step, the rates and the ranges are unchanged.
+- **The Random and Sample & Hold modulation sources modulate from the start** *(shared modulation sources)* — They gave 0 until their first step: for 10 s at 0.1 Hz. Both therefore play their sequence one value further on than before; rates and ranges are unchanged.
 
 ## [1.2.5] - 2026-12-28
 

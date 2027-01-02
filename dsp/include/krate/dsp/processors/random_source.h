@@ -57,7 +57,7 @@ public:
     void reset() noexcept {
         phase_ = 0.0f;
         rng_.seed(kSeed);
-        currentTarget_ = Xorshift32{kFirstValueSeed}.nextFloat();
+        currentTarget_ = rng_.nextFloat();
         outputSmoother_.snapTo(currentTarget_);
     }
 
@@ -170,8 +170,6 @@ private:
     float currentTarget_ = 0.0f;
 
     static constexpr uint32_t kSeed = 98765;  ///< restored by prepare() and reset()
-    /// The value of the first period comes from a draw of its own, so every step after it is the one it always was.
-    static constexpr uint32_t kFirstValueSeed = kSeed ^ 0x9E3779B9u;
     Xorshift32 rng_{kSeed};
     OnePoleSmoother outputSmoother_;
     double sampleRate_ = 44100.0;
