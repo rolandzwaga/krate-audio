@@ -319,7 +319,7 @@ Degrees you do not hold stay silent: the chain runs on through them until it rea
 
 ### Matrix Editor
 
-When Markov mode is active, an overlay appears on the ring display:
+When Markov mode is active and Source is Live, an overlay appears on the ring display:
 - **7x7 grid** — Click-drag cells vertically to adjust probability (top = 1.0, bottom = 0.0). Brightness encodes probability.
 - **Row/column labels** — Roman numerals (I, ii, iii, IV, V, vi, vii)
 - **Preset dropdown** — Choose from 5 presets:

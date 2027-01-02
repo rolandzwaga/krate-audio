@@ -305,11 +305,12 @@ void Controller::syncWindow(EditorWindows::Window& window, uint32_t flags)
         views.pinFlagStrip->setNumSteps(paramToSteps(kArpPitchLaneLengthId));
     }
 
-    // --- Arp mode → show/hide Markov editor ---
-    if ((flags & kDirtyArpMode) && views.markovEditor) {
+    // --- Arp mode, Source → show/hide Markov editor ---
+    // With Source = Sequencer the mode is not used, and the editor would lie over the piano roll.
+    if ((flags & (kDirtyArpMode | kDirtyArpSourceMode)) && views.markovEditor) {
         const int modeIdx = std::clamp(
             static_cast<int>(std::round(paramNorm(kArpModeId) * 11.0)), 0, 11);
-        views.markovEditor->setVisible(modeIdx == 11);
+        views.markovEditor->setVisible(modeIdx == 11 && paramNorm(kArpSourceModeId) < 0.5);
     }
 
     // --- Markov cells + preset ---
@@ -516,21 +517,7 @@ void Controller::dimForSource(EditorWindows::Window& window)
         };
     walk(frame);
 
-    // Markov editor: hide entirely when Source = Sequencer (its 49
-    // cell params are inert per FR-022 / FR-036; the editor itself
-    // also uses ArpMode visibility, but explicit disable here is
-    // belt-and-braces so an ArpMode=Markov + Source=Sequencer
-    // combination doesn't leave the matrix interactive).
-    if (views.markovEditor) {
-        if (sequencerActive) {
-            views.markovEditor->setMouseEnabled(false);
-            views.markovEditor->setAlphaValue(0.4f);
-        } else {
-            views.markovEditor->setMouseEnabled(true);
-            views.markovEditor->setAlphaValue(1.0f);
-        }
-        views.markovEditor->invalid();
-    }
+    // (The Markov editor is hidden instead: syncWindow.)
 
     // Pin flag strip: same treatment (its 32 cell params are in the
     // disable list, but the strip itself is a single CView container).

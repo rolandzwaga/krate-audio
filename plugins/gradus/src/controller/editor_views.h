@@ -106,7 +106,7 @@ struct EditorViews {
     Slot rangeModeMenu;
     Krate::Plugins::ViewSlot<PinFlagStrip> pinFlagStrip;
 
-    Krate::Plugins::ViewSlot<MarkovMatrixEditor> markovEditor; ///< visible in the arp mode Markov only
+    Krate::Plugins::ViewSlot<MarkovMatrixEditor> markovEditor; ///< visible with Mode Markov and Source Live only
 
     SpeedCurveViews speedCurves;
 };
