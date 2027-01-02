@@ -122,8 +122,10 @@ jobs:
         with:
           path: build/_deps
           key: fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt') }}
+          # Only its own entries: on Windows ci.yml caches _deps configured for Ninja, which the Visual Studio
+          # generator below refuses (all ten Windows jobs, run 53311856429).
           restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-
 
       # The ci.yml configure lines per leg, minus the AU and ccache options (plan 5.10).
       - name: Configure CMake (Windows)
@@ -204,8 +206,10 @@ jobs:
         with:
           path: build/_deps
           key: fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt') }}
+          # Only its own entries: on Windows ci.yml caches _deps configured for Ninja, which the Visual Studio
+          # generator below refuses (all ten Windows jobs, run 53311856429).
           restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-
 
       # The ci.yml configure lines per leg, minus the AU and ccache options (plan 5.10).
       - name: Configure CMake (Windows)
