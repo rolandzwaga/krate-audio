@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drop-2 and Spread move the right voice of an inverted 9th chord** — On the arpeggiator's Chord lane, Drop-2 took the top or a middle voice down, and the chord got the wrong bass note.
 - **The arpeggiator's Humanize keeps the notes in order and moves a ratchet as a whole** — Only the first hit of a ratchet was late, so the burst stumbled. At fast rates a late note could sound after the next one. It is now late by half a step, or half a ratchet hit, at most.
 - **An arpeggiator gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step. Its notes now keep their full gate; a note that the next chord strikes again ends there.
+- **The arpeggiator lanes light the step that sounds** — The playhead was one step ahead for as long as a step sounded.
 
 ## [1.3.2] - 2026-12-28
 

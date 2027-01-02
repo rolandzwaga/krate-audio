@@ -274,18 +274,19 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
         };
 
+        // The step that sounds, not the lane's own position, which is the next one (GRA-053)
         const std::pair<ParamID, size_t> playheads[] = {
-            {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
-            {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
-            {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
-            {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
-            {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
-            {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
-            {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
-            {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
-            {kArpMidiDelayPlayheadId, arpCore_.midiDelayLane().currentStep()},
+            {kArpVelocityPlayheadId,  arpCore_.firedLaneStep(0)},
+            {kArpGatePlayheadId,      arpCore_.firedLaneStep(1)},
+            {kArpPitchPlayheadId,     arpCore_.firedLaneStep(2)},
+            {kArpModifierPlayheadId,  arpCore_.firedLaneStep(3)},
+            {kArpRatchetPlayheadId,   arpCore_.firedLaneStep(4)},
+            {kArpConditionPlayheadId, arpCore_.firedLaneStep(5)},
+            {kArpChordPlayheadId,     arpCore_.firedLaneStep(6)},
+            {kArpInversionPlayheadId, arpCore_.firedLaneStep(7)},
+            {kArpMidiDelayPlayheadId, arpCore_.firedLaneStep(8)},
             // Spec 142: Sequencer Note lane (lane 9) playhead for UI piano-roll cursor.
-            {kArpSequencerNoteLanePlayheadId, arpCore_.seqNoteLane().currentStep()},
+            {kArpSequencerNoteLanePlayheadId, arpCore_.firedLaneStep(9)},
         };
         for (const auto& [id, step] : playheads) {
             outputPlayhead(id, static_cast<float>(step) / kMaxLaneStepsF);

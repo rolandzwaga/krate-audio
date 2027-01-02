@@ -626,6 +626,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 static_cast<uint8_t>(ratchetStep), static_cast<uint8_t>(condStep),
                 static_cast<uint8_t>(chordLane_.currentStep()),
                 static_cast<uint8_t>(inversionLane_.currentStep())};
+            // The same for the playheads, with the MIDI Delay lane and the lane that only Sequencer mode plays (GRA-053)
+            std::copy(firedLaneSteps.begin(), firedLaneSteps.end(), firedLaneSteps_.begin());
+            firedLaneSteps_[8] = stepDelayStep_;
+            if (seqMode) firedLaneSteps_[9] = static_cast<uint8_t>(seqNoteLane_.currentStep());
 
             // Read current lane values BEFORE speed-based advancement
             float velScale = velocityLane_.currentValue();

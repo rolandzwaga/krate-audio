@@ -685,6 +685,13 @@ public:
         return lane < lastSkipLaneSteps_.size() ? lastSkipLaneSteps_[lane] : uint8_t{0};
     }
 
+    /// @brief The step each lane played at the last arp step, for a playhead: currentStep() is already the next one,
+    /// because a lane moves on in the sample that plays it (GRA-053). `lane` uses the lane index of setLaneSpeed(),
+    /// 0-9; out of range returns 0. Step 0 after a lane reset. Lane 9 keeps its step while the source is Live.
+    [[nodiscard]] uint8_t firedLaneStep(size_t lane) const noexcept {
+        return lane < firedLaneSteps_.size() ? firedLaneSteps_[lane] : uint8_t{0};
+    }
+
     // =========================================================================
     // MIDI Delay Lane Accessor
     // =========================================================================
@@ -1977,6 +1984,7 @@ private:
         // spice_, humanize_ preserved (user-controlled parameters)
         // spiceDiceRng_, humanizeRng_ preserved (continuous randomness, like conditionRng_)
         // prepare() and resetRetainingPanicNoteOff() reseed these generators (B4, BR-199); the overlays stay (R17 (b))
+        firedLaneSteps_.fill(0);
         // Reset lane speed accumulators
         laneAccumulators_.fill(0.0f);
         // v1.5: Reset per-lane swing phase counters (net-zero drift after reset)
@@ -2105,6 +2113,7 @@ private:
     size_t ratchetNoteCount_{0};               ///< Chord mode note count
     uint8_t stepDelayStep_{0};                 ///< MIDI Delay lane step of the step being fired (ArpEvent::delayStep)
     std::array<uint8_t, 8> lastSkipLaneSteps_{}; ///< Lanes 0-7's steps at the last kSkip (lastSkipLaneStep())
+    std::array<uint8_t, kNumLanes> firedLaneSteps_{}; ///< Every lane's step at the last arp step (firedLaneStep())
     float ratchetSwing_{0.50f};                ///< Ratchet swing ratio 0.50-0.75
     float ratchetDecay_{0.0f};                 ///< Ratchet velocity decay 0.0-1.0 (v1.5)
 

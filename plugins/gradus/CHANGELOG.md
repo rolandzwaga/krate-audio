@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step, so the upper half of the Gate knob and of the GATE lane did nothing for chords. Its notes now keep their full gate; a note that the next chord strikes again ends there. Presets with chords and a gate above 100 % sound more legato.
 - **Stopping the plug-in in the middle of a late chord change leaves no note hanging** — With Humanize, the notes of the step before end a little late. When the host deactivated Gradus in that moment, their note-offs were lost.
 - **No note-off for a note that never started** — Releasing the keys during a strum, or before a humanized note began, also ended notes that had not sounded yet, which could cut the same note played by hand on that channel.
+- **The lanes and the ring light the step that sounds** — The playhead was one step ahead for as long as a step sounded, so whoever corrected a wrong note at the lit cell changed the next one.
 
 ## [1.12.2] - 2026-12-28
 
