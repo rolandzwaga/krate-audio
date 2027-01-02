@@ -287,11 +287,11 @@ The active toggle at the top of each column controls whether echoes are generate
 5. Echoes continue until the feedback count is exhausted or velocity drops below 1
 6. The arp note has priority: an echo that falls on a pitch the arp is holding at that moment is left out
 
-The echo scheduler is sample-accurate across process block boundaries. If the echo buffer fills (256 pending echoes), emergency note-off events are sent to prevent stuck notes.
+The echo scheduler is sample-accurate across process block boundaries. The echo buffer holds 1024 notes: each note that still has repeats to come takes one place, whatever their number, and each sounding echo another. If it fills, the notes with the quietest next repeat lose the rest of their echoes; a sounding echo is never cut.
 
 ### Tempo-Synced Delays
 
-When Sync is enabled on a step, the Time knob snaps to 30 discrete note values (1/64T through 4/1D). The delay time is calculated from the host's current tempo. This keeps echoes rhythmically locked to the beat regardless of tempo changes.
+When Sync is enabled on a step, the Time knob snaps to 30 discrete note values (1/64T through 4/1D). The delay time is calculated from the host's current tempo, and echoes that are still to come follow a tempo change. This keeps echoes rhythmically locked to the beat regardless of tempo changes.
 
 ---
 
