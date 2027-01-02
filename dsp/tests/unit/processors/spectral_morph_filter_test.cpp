@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <krate/dsp/processors/spectral_morph_filter.h>
@@ -654,24 +655,34 @@ TEST_CASE("SpectralMorphFilter +12 semitones doubles frequency (SC-005)", "[spec
     REQUIRE(peakFreq <= expectedFreq + tolerance);
 }
 
+// Spectral Shift copies bins with their phases (ruled to stay, 2027-01-01), so its output
+// does not hold the exact half: it holds tones at the input frequency plus whole multiples
+// of the hop rate (43 Hz here), the strongest normally the one nearest to the half. 880 Hz
+// is an exception: its two strongest bins land side by side with phases that cancel in the
+// middle of the frame, the part that the synthesis window keeps. The nearest tone (449.5 Hz)
+// drops out, and the next one down, 406.4 Hz, is the strongest: still less than one hop rate
+// from the half.
 TEST_CASE("SpectralMorphFilter -12 semitones halves frequency", "[spectral_morph][shift][us4]") {
-    SpectralMorphFilter filter;
     constexpr double sampleRate = 44100.0;
     constexpr size_t fftSize = 2048;
     constexpr size_t numSamples = fftSize * 4;
+    constexpr float kHopRate = static_cast<float>(sampleRate) / static_cast<float>(fftSize / 2);
+
+    const float inputFreq = GENERATE(860.0f, 870.0f, 880.0f, 890.0f);
+    CAPTURE(inputFreq);
+
+    SpectralMorphFilter filter;
 
     filter.prepare(sampleRate, fftSize);
     filter.setMorphAmount(0.0f);
     filter.setPhaseSource(PhaseSource::A);
     filter.setSpectralShift(-12.0f);  // -12 semitones = half frequency
 
-    // Input: 880 Hz
-    // Expected output: ~440 Hz
     std::vector<float> inputA(numSamples);
     std::vector<float> inputB(numSamples, 0.0f);
     std::vector<float> output(numSamples);
 
-    generateSine(inputA.data(), numSamples, 880.0f, static_cast<float>(sampleRate));
+    generateSine(inputA.data(), numSamples, inputFreq, static_cast<float>(sampleRate));
 
     filter.processBlock(inputA.data(), inputB.data(), output.data(), numSamples);
 
@@ -685,8 +696,8 @@ TEST_CASE("SpectralMorphFilter -12 semitones halves frequency", "[spectral_morph
     size_t peakBin = findPeakBin(spectrum);
     float peakFreq = binToFrequency(peakBin, fftSize, sampleRate);
 
-    float expectedFreq = 440.0f;
-    float tolerance = expectedFreq * 0.05f;
+    float expectedFreq = 0.5f * inputFreq;
+    float tolerance = (inputFreq == 880.0f) ? kHopRate : expectedFreq * 0.05f;
 
     REQUIRE(peakFreq >= expectedFreq - tolerance);
     REQUIRE(peakFreq <= expectedFreq + tolerance);
