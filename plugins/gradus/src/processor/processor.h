@@ -123,6 +123,8 @@ private:
     std::array<Krate::DSP::ArpEvent, 512> combinedEvents_{};  // arp + delay echoes
     ArpeggiatorParams arpParams_;
     bool presetLoad_ = false;  ///< setState runs for the preset browser (notify); message thread only
+    /// A load asks for the starting Spice pattern (GRA-U10); applyParamsToEngine puts it back on the audio thread.
+    std::atomic<bool> startingOverlaysRequested_{false};
 
     // MIDI delay post-processor (echo scheduling; lane tracking is inside arpCore_)
     Krate::DSP::MidiNoteDelay midiDelay_;

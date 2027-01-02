@@ -795,6 +795,10 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     if (presetLoad_)
         loaded->randomSeed.store(arpParams_.randomSeed.load(std::memory_order_relaxed), std::memory_order_relaxed);
     assignArpState(arpParams_, *loaded);
+    // The roll of a Dice is not in the state: the loaded one plays with the starting pattern, as in a fresh instance
+    // (GRA-U10). A Dice still waiting was meant for the pattern before the load.
+    arpParams_.diceTrigger.store(false, std::memory_order_relaxed);
+    startingOverlaysRequested_.store(true, std::memory_order_relaxed);
     // Block-rate design 2.3 (T3.23): a host point still waiting for its cell tick never overwrites this state; the
     // next call drops it and pushes the loaded values to the arp (applyParamsToEngine). An atomic request.
     slicer_->requestStateLoaded();
@@ -1198,6 +1202,10 @@ void Processor::applyParamsToEngine()
     // --- Dice & Humanize ---
     // The seed first: the Dice draws from it.
     arpCore_.setRandomSeed(arpParams_.randomSeed.load(std::memory_order_relaxed));
+    // A load before the Dice: one pressed after it wins.
+    if (startingOverlaysRequested_.exchange(false, std::memory_order_relaxed)) {
+        arpCore_.restoreStartingOverlays();
+    }
     {
         bool expected = true;
         if (arpParams_.diceTrigger.compare_exchange_strong(
