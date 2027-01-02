@@ -35,8 +35,8 @@ using namespace Krate::DSP;
 // Test Helpers
 // =============================================================================
 
-static BlockContext makeCtx(double sampleRate = 44100.0, size_t blockSize = 512,
-                            double tempo = 120.0)
+BlockContext makeCtx(double sampleRate = 44100.0, size_t blockSize = 512,
+                     double tempo = 120.0)
 {
     BlockContext ctx{};
     ctx.sampleRate = sampleRate;
@@ -47,17 +47,17 @@ static BlockContext makeCtx(double sampleRate = 44100.0, size_t blockSize = 512,
 }
 
 /// Create a single NoteOn ArpEvent at given sample offset.
-static ArpEvent makeNoteOn(uint8_t note, uint8_t velocity, int32_t sampleOffset = 0)
+ArpEvent makeNoteOn(uint8_t note, uint8_t velocity, int32_t sampleOffset = 0)
 {
     return ArpEvent{ArpEvent::Type::NoteOn, note, velocity, sampleOffset, false};
 }
 
 /// Collect all events across multiple blocks, adjusting offsets to absolute positions.
 /// The source note ends one sample after its strike, as the arp ends every note; that NoteOff is not in the result.
-static std::vector<ArpEvent> collectEchoes(MidiNoteDelay& delay, BlockContext& ctx,
-                                           size_t numBlocks,
-                                           const ArpEvent* initialEvent = nullptr,
-                                           size_t currentStep = 0)
+std::vector<ArpEvent> collectEchoes(MidiNoteDelay& delay, BlockContext& ctx,
+                                    size_t numBlocks,
+                                    const ArpEvent* initialEvent = nullptr,
+                                    size_t currentStep = 0)
 {
     std::vector<ArpEvent> allEvents;
     std::array<ArpEvent, 512> output;
@@ -93,8 +93,8 @@ static std::vector<ArpEvent> collectEchoes(MidiNoteDelay& delay, BlockContext& c
 }
 
 /// Filter events by type.
-static std::vector<ArpEvent> filterByType(const std::vector<ArpEvent>& events,
-                                          ArpEvent::Type type)
+std::vector<ArpEvent> filterByType(const std::vector<ArpEvent>& events,
+                                   ArpEvent::Type type)
 {
     std::vector<ArpEvent> filtered;
     for (const auto& e : events) {
@@ -998,7 +998,7 @@ TEST_CASE("MidiNoteDelay: output events are non-decreasing in sampleOffset",
 /// at 10 ms, a semitone up each time, with the largest gate scale; step 1 echoes 16 times at 2 s.
 /// `run` processes one call; `drainCalls` calls are long enough for the 16 echoes of step 0 to sound.
 template <class Run>
-static void fillPoolWithSoundedEchoes(MidiNoteDelay& delay, const Run& run, int drainCalls)
+void fillPoolWithSoundedEchoes(MidiNoteDelay& delay, const Run& run, int drainCalls)
 {
     MidiDelayStepConfig config;
     config.active = true;

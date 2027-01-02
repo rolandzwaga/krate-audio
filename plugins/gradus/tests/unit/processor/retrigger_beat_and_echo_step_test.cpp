@@ -69,7 +69,7 @@ struct Harness {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<TBool>(true));
         channels[0] = outL.data();
         channels[1] = outR.data();
         outputBus.numChannels = 2;
@@ -92,7 +92,7 @@ struct Harness {
     }
 
     ~Harness() {
-        proc->setActive(false);
+        proc->setActive(static_cast<TBool>(false));
         proc->terminate();
     }
 
