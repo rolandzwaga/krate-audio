@@ -260,6 +260,8 @@ public:
         portamentoSourceFreq_ = 0.0f;
         portamentoTargetFreq_ = 0.0f;
         retiringToCellTick_ = false;
+        noteModulationPending_ = false;
+        noteStartsSilent_ = false;
     }
 
     // =========================================================================
@@ -275,21 +277,14 @@ public:
         noteFrequency_ = (frequency < 0.0f) ? 0.0f : frequency;
         velocity_ = std::clamp(velocity, 0.0f, 1.0f);
 
-        // The values held per grid interval are the new note's from its first
-        // sample, whether it starts on a tick or between two: kept, they were
-        // the last note's for up to one interval (RUI-010). The gate restarts
-        // first, the router reads it. The envelopes keep their level when they
-        // are gated below, and the LFO restarts.
-        (*tranceGate_).reset();
-        // A route with Smooth has nothing to glide from either when the voice
-        // is silent; a sounding voice glides on (RUI-F103).
-        if (!isActive()) modRouter_.snapSmoothingOnNextCompute();
-        const float keyTrack = (noteFrequency_ > 0.0f)
-            ? (frequencyToMidiNote(noteFrequency_) - 60.0f) / 60.0f
-            : 0.0f;
-        modRouter_.computeOffsets(ampEnv_.getOutput(), filterEnv_.getOutput(), modEnv_.getOutput(),
-                                  0.0f, getGateValue(), velocity_, keyTrack, aftertouch_);
-        takeHeldOffsets();
+        // The new note's modulation is computed at its first rendered sample
+        // (startNoteModulation()). A route with Smooth has nothing to glide from
+        // when the voice is silent; a sounding voice glides on (RUI-F103).
+        noteModulationPending_ = true;
+        if (!isActive()) {
+            noteStartsSilent_ = true;
+            modRouter_.snapSmoothingOnNextCompute();
+        }
 
         // An idle voice has nothing to stay continuous with, so it starts clean:
         // otherwise the filter, distortion, DC blocker and morph FIFO replay the
@@ -299,19 +294,7 @@ public:
         if (!isActive()) {
             startOscillators();
             resetActiveFilter();
-            // The distortion and the morph filter snap their smoothers on
-            // reset, so they get the new note's values before it.
-            setActiveDistortionDrive(std::clamp(
-                distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
-            resetActiveDistortion();
             dcBlocker_.reset();
-            if (spectralMorph_) {
-                // Only where a route moves them: without one the filter starts
-                // from the values it has, as ever.
-                if (modRouter_.hasRouteTo(VoiceModDest::MorphPosition)) applySpectralMorphAmount();
-                if (modRouter_.hasRouteTo(VoiceModDest::SpectralTilt)) applySpectralTilt();
-                (*spectralMorph_).reset();
-            }
             morphPad_.reset();
             clearVcaGainDelay();
             // Nothing to glide from: the levels and the mix start on their
@@ -378,8 +361,9 @@ public:
             filterSelfOsc_->noteOn(std::clamp(midiNote, 0, 127), std::clamp(vel, 1, 127));
         }
 
-        // Reset per-voice LFO on note start (the TranceGate restarted above)
+        // Reset per-voice LFO and TranceGate on note start
         voiceLfo_.reset();
+        (*tranceGate_).reset();
     }
 
     /// @brief Trigger release phase of all envelopes (FR-029).
@@ -514,6 +498,8 @@ public:
             std::fill(output, output + numSamples, 0.0f);
             return;
         }
+
+        if (noteModulationPending_) startNoteModulation();
 
         const bool atTick = gridPhase == 0;
         bool oscFrequenciesStale = false;
@@ -2091,8 +2077,40 @@ private:
     // Values Held per Grid Interval
     // =========================================================================
 
+    /// @brief Give a new note its own modulation from its first sample, whether
+    /// it starts on a tick or between two: kept, the values held per grid
+    /// interval were the last note's for up to one interval (RUI-010).
+    ///
+    /// Runs in the first processBlock() of the note and not in noteOn(): a gate
+    /// that is not per voice stands still on a silent voice, and the engine sets
+    /// it to the song position, or to a sounding voice's gate, only after
+    /// noteOn(). Read there, it stood where the host's last block began.
+    void startNoteModulation() noexcept {
+        noteModulationPending_ = false;
+        const float keyTrack = (noteFrequency_ > 0.0f)
+            ? (frequencyToMidiNote(noteFrequency_) - 60.0f) / 60.0f
+            : 0.0f;
+        modRouter_.computeOffsets(ampEnv_.getOutput(), filterEnv_.getOutput(), modEnv_.getOutput(),
+                                  0.0f, getGateValue(), velocity_, keyTrack, aftertouch_);
+        takeHeldOffsets();
+        if (!noteStartsSilent_) return;
+        noteStartsSilent_ = false;
+        // The distortion and the morph filter snap their smoothers on reset, so
+        // they get the new note's values before it.
+        setActiveDistortionDrive(std::clamp(
+            distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
+        resetActiveDistortion();
+        if (spectralMorph_) {
+            // Only where a route moves them: without one the filter starts from
+            // the values it has, as ever.
+            if (modRouter_.hasRouteTo(VoiceModDest::MorphPosition)) applySpectralMorphAmount();
+            if (modRouter_.hasRouteTo(VoiceModDest::SpectralTilt)) applySpectralTilt();
+            (*spectralMorph_).reset();
+        }
+    }
+
     /// @brief Take the values held for a grid interval from the router: at a
-    /// tick, and at a note-on, whose first interval may have begun before it.
+    /// tick, and at a note's start, whose first interval may have begun before.
     void takeHeldOffsets() noexcept {
         // The Gate Output source: the gate runs after the per-sample
         // modulation loop, so the loop reads one gate value per interval.
@@ -2474,6 +2492,9 @@ private:
     /// False from noteOn() until processBlock computes the router for the note:
     /// a tick before that keeps the OSC pitch offsets noteOn() cleared.
     bool routerRanSinceNoteOn_{false};
+    /// startNoteModulation() is due, and the note starts from silence
+    bool noteModulationPending_{false};
+    bool noteStartsSilent_{false};
 
     // Level and mix smoothers (BR-032, ruling R3): oscALevel_, oscBLevel_ and
     // mixPosition_ are their targets; stepped once per rendered sample.
