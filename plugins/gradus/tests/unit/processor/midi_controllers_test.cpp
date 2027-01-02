@@ -962,4 +962,21 @@ TEST_CASE("Gradus: pitch bend, mod wheel and channel pressure reach the instrume
     }
 }
 
+// The last message of a wheel that goes back to rest must arrive, or the instrument stays bent.
+TEST_CASE("Gradus: a pitch bend that the host's full event list refused goes out with the next block",
+          "[gradus][processor][midi]")
+{
+    Rig rig;
+    rig.outEvents.capacity = 0;
+    rig.blockWithController(kPitchBend, 1.0);
+    rig.blockWithController(kPitchBend, 0.5);  // the centre
+    CHECK(rig.sent.empty());
+
+    rig.outEvents.capacity = BoundedEventList::kUnlimited;
+    const int64_t at = rig.clock;
+    rig.seconds(1);
+    INFO("sent on: " << listed(rig.sent));
+    CHECK(rig.sent == std::vector{Sent{.sample = at, .channel = 0, .controller = kPitchBend, .value = 8192}});
+}
+
 }} // namespace KRATE_UNITY_ID
