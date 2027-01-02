@@ -294,7 +294,13 @@ public:
         if (!isActive()) {
             startOscillators();
             resetActiveFilter();
+            // The distortion snaps its smoothers on reset, so it gets the drive
+            // before it. A route to the drive adds its offset in
+            // startNoteModulation().
+            setActiveDistortionDrive(distortionDrive_);
+            resetActiveDistortion();
             dcBlocker_.reset();
+            if (spectralMorph_) (*spectralMorph_).reset();
             morphPad_.reset();
             clearVcaGainDelay();
             // Nothing to glide from: the levels and the mix start on their
@@ -2095,17 +2101,20 @@ private:
         takeHeldOffsets();
         if (!noteStartsSilent_) return;
         noteStartsSilent_ = false;
-        // The distortion and the morph filter snap their smoothers on reset, so
-        // they get the new note's values before it.
-        setActiveDistortionDrive(std::clamp(
-            distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
-        resetActiveDistortion();
+        // Where a route moves them, the distortion and the morph filter start on
+        // the routed value: they snap their smoothers on reset. Without a route
+        // noteOn() has set them up, and nothing changes here.
+        if (modRouter_.hasRouteTo(VoiceModDest::DistortionDrive)) {
+            setActiveDistortionDrive(std::clamp(
+                distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
+            resetActiveDistortion();
+        }
         if (spectralMorph_) {
-            // Only where a route moves them: without one the filter starts from
-            // the values it has, as ever.
-            if (modRouter_.hasRouteTo(VoiceModDest::MorphPosition)) applySpectralMorphAmount();
-            if (modRouter_.hasRouteTo(VoiceModDest::SpectralTilt)) applySpectralTilt();
-            (*spectralMorph_).reset();
+            const bool morphRouted = modRouter_.hasRouteTo(VoiceModDest::MorphPosition);
+            const bool tiltRouted = modRouter_.hasRouteTo(VoiceModDest::SpectralTilt);
+            if (morphRouted) applySpectralMorphAmount();
+            if (tiltRouted) applySpectralTilt();
+            if (morphRouted || tiltRouted) (*spectralMorph_).reset();
         }
     }
 
