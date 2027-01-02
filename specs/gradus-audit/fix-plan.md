@@ -426,10 +426,10 @@ Every visible parameter acts, and every factory preset plays what its name and i
 
 ### T4.3 — The preset generator writes the curves, Markov tables and scales the presets name
 
-- Findings: GRA-017 (medium, CONFIRMED), GRA-018 (medium, CONFIRMED), GRA-038 (medium, CONFIRMED)
+- Findings: GRA-017 (medium, CONFIRMED), GRA-018 (medium, CONFIRMED), GRA-038 (medium, CONFIRMED), GRA-U02 (low, CONFIRMED; added on the user's ruling of 2027-01-02: gate scale 1.0x on inactive delay steps in all presets)
 - Flags: PRESET-IMPACT. Model: opus. Runs alone: yes. Ruling: before. Estimate: 60 min.
 - Prerequisites: T1.10, T3.6, T3.7
-- Touches: `tools/gradus_preset_generator.cpp`: setSpeedCurve, setScale, createAllPresets, +; `plugins/gradus/resources/presets`: *; `plugins/gradus/tests/CMakeLists.txt`: +; `plugins/gradus/CHANGELOG.md`: +; new file `plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp`
+- Touches: `tools/gradus_preset_generator.cpp`: setSpeedCurve, setScale, createAllPresets, setMidiDelayLane, +; `tools/gradus_preset_format.h`: ArpState::ArpState; `plugins/gradus/resources/presets`: *; `plugins/gradus/tests/CMakeLists.txt`: +; `plugins/gradus/CHANGELOG.md`: +; new file `plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp`
 - Brief: [tasks/T4.3.md](tasks/T4.3.md)
 
 ### T4.4 — Pitch lanes of 19 presets in scale degrees
