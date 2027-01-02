@@ -237,7 +237,7 @@ namespace {
 // plays on after the keys are released) or the Source is Sequencer (it plays from the
 // transport with no key). Otherwise the audition voice's release plus the longest
 // MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
-// (toNextRepeat): with d the step's delay (calculateDelayMs: Free clamp(ms, 10, 2000),
+// (toNextRepeat): with d the step's delay (calculateDelaySamples: Free clamp(ms, 10, 2000),
 // Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
 // of velocity 127 has before the decay takes one below velocity 1, and g = clamp(gate
 // scaling, 0.1, 2), echo k of a note of length L ends k x d + L x min(g^k, 2) ms after its

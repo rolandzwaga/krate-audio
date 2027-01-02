@@ -98,6 +98,9 @@ public:
     static constexpr float kMaxDelayTimeMs = 2000.0f;
     static constexpr float kMinGateScaling = 0.1f;
     static constexpr float kMaxGateScaling = 2.0f;
+    /// A step on an exact half sample (1/8 at 176 BPM and 44.1 kHz) is rounded by the last bit of its time, either way.
+    /// The synced echo that belongs there takes the later sample: behind the played note it gives way, ahead it clicks.
+    static constexpr double kHalfSampleNudge = 1e-6;
 
     // =========================================================================
     // Configuration
@@ -292,7 +295,7 @@ private:
         bool synced{false};            ///< The delay is a note value: it follows the tempo
         double delaySamples{0.0};      ///< Exact; every repeat's time is rounded from repeat x this
         int64_t origin{0};             ///< The source note (from block start), plus originFraction
-        double originFraction{0.0};    ///< What a tempo change left over, so many of them add up to no error
+        double originFraction{0.0};    ///< ArpEvent::onsetRest, then what a tempo change left over: no error adds up
         double noteOffFraction{0.0};   ///< The same for the NoteOff of an echo that sounds
     };
 
@@ -381,9 +384,8 @@ private:
         const auto& config = stepConfigs_[std::min(delayStep, kMaxSteps - 1)];
         if (!config.active || config.feedbackCount <= 0) return;
 
-        const float delayMs = calculateDelayMs(config, ctx.tempoBPM);
         // Exact delay stays in double: every echo's time is rounded from k x exact, never k x a rounded delay.
-        const double delayExact = static_cast<double>(delayMs) * ctx.sampleRate / 1000.0;
+        const double delayExact = calculateDelaySamples(config, ctx);
         if (std::llround(delayExact) <= 0) return;
 
         PendingEcho echo{
@@ -397,7 +399,9 @@ private:
             .gateScale = std::clamp(config.gateScaling, kMinGateScaling, kMaxGateScaling),
             .synced = config.timeMode != TimeMode::Free,
             .delaySamples = delayExact,
-            .origin = echoOrigin};
+            .origin = echoOrigin,
+            // Counted from the exact time of the step, a synced echo rounds to the sample of the step it belongs on
+            .originFraction = config.timeMode == TimeMode::Free ? 0.0 : sourceEvent.onsetRest + kHalfSampleNudge};
         if (toNextRepeat(echo)) {
             (void)addPendingEcho(echo, now, outputEvents, outCount, outputLimit);
         }
@@ -457,7 +461,7 @@ private:
         if (!detail::isFinite(tempoBPM) || tempoBPM <= 0.0) return;
         const double previous = std::exchange(tempoBPM_, tempoBPM);
         if (previous <= 0.0 || previous == tempoBPM) return;
-        // The range noteToDelayMs() clamps to
+        // The range calculateDelaySamples() clamps to
         const double ratio = std::clamp(previous, kMinTempoSyncBPM, kMaxTempoSyncBPM)
                            / std::clamp(tempoBPM, kMinTempoSyncBPM, kMaxTempoSyncBPM);
         const auto scale = [ratio](int64_t& samples, double& fraction) {
@@ -479,14 +483,19 @@ private:
         }
     }
 
-    [[nodiscard]] static float calculateDelayMs(
+    /// @brief The exact delay. A note value is computed in the order of the arp's own step length, never through a
+    ///        float in ms: that alone put an echo beside its step at some tempi (GRA-U09).
+    [[nodiscard]] static double calculateDelaySamples(
         const MidiDelayStepConfig& config,
-        double tempoBPM) noexcept
+        const BlockContext& ctx) noexcept
     {
         if (config.timeMode == TimeMode::Free) {
-            return std::clamp(config.delayTimeMs, kMinDelayTimeMs, kMaxDelayTimeMs);
+            return static_cast<double>(std::clamp(config.delayTimeMs, kMinDelayTimeMs, kMaxDelayTimeMs))
+                 * ctx.sampleRate / 1000.0;
         }
-        return dropdownToDelayMs(config.noteValueIndex, tempoBPM);
+        const auto value = getNoteValueFromDropdown(config.noteValueIndex);
+        return 60.0 / std::clamp(ctx.tempoBPM, kMinTempoSyncBPM, kMaxTempoSyncBPM)
+             * static_cast<double>(getBeatsForNote(value.note, value.modifier)) * ctx.sampleRate;
     }
 
     // =========================================================================

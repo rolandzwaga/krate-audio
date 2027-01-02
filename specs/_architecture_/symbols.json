@@ -129,7 +129,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 158
+      "line": 159
     },
     {
       "name": "ArpEvent",
@@ -153,7 +153,7 @@
       "scope": "Krate::DSP::MidiNoteDelay",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/midi_note_delay.h",
-      "line": 300
+      "line": 303
     },
     {
       "name": "ArpNoteResult",
@@ -785,7 +785,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1241
+      "line": 1242
     },
     {
       "name": "DelayedSpectrum",
@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 2320
+      "line": 2321
     },
     {
       "name": "LaneRng",
@@ -2505,7 +2505,7 @@
       "scope": "Krate::DSP::MidiNoteDelay",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/midi_note_delay.h",
-      "line": 272
+      "line": 275
     },
     {
       "name": "PendingNoteOff",
@@ -2513,7 +2513,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1233
+      "line": 1234
     },
     {
       "name": "PeriodLine",

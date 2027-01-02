@@ -2164,4 +2164,40 @@ TEST_CASE("MidiNoteDelay: a synced echo that belongs on a step lands on its samp
     if (delayValue == kEighthDelay) CHECK(echoes > kSteps * static_cast<size_t>(kTempi) / 2);
 }
 
+// At 176 BPM and 44.1 kHz every second 1/8 lies on an exact half sample: the last bit of its computed time decides which
+// sample the step takes, and the echo's own last bit could decide for the sample before it.
+TEST_CASE("MidiNoteDelay: a synced echo on a half sample never comes just before the played note",
+          "[MidiNoteDelay][sync]")
+{
+    ArpeggiatorCore arp;
+    arp.prepare(44100.0, 512);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setOctaveRange(2);
+    arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    arp.setGateLength(50.0f);
+    arp.noteOn(60, 100);
+    MidiNoteDelay delay;
+    auto config = echoesEvery(kEighthDelay, 1.0f, 0);
+    config.feedbackCount = 6;
+    delay.setStepConfig(0, config);
+
+    std::array<ArpEvent, 128> arpEvents{};
+    std::array<ArpEvent, 512> output{};
+    std::vector<ArpEvent> played;
+    const auto ctx = makeCtx(44100.0, 512, 176.0);
+    for (int32_t start = 0; start < 44100 * 120; start += 512) {
+        const size_t arpCount = arp.processBlock(ctx, arpEvents);
+        const size_t count =
+            delay.process(ctx, std::span<const ArpEvent>(arpEvents), arpCount, std::span<ArpEvent>(output));
+        for (ArpEvent e : std::span<const ArpEvent>(output).first(count)) {
+            e.sampleOffset += start;
+            played.push_back(e);
+        }
+    }
+    const auto notes = notesOf(played);
+    REQUIRE(notes.size() > 1000u);
+    CHECK(std::count_if(notes.begin(), notes.end(), [](const NoteSpan& n) { return n.off >= 0 && n.length() < 132; }) == 0);
+}
+
 }} // namespace KRATE_UNITY_ID
