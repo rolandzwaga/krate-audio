@@ -179,9 +179,14 @@ public:
                 initSpectralFreeze();
             }
         }
+        // Chosen under a held note, the type gets no note start: its bursts begin here.
+        if constexpr (std::is_same_v<OscT, ParticleOscillator>) {
+            osc_.startBurstCycle();
+        }
     }
 
-    /// Noise, Chaos, Particle, Formant and SpectralFreeze have no phase and run on.
+    /// Particle starts its burst cycle (Spawn Mode Burst, RUI-023) and runs on in the other modes, as Noise, Chaos,
+    /// Formant and SpectralFreeze do: they have no phase.
     void setStartPhase(double cycles) noexcept override {
         if constexpr (std::is_same_v<OscT, PolyBlepOscillator> ||
                       std::is_same_v<OscT, WavetableOscillator> ||
@@ -196,6 +201,8 @@ public:
             osc_.resetPhase(start, start * static_cast<double>(slaveRatio_));
         } else if constexpr (std::is_same_v<OscT, AdditiveOscillator>) {
             osc_.startNote(cycles);
+        } else if constexpr (std::is_same_v<OscT, ParticleOscillator>) {
+            osc_.startBurstCycle();
         } else {
             (void)cycles;
         }

@@ -25,7 +25,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 700
+      "line": 707
     },
     {
       "name": "AdditiveOscillator",
@@ -1289,7 +1289,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 726
+      "line": 733
     },
     {
       "name": "FormantPreserver",
@@ -2177,7 +2177,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 712
+      "line": 719
     },
     {
       "name": "NoFormantPosition",
@@ -2185,7 +2185,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 731
+      "line": 738
     },
     {
       "name": "NoiseColorFilter",
@@ -2233,7 +2233,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 721
+      "line": 728
     },
     {
       "name": "NoteEntry",
@@ -2449,7 +2449,7 @@
       "scope": "Krate::DSP::ParticleOscillator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/particle_oscillator.h",
-      "line": 480
+      "line": 502
     },
     {
       "name": "ParticleOscillator",
@@ -3665,7 +3665,7 @@
       "scope": "Krate::DSP::OscillatorAdapter",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/oscillator_adapters.h",
-      "line": 717
+      "line": 724
     },
     {
       "name": "SpectralFreezeOscillator",

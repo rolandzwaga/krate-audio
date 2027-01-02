@@ -5843,6 +5843,7 @@ class ParticleOscillator {
     // Spawn behavior
     void setSpawnMode(SpawnMode mode) noexcept;            // Regular/Random/Burst
     void triggerBurst() noexcept;                          // Burst mode only
+    void startBurstCycle() noexcept;                       // Burst mode: now and once per lifetime
 
     // Envelope and drift
     void setEnvelopeType(GrainEnvelopeType type) noexcept; // 6 types
@@ -5861,7 +5862,7 @@ class ParticleOscillator {
 |------|----------|----------|
 | Regular | Evenly spaced intervals (lifetime/density) | Steady, predictable textures |
 | Random | Poisson-distributed stochastic timing | Natural, organic clouds |
-| Burst | Manual trigger via triggerBurst() | Impact transients, unison swells |
+| Burst | All together: triggerBurst(), or once per lifetime after startBurstCycle() (Ruinae's notes) | Impact transients, unison swells |
 
 **Envelope Types:** All 6 GrainEnvelopeType shapes (Hann, Trapezoid, Sine, Blackman, Linear, Exponential) are precomputed during prepare(). Switching is a zero-cost index swap.
 
