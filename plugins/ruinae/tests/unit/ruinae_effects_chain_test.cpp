@@ -3411,4 +3411,220 @@ TEST_CASE("RuinaeEffectsChain_TapeFeedback_DecaysAtDefault", "[ruinae-fx][delay]
     }
 }
 
+// =============================================================================
+// Delay type switch: no clicks, no wrong wait (RUI-033, RUI-036, RUI-072)
+// =============================================================================
+
+namespace {
+
+constexpr double kTypeSwitchRate = 48000.0;
+constexpr double kTypeSwitchSineHz = 220.0;
+constexpr float kTypeSwitchDelayMs = 300.0f;
+
+struct TypeChange {
+    size_t at = 0;
+    RuinaeDelayType type = RuinaeDelayType::Digital;
+};
+
+struct TypeSwitchRender {
+    std::vector<float> left;
+    std::vector<float> right;
+    std::vector<std::pair<size_t, RuinaeDelayType>> active;  ///< from which sample on each type was the active one
+};
+
+/// A 220 Hz sine at 0.25 through the delay alone (300 ms, feedback 0.5, mix 1), `from` active from the first
+/// sample, with the type changes at their exact samples. The calls have the lengths `sizes`, in turn.
+TypeSwitchRender renderTypeSwitch(RuinaeDelayType from, const std::vector<TypeChange>& changes, size_t total,
+                                  const std::vector<size_t>& sizes = {64}) {
+    RuinaeEffectsChain chain;
+    chain.prepare(kTypeSwitchRate, 512);
+    chain.setReverbEnabled(false);
+    chain.setDelayTypeDirect(from);
+    chain.setDelayEnabled(true);
+    chain.setDelayDigitalModDepth(0.0f);
+    chain.setDelayPingPongModDepth(0.0f);
+    chain.setDelayFeedback(0.5f);
+    chain.setDelayMix(1.0f);
+    chain.setDelayTime(kTypeSwitchDelayMs);
+
+    TypeSwitchRender r;
+    r.left.resize(total);
+    for (size_t i = 0; i < total; ++i) {
+        const double phase = kTypeSwitchSineHz * static_cast<double>(i) / kTypeSwitchRate;
+        r.left[i] = static_cast<float>(0.25 * std::sin(2.0 * std::numbers::pi * phase));
+    }
+    r.right = r.left;
+    r.active.emplace_back(0, chain.getActiveDelayType());
+
+    size_t pos = 0;
+    size_t call = 0;
+    size_t next = 0;
+    while (pos < total) {
+        while (next < changes.size() && changes[next].at == pos) chain.setDelayType(changes[next++].type);
+        chain.setDelayTime(kTypeSwitchDelayMs);  // the processor re-applies it all the time
+        size_t n = std::min(sizes[call++ % sizes.size()], total - pos);
+        if (next < changes.size()) n = std::min(n, changes[next].at - pos);
+        chain.processBlock(r.left.data() + pos, r.right.data() + pos, n);
+        pos += n;
+        if (chain.getActiveDelayType() != r.active.back().second) r.active.emplace_back(pos, chain.getActiveDelayType());
+    }
+    return r;
+}
+
+struct LargestStep {
+    float size = 0.0f;
+    size_t at = 0;
+};
+
+/// Largest step between neighbouring samples of both channels in [from, to).
+LargestStep largestStepIn(const TypeSwitchRender& r, size_t from, size_t to) {
+    LargestStep s;
+    for (const auto* x : {&r.left, &r.right}) {
+        for (size_t i = std::max<size_t>(from, 1); i < to; ++i) {
+            const float d = std::abs((*x)[i] - (*x)[i - 1]);
+            if (d > s.size) s = {d, i};
+        }
+    }
+    return s;
+}
+
+constexpr size_t typeSwitchSamples(double seconds) {
+    return static_cast<size_t>(seconds * kTypeSwitchRate + 0.5);
+}
+
+} // namespace
+
+// RUI-033: the incoming delay was fed the running input from one sample to the next. The crossfade hid that edge,
+// its feedback repeat one delay time later was not hidden.
+TEST_CASE("RuinaeEffectsChain_DelayTypeSwitch_NoClickInSecondEcho", "[ruinae-fx][delay][click]") {
+    struct Switch {
+        RuinaeDelayType from;
+        RuinaeDelayType to;
+        const char* name;
+    };
+    for (const auto& c : {Switch{RuinaeDelayType::Spectral, RuinaeDelayType::Digital, "Spectral to Digital"},
+                          Switch{RuinaeDelayType::Spectral, RuinaeDelayType::PingPong, "Spectral to PingPong"},
+                          Switch{RuinaeDelayType::Digital, RuinaeDelayType::PingPong, "Digital to PingPong"},
+                          Switch{RuinaeDelayType::PingPong, RuinaeDelayType::Digital, "PingPong to Digital"}}) {
+        DYNAMIC_SECTION(c.name) {
+            // The edge is as high as the sine is where the pre-warm starts: try an eighth of a period apart.
+            constexpr size_t kEighth = 27;
+            for (size_t k = 0; k < 4; ++k) {
+                const size_t at = typeSwitchSamples(4.0) + k * kEighth;
+                const size_t total = typeSwitchSamples(7.0);
+                const auto r = renderTypeSwitch(c.from, {{at, c.to}}, total);
+                REQUIRE(r.active.back().second == c.to);
+                const float steady = std::max(largestStepIn(r, typeSwitchSamples(3.5), at).size,
+                                              largestStepIn(r, typeSwitchSamples(6.5), total).size);
+                const auto step = largestStepIn(r, at, at + typeSwitchSamples(2.0));
+                INFO("switch at sample " << at << ": largest step " << step.size << " at +"
+                                         << 1000.0 * static_cast<double>(step.at - at) / kTypeSwitchRate
+                                         << " ms, steady state " << steady);
+                REQUIRE(steady > 0.005f);
+                CHECK(step.size <= 1.5f * steady);
+            }
+        }
+    }
+}
+
+// RUI-036: every delay type stops at 5 s, the wait before the switch did not.
+TEST_CASE("RuinaeEffectsChain_DelayTypeSwitch_BoundedByMaxDelay", "[ruinae-fx][delay]") {
+    RuinaeEffectsChain chain;
+    chain.prepare(kTypeSwitchRate, 64);
+    chain.setReverbEnabled(false);
+    chain.setDelayEnabled(true);
+    chain.setDelayMix(1.0f);
+
+    std::vector<float> left(64);
+    std::vector<float> right(64);
+    const auto call = [&] {
+        chain.setDelayTime(36000.0f);  // 2/1 dotted at 20 BPM
+        std::fill(left.begin(), left.end(), 0.1f);
+        std::fill(right.begin(), right.end(), 0.1f);
+        chain.processBlock(left.data(), right.data(), 64);
+    };
+    for (int i = 0; i < 100; ++i) call();
+    REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Digital);
+
+    chain.setDelayType(RuinaeDelayType::Tape);
+    size_t samples = 0;
+    while (chain.getActiveDelayType() != RuinaeDelayType::Tape && samples < typeSwitchSamples(40.0)) {
+        call();
+        samples += 64;
+    }
+    const double seconds = static_cast<double>(samples) / kTypeSwitchRate;
+    INFO("Tape became the active type after " << seconds << " s");
+    REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Tape);
+    CHECK(seconds <= 5.1);
+    // The whole 5 s are needed: nothing the new type was fed may be dropped.
+    CHECK(seconds >= 5.0);
+}
+
+// RUI-072: a type chosen inside the 30 ms crossfade ended that crossfade in one sample.
+TEST_CASE("RuinaeEffectsChain_DelayTypeSwitch_DuringCrossfade_NoClick", "[ruinae-fx][delay][click]") {
+    using enum RuinaeDelayType;
+    const size_t first = typeSwitchSamples(4.0);
+    constexpr RuinaeDelayType kFrom = Digital;
+    constexpr RuinaeDelayType kVia = PingPong;
+
+    // Where the undisturbed crossfade ends: it runs over the 30 ms before.
+    const auto plain = renderTypeSwitch(kFrom, {{first, kVia}}, typeSwitchSamples(5.0), {1});
+    REQUIRE(plain.active.back().second == kVia);
+    const size_t fadeEnd = plain.active.back().first;
+    REQUIRE(fadeEnd > first + typeSwitchSamples(0.3));
+    const size_t middle = fadeEnd - typeSwitchSamples(0.015);
+
+    const auto check = [&](const std::vector<RuinaeDelayType>& choices) {
+        // The step is as high as the two types differ at that sample: try an eighth of a period apart.
+        for (size_t k = 0; k < 4; ++k) {
+            std::vector<TypeChange> changes{{first, kVia}};
+            size_t at = middle - 100 + k * 27;
+            const size_t chosen = at;
+            for (const auto type : choices) {
+                changes.push_back({at, type});
+                at += 96;  // 2 ms later
+            }
+            const size_t total = typeSwitchSamples(7.0);
+            const auto r = renderTypeSwitch(kFrom, changes, total);
+            const float steady = std::max(largestStepIn(r, typeSwitchSamples(3.5), first).size,
+                                          largestStepIn(r, typeSwitchSamples(6.5), total).size);
+            // Up to 100 ms on: before the second echo of the first switch (RUI-033) can come.
+            const auto step = largestStepIn(r, chosen, chosen + typeSwitchSamples(0.1));
+            INFO("chosen at sample " << chosen << ", " << fadeEnd - chosen
+                                     << " samples before the end of the crossfade: largest step " << step.size
+                                     << " at +" << static_cast<double>(step.at - chosen) / 48.0 << " ms, steady state "
+                                     << steady);
+            REQUIRE(steady > 0.005f);
+            CHECK(step.size <= 1.5f * steady);
+            // The type chosen last is the one that plays in the end.
+            CHECK(r.active.back().second == choices.back());
+        }
+    };
+
+    SECTION("back to the old type") { check({Digital}); }
+    SECTION("on to a third type") { check({Granular}); }
+    SECTION("back and forth again") { check({Digital, PingPong}); }
+    SECTION("a third type, then the incoming one again") { check({Granular, PingPong}); }
+    SECTION("a third type, then the old one again") { check({Granular, Digital}); }
+
+    SECTION("the same for every call length") {
+        const std::vector<TypeChange> changes{{first, kVia}, {middle, Tape}};
+        const size_t total = typeSwitchSamples(5.5);
+        const auto reference = renderTypeSwitch(kFrom, changes, total, {64});
+        const float peak = peakAbsolute(reference.left.data(), total);
+        REQUIRE(peak > 0.01f);
+        for (const auto& sizes : std::vector<std::vector<size_t>>{{1}, {512}, {1, 17, 64, 333, 512, 5, 100}}) {
+            const auto r = renderTypeSwitch(kFrom, changes, total, sizes);
+            float worst = 0.0f;
+            for (size_t i = 0; i < total; ++i) {
+                worst = std::max({worst, std::abs(r.left[i] - reference.left[i]),
+                                  std::abs(r.right[i] - reference.right[i])});
+            }
+            INFO("first call length " << sizes.front() << ": largest difference " << worst << ", peak " << peak);
+            CHECK(worst <= 1e-4f * peak);
+            CHECK(r.active.back().second == Tape);
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

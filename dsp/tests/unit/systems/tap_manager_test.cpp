@@ -1220,4 +1220,86 @@ TEST_CASE("TapManager: a fractional tap keeps the 44.1 kHz read response at ever
     }
 }
 
+// =============================================================================
+// RUI-032: the feedback limiter is one continuous curve
+// =============================================================================
+
+namespace {
+
+/// One 10 ms tap, hard left, 100 % feedback, fully wet, fed one delay time of a ramp from
+/// `from` to `to` and then silence. Echo k (1 = the ramp itself, 2 = it after one pass through
+/// the limiter, ...) is out[k * period, (k + 1) * period).
+struct LimiterRamp {
+    static constexpr size_t kPeriod = 441;
+    std::vector<float> out;
+    float inputStep = 0.0f;
+
+    LimiterRamp(float from, float to, size_t echoes) {
+        TapManager taps = createPreparedTapManager(44100.0f, 512, 1000.0f);
+        taps.setTapEnabled(0, true);
+        taps.setTapTimeMs(0, 10.0f);
+        taps.setTapLevelDb(0, 0.0f);
+        taps.setTapPan(0, -100.0f);
+        taps.setTapFeedback(0, 100.0f);
+        taps.setDryWetMix(100.0f);
+        taps.snapSmoothers();
+        const size_t total = (echoes + 1) * kPeriod;
+        std::vector<float> in(total, 0.0f);
+        inputStep = (to - from) / static_cast<float>(kPeriod - 1);
+        for (size_t i = 0; i < kPeriod; ++i) in[i] = from + inputStep * static_cast<float>(i);
+        out.assign(total, 0.0f);
+        std::vector<float> right(total, 0.0f);
+        taps.process(in.data(), in.data(), out.data(), right.data(), total);
+    }
+
+    /// Two samples at each edge of an echo are left out: the read may interpolate across it.
+    [[nodiscard]] float at(size_t echo, size_t i) const { return out[echo * kPeriod + i]; }
+
+    /// `direction` is the sign of the ramp.
+    void checkEcho(size_t echo, float direction) const {
+        float largestStep = 0.0f;
+        float largestReversal = 0.0f;
+        float peak = 0.0f;
+        size_t worst = 0;
+        for (size_t i = 3; i < kPeriod - 2; ++i) {
+            const float step = direction * (at(echo, i) - at(echo, i - 1));
+            if (std::abs(step) > largestStep) {
+                largestStep = std::abs(step);
+                worst = i;
+            }
+            largestReversal = std::max(largestReversal, -step);
+            peak = std::max(peak, std::abs(at(echo, i)));
+        }
+        INFO("echo " << echo << ": largest step " << largestStep << " at sample " << worst << " (" << at(echo, worst - 1)
+                     << " to " << at(echo, worst) << "), the ramp's own " << std::abs(inputStep) << "; largest reversal "
+                     << largestReversal << ", peak " << peak);
+        CHECK(largestReversal <= 1e-6f);
+        CHECK(largestStep <= 1.5f * std::abs(inputStep));
+        if (echo >= 2) CHECK(peak <= 1.0f);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("TapManager feedback limiter is continuous", "[systems][tap-manager]") {
+    SECTION("rising through 1.0") {
+        const LimiterRamp ramp(0.9f, 1.1f, 20);
+        for (size_t echo = 1; echo <= 20; ++echo) ramp.checkEcho(echo, 1.0f);
+    }
+    SECTION("falling through -1.0") {
+        const LimiterRamp ramp(-0.9f, -1.1f, 20);
+        for (size_t echo = 1; echo <= 20; ++echo) ramp.checkEcho(echo, -1.0f);
+    }
+    SECTION("from well below the threshold to far above it") {
+        const LimiterRamp ramp(0.3f, 3.0f, 8);
+        for (size_t echo = 1; echo <= 8; ++echo) ramp.checkEcho(echo, 1.0f);
+    }
+    SECTION("a loop at half of full scale is not touched") {
+        const LimiterRamp ramp(-0.5f, 0.5f, 8);
+        for (size_t i = 2; i < LimiterRamp::kPeriod - 2; ++i) {
+            REQUIRE(ramp.at(8, i) == Approx(ramp.at(1, i)).margin(1e-5f));
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

@@ -26,7 +26,9 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include <krate/dsp/core/modulation_types.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <span>
@@ -1173,6 +1175,246 @@ TEST_CASE("Processor_SidechainActiveParam_WrittenOnFirstBlockAndOnChange",
     g.processEmpty();
     REQUIRE(out.countFor(Ruinae::kSidechainActiveId) == 1);
     CHECK(out.lastFor(Ruinae::kSidechainActiveId) == Approx(0.0));
+}
+
+// =============================================================================
+// Sample & Hold and Random: on the beat, at every note value, from the first
+// period (RUI-068, RUI-069, RUI-086)
+// =============================================================================
+
+namespace {
+
+/// Sample & Hold or Random routed to Global Filter Cutoff at amount +1, under a host transport.
+/// Every read of the routed offset follows one process() call of at most `callLength` samples.
+struct SteppedSourceRig : ModSourcePipelineFixture {
+    static constexpr double kRate = 44100.0;
+    Steinberg::Vst::ProcessContext ctx{};
+    bool hostHasPosition = true;
+    double ppq = 0.0;
+    size_t callLength = 32;
+
+    SteppedSourceRig(ModSource source, double tempo) {
+        ctx.sampleRate = kRate;
+        ctx.tempo = tempo;
+        data.processContext = &ctx;
+        route.addChange(Ruinae::kModMatrixSlot0SourceId, sourceToNormalized(source));
+        route.addChange(Ruinae::kModMatrixSlot0DestId, destToNormalized(0));
+        route.addChange(Ruinae::kModMatrixSlot0AmountId, amountToNormalized(1.0f));
+        isRandom = source == ModSource::Random;
+    }
+
+    void syncTo(int noteIndex) {
+        route.addChange(isRandom ? Ruinae::kRandomSyncId : Ruinae::kSampleHoldSyncId, 1.0);
+        route.addChange(isRandom ? Ruinae::kRandomNoteValueId : Ruinae::kSampleHoldNoteValueId,
+                        static_cast<double>(noteIndex) / static_cast<double>(Krate::DSP::kNoteValueDropdownCount - 1));
+    }
+
+    void freeRate(double hz) {
+        route.addChange(isRandom ? Ruinae::kRandomSyncId : Ruinae::kSampleHoldSyncId, 0.0);
+        route.addChange(isRandom ? Ruinae::kRandomRateId : Ruinae::kSampleHoldRateId,
+                        Ruinae::sampleHoldRateToNormalized(static_cast<float>(hz)));
+    }
+
+    /// One call; the first one carries the parameters.
+    void call(size_t n, bool playing) {
+        using Steinberg::Vst::ProcessContext;
+        ctx.state = ProcessContext::kTempoValid;
+        if (playing) ctx.state |= ProcessContext::kPlaying;
+        if (hostHasPosition) ctx.state |= ProcessContext::kProjectTimeMusicValid;
+        ctx.projectTimeMusic = hostHasPosition ? ppq : 0.0;
+        data.numSamples = static_cast<Steinberg::int32>(n);
+        if (routed) {
+            processEmpty();
+        } else {
+            processWithParams(route);
+            routed = true;
+        }
+        if (playing) {
+            ppq += static_cast<double>(n) * ctx.tempo / (60.0 * kRate);
+            ctx.projectTimeSamples += static_cast<Steinberg::Vst::TSamples>(n);
+        }
+    }
+
+    void idle(size_t samples) {
+        for (size_t done = 0; done < samples; done += callLength) call(std::min(callLength, samples - done), false);
+    }
+
+    [[nodiscard]] float offset() const {
+        return processor.engine().getGlobalModOffset(Krate::DSP::RuinaeModDest::GlobalFilterCutoff);
+    }
+
+    /// Play `samples` and return where the offset changed: the start of the call, counted from here.
+    std::vector<size_t> playAndFindChanges(size_t samples) {
+        std::vector<size_t> changes;
+        float previous = offset();
+        for (size_t done = 0; done < samples; done += callLength) {
+            call(std::min(callLength, samples - done), true);
+            const float now = offset();
+            if (std::abs(now - previous) > 1e-6f) changes.push_back(done);
+            previous = now;
+        }
+        return changes;
+    }
+
+private:
+    PipelineParamChanges route;
+    bool isRandom = false;
+    bool routed = false;
+};
+
+std::string listed(const std::vector<size_t>& samples) {
+    std::string s;
+    for (const size_t v : samples) s += std::to_string(v) + " ";
+    return s;
+}
+
+/// Each change lies within 128 samples of a line of the grid `first` + k * `period`, and each line has one change:
+/// none is missing, none is double. A line within 128 samples of either end of the render may have none.
+void checkStepsOnGrid(const std::vector<size_t>& changes, double first, double period, size_t length) {
+    INFO("changes at samples " << listed(changes) << "; grid " << first << " + k * " << period);
+    for (const size_t at : changes) {
+        const double nearest = first + period * std::round((static_cast<double>(at) - first) / period);
+        CHECK(std::abs(static_cast<double>(at) - nearest) <= 128.0);
+    }
+    for (int k = 0; first + period * k <= static_cast<double>(length) + 128.0; ++k) {
+        const double line = first + period * k;
+        const auto hits = std::count_if(changes.begin(), changes.end(), [line](size_t at) {
+            return std::abs(static_cast<double>(at) - line) <= 128.0;
+        });
+        INFO("grid line at " << line << ": " << hits << " changes");
+        CHECK(hits <= 1);
+        if (line >= 128.0 && line < static_cast<double>(length) - 128.0) CHECK(hits == 1);
+    }
+}
+
+constexpr int kQuarterNote = 13;       // dropdown indices, core/note_value.h
+constexpr int kFourWholeNotes = 28;    // 4/1
+constexpr int kSixtyFourthTriplet = 0;  // 1/64T
+constexpr double kBeatAt120 = 22050.0;  // samples at 44.1 kHz
+
+struct SteppedSource {
+    ModSource source;
+    const char* name;
+};
+constexpr SteppedSource kSteppedSources[] = {{ModSource::SampleHold, "Sample & Hold"}, {ModSource::Random, "Random"}};
+
+} // namespace
+
+TEST_CASE("Synced Sample and Hold steps on the beat after transport start", "[integration][modmatrix]") {
+    constexpr size_t kLength = 4 * 22050 + 1000;
+    for (const auto& s : kSteppedSources) {
+        for (const size_t idleSamples : {size_t{0}, size_t{5000}, size_t{9000}}) {
+            DYNAMIC_SECTION(s.name << ", started at ppq 0 after " << idleSamples << " idle samples") {
+                SteppedSourceRig rig(s.source, 120.0);
+                rig.syncTo(kQuarterNote);
+                rig.idle(idleSamples);
+                checkStepsOnGrid(rig.playAndFindChanges(kLength), 0.0, kBeatAt120, kLength);
+            }
+        }
+        DYNAMIC_SECTION(s.name << ", started between two beats") {
+            SteppedSourceRig rig(s.source, 120.0);
+            rig.syncTo(kQuarterNote);
+            rig.idle(5000);
+            rig.ppq = 8.25;  // the next beat is 3/4 of a beat away
+            checkStepsOnGrid(rig.playAndFindChanges(kLength), 0.75 * kBeatAt120, kBeatAt120, kLength);
+        }
+        DYNAMIC_SECTION(s.name << ", a host without a song position") {
+            SteppedSourceRig rig(s.source, 120.0);
+            rig.hostHasPosition = false;
+            rig.syncTo(kQuarterNote);
+            rig.idle(9000);
+            checkStepsOnGrid(rig.playAndFindChanges(kLength), 0.0, kBeatAt120, kLength);
+        }
+        for (const size_t callLength : {size_t{100}, size_t{512}}) {
+            DYNAMIC_SECTION(s.name << ", in calls of " << callLength << " samples") {
+                SteppedSourceRig rig(s.source, 120.0);
+                rig.syncTo(kQuarterNote);
+                rig.idle(5000);
+                rig.callLength = callLength;
+                // A change is seen as the start of its call: read it to the call.
+                const auto changes = rig.playAndFindChanges(kLength);
+                INFO("changes at samples " << listed(changes));
+                size_t beat = 0;
+                for (const size_t at : changes) {
+                    if (at < 128) continue;
+                    ++beat;
+                    const double line = static_cast<double>(beat) * kBeatAt120;
+                    CHECK(static_cast<double>(at) <= line + 128.0);
+                    CHECK(static_cast<double>(at + callLength) >= line - 128.0);
+                }
+                CHECK(beat == 4);
+            }
+        }
+    }
+}
+
+TEST_CASE("Synced Sample and Hold follows a jump of the song position", "[integration][modmatrix]") {
+    for (const auto& s : kSteppedSources) {
+        DYNAMIC_SECTION(s.name << ", a jump that is no whole number of beats") {
+            SteppedSourceRig rig(s.source, 120.0);
+            rig.syncTo(kQuarterNote);
+            (void)rig.playAndFindChanges(50000);
+            rig.ppq = 1.5;  // the next beat is half a beat away
+            constexpr size_t kLength = 3 * 22050;
+            checkStepsOnGrid(rig.playAndFindChanges(kLength), 0.5 * kBeatAt120, kBeatAt120, kLength);
+        }
+        DYNAMIC_SECTION(s.name << ", a loop of four beats") {
+            SteppedSourceRig rig(s.source, 120.0);
+            rig.syncTo(kQuarterNote);
+            constexpr size_t kLoop = 4 * 22050;
+            rig.callLength = 30;  // the loop is a whole number of calls
+            std::vector<size_t> changes;
+            for (size_t pass = 0; pass < 3; ++pass) {
+                rig.ppq = 0.0;
+                for (const size_t at : rig.playAndFindChanges(kLoop)) changes.push_back(pass * kLoop + at);
+            }
+            // One step per beat across both seams as well.
+            checkStepsOnGrid(changes, 0.0, kBeatAt120, 3 * kLoop);
+        }
+    }
+}
+
+TEST_CASE("Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats", "[integration][modmatrix]") {
+    for (const auto& s : kSteppedSources) {
+        DYNAMIC_SECTION(s.name << ", 4/1 at 90 BPM") {
+            SteppedSourceRig rig(s.source, 90.0);
+            rig.callLength = 64;
+            rig.syncTo(kFourWholeNotes);
+            const auto all = rig.playAndFindChanges(static_cast<size_t>(35.0 * SteppedSourceRig::kRate));
+            INFO("changes at samples " << listed(all));
+            std::vector<size_t> changes;
+            for (const size_t at : all) {
+                if (at >= 128) changes.push_back(at);  // not a first value taken at the start
+            }
+            REQUIRE(changes.size() == 3);
+            for (size_t i = 1; i < changes.size(); ++i) {
+                const double seconds = static_cast<double>(changes[i] - changes[i - 1]) / SteppedSourceRig::kRate;
+                INFO("step " << i << " after " << seconds << " s");
+                CHECK(std::abs(seconds - 16.0 * 60.0 / 90.0) <= 0.005);
+            }
+        }
+        DYNAMIC_SECTION(s.name << ", 1/64 triplets at 160 BPM") {
+            SteppedSourceRig rig(s.source, 160.0);
+            rig.syncTo(kSixtyFourthTriplet);
+            // 24 steps a beat, 64 a second
+            const auto changes = rig.playAndFindChanges(static_cast<size_t>(5.0 * SteppedSourceRig::kRate));
+            CHECK(changes.size() >= 318);
+            CHECK(changes.size() <= 321);
+        }
+    }
+}
+
+TEST_CASE("Random and Sample and Hold modulate from their first period", "[integration][modmatrix]") {
+    for (const auto& s : kSteppedSources) {
+        DYNAMIC_SECTION(s.name << " at 0.1 Hz") {
+            SteppedSourceRig rig(s.source, 120.0);
+            rig.freeRate(0.1);
+            rig.idle(22050);  // 0.5 s of the 10 s period
+            INFO("routed offset after 0.5 s: " << rig.offset());
+            CHECK(std::abs(rig.offset()) > 0.001f);
+            CHECK(std::abs(rig.offset()) <= 1.0f);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

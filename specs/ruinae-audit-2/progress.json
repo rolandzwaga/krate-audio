@@ -1079,6 +1079,188 @@
     ],
     "checked_with": "validator"
    }
+  },
+  {
+   "n": 6,
+   "tasks": [
+    "T2.10",
+    "T2.11",
+    "T2.12",
+    "T2.13",
+    "T2.23"
+   ],
+   "base": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+   "cases": [
+    {
+     "task": "T2.10",
+     "findings": [
+      "RUI-F104"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEngine: a polyphony change does not move sounding voices",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3460: FAILED:\n  CHECK( after <= 1.5f * before )\nwith expansion:\n  0.723141253f <= 0.020388756f\nwith message:\n  left: largest step 0.0135925 before, 0.723141 in the 128 samples after the\n  change\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_engine_test.cpp:3460: FAILED:\n  CHECK( after <= 1.5f * before )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "f29c9f2f8eb663b57de783b147caf30119cb505c"
+     }
+    },
+    {
+     "task": "T2.11",
+     "findings": [
+      "RUI-032"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "TapManager feedback limiter is continuous",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/tap_manager_test.cpp:1276: FAILED:\n  CHECK( largestReversal <= 1e-6f )\nwith expansion:\n  0.238207698f <= 0.000001f\nwith message:\n  echo 2: largest step 0.238208 at sample 223 (1 to 0.761792), the ramp's own\n  0.000454546; largest reversal 0.238208, peak 1\n\n/home/user/krate-audio/dsp/tests/unit/systems/tap_manager_test.cpp:1277: FAILED:\n  CHECK( largestStep <= 1.5f * std::abs(inputStep) )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "6386ba40faf01cef07c81bce756456ae2821910a"
+     }
+    },
+    {
+     "task": "T2.12",
+     "findings": [
+      "RUI-033"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEffectsChain_DelayTypeSwitch_NoClickInSecondEcho",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3524: FAILED:\n  CHECK( step.size <= 1.5f * steady )\nwith expansion:\n  0.080041781f <= 0.021571435f\nwith message:\n  switch at sample 192000: largest step 0.0800418 at +605.354 ms, steady state\n  0.014381\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3524: FAILED:\n  CHECK( step.size <= 1.5f * steady )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "c6e7e74273210cd302c4a8271b047ad3c1784d96"
+     }
+    },
+    {
+     "task": "T2.12",
+     "findings": [
+      "RUI-036"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEffectsChain_DelayTypeSwitch_BoundedByMaxDelay",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3558: FAILED:\n  CHECK( seconds <= 5.1 )\nwith expansion:\n  36.03199999999999648 <= 5.09999999999999964\nwith message:\n  Tape became the active type after 36.032 s\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 4 | 3 passed | 1 failed",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "f26fbf49093d3a566725739e2d996321d7834d90"
+     }
+    },
+    {
+     "task": "T2.12",
+     "findings": [
+      "RUI-072"
+     ],
+     "exe": "ruinae_tests",
+     "name": "RuinaeEffectsChain_DelayTypeSwitch_DuringCrossfade_NoClick",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3598: FAILED:\n  CHECK( step.size <= 1.5f * steady )\nwith expansion:\n  0.076198094f <= 0.021582697f\nwith message:\n  chosen at sample 207147, 820 samples before the end of the crossfade: largest\n  step 0.0761981 at +0 ms, steady state 0.0143885\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3598: FAILED:\n  CHECK( step.size <= 1.5f * steady )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "19e01aead784d30ca105c38a1ab1f0034a06e847"
+     }
+    },
+    {
+     "task": "T2.13",
+     "findings": [
+      "RUI-034"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonizerEngine unmuted voice never replays old audio",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonizer_engine_test.cpp:6316: FAILED:\n  CHECK( replay < 1e-4f )\nwith expansion:\n  0.044557612f < 0.0001f\nwith message:\n  peak after the voice came back to a silent input: 0.0445576\n\n-------------------------------------------------------------------------------\nHarmonizerEngine unmuted voice never replays old audio\n  Granular, voices 2 to 1 to 2",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "bbfa7141d49dcfac0d6421e43b09008d1ec1d36e"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-068"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Synced Sample and Hold steps on the beat after transport start",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1277: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:\n  5058.0 <= 128.0\nwith message:\n  changes at samples 16992 39072 61088 83168 ; grid 0 + k * 22050\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1277: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "b120932a64affafc2879e877a6536af05445eb1e"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-068"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Synced Sample and Hold follows a jump of the song position",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1277: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:\n  5071.0 <= 128.0\nwith message:\n  changes at samples 16096 38176 60192 ; grid 11025 + k * 22050\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1277: FAILED:\n  CHECK( std::abs(static_cast<double>(at) - nearest) <= 128.0 )\nwith expansion:",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "d47c20d7f3e14c764cbb4290d15f4d6c29619442"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-069"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Sample and Hold synced to 4/1 at 90 BPM steps every 16 beats",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1393: FAILED:\n  CHECK( std::abs(seconds - 16.0 * 60.0 / 90.0) <= 0.005 )\nwith expansion:\n  0.66612244897959094 <= 0.005\nwith messages:\n  changes at samples 440960 881984 1322944 \n  step 1 after 10.0005 s\n\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1393: FAILED:\n  CHECK( std::abs(seconds - 16.0 * 60.0 / 90.0) <= 0.005 )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "8a55b14e34f57afaed982a38b6013df5cb01964e"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "ruinae_tests",
+     "name": "Random and Sample and Hold modulate from their first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/integration/mod_source_pipeline_test.cpp:1414: FAILED:\n  CHECK( std::abs(rig.offset()) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith message:\n  routed offset after 0.5 s: 0\n\n-------------------------------------------------------------------------------\nRandom and Sample and Hold modulate from their first period\n  Random at 0.1 Hz",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "42b86af2bafa08ed81d2dae7fd0799a94e5c7ecb"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "RandomSource has a value from its first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/random_source_test.cpp:213: FAILED:\n  CHECK( std::abs(value) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith messages:\n  smoothness := 0.0f\n  value in the first period: 0\n\n/home/user/krate-audio/dsp/tests/unit/processors/random_source_test.cpp:231: FAILED:\n  REQUIRE( src.getCurrentValue() == prepared.getCurrentValue() )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "819057c254fc3b56612eb2446b9ced169b0f3afb"
+     }
+    },
+    {
+     "task": "T2.23",
+     "findings": [
+      "RUI-086"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "SampleHoldSource has a value from its first period",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/sample_hold_source_test.cpp:338: FAILED:\n  CHECK( std::abs(value) > 0.001f )\nwith expansion:\n  0.0f > 0.001f\nwith messages:\n  slewMs := 0.0f\n  value in the first period: 0\n\n/home/user/krate-audio/dsp/tests/unit/processors/sample_hold_source_test.cpp:338: FAILED:\n  CHECK( std::abs(value) > 0.001f )",
+      "head": "88a29f9065e339810f618c16e6d9affb4e3b6d74",
+      "body": "d89d8359dea09a1094cc9c51bc43d62bcbbf7d3e"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }

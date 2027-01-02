@@ -6253,3 +6253,68 @@ TEST_CASE("HarmonizerEngine PitchSync splices at the true period, not at whole s
         }
     }
 }
+
+// RUI-034: in Phase Vocoder mode a muted voice kept its overlap-add buffer, and a voice dropped by the voice count
+// kept its delay line in every mode: both came back with sound from before they stopped.
+TEST_CASE("HarmonizerEngine unmuted voice never replays old audio", "[systems][harmonizer][click]") {
+    using namespace Krate::DSP;
+    constexpr double kRate = 44100.0;
+    constexpr std::size_t kBlock = 256;
+    struct Mode {
+        PitchMode mode;
+        const char* name;
+    };
+    for (const auto& m : {Mode{PitchMode::Simple, "Simple"}, Mode{PitchMode::Granular, "Granular"},
+                          Mode{PitchMode::PhaseVocoder, "Phase Vocoder"}, Mode{PitchMode::PitchSync, "Pitch Sync"}}) {
+        for (const bool byLevel : {true, false}) {
+            DYNAMIC_SECTION(m.name << (byLevel ? ", level to -60 dB and back" : ", voices 2 to 1 to 2")) {
+                HarmonizerEngine engine;
+                engine.prepare(kRate, kBlock);
+                engine.setHarmonyMode(HarmonyMode::Chromatic);
+                engine.setPitchShiftMode(m.mode);
+                engine.setWetLevel(0.0f);
+                engine.setNumVoices(byLevel ? 1 : 2);
+                for (int v = 0; v < 2; ++v) {
+                    engine.setVoiceInterval(v, 7);
+                    engine.setVoiceLevel(v, 0.0f);
+                    engine.setVoicePan(v, 0.0f);
+                }
+                engine.snapParameters();
+
+                // 220 Hz for 3 s, then silence; the voice is away from 2 s to 5 s.
+                const auto seconds = [](double s) { return static_cast<std::size_t>(s * kRate); };
+                const std::size_t total = seconds(6.0);
+                std::vector<float> in(total, 0.0f);
+                fillSine(in.data(), seconds(3.0), 220.0f, static_cast<float>(kRate));
+                std::vector<float> outL(total, 0.0f);
+                std::vector<float> outR(total, 0.0f);
+                std::vector<float> dryGain(kBlock, 0.0f);
+                std::size_t back = 0;
+                bool away = false;
+                for (std::size_t pos = 0; pos < total; pos += kBlock) {
+                    if (!away && pos >= seconds(2.0)) {
+                        away = true;
+                        if (byLevel) engine.setVoiceLevel(0, -60.0f); else engine.setNumVoices(1);
+                    }
+                    if (back == 0 && pos >= seconds(5.0)) {
+                        back = pos;
+                        if (byLevel) engine.setVoiceLevel(0, 0.0f); else engine.setNumVoices(2);
+                    }
+                    const std::size_t n = std::min(kBlock, total - pos);
+                    engine.processWetOnly(in.data() + pos, outL.data() + pos, outR.data() + pos, dryGain.data(), n);
+                }
+
+                const auto peakIn = [&](std::size_t from, std::size_t to) {
+                    float peak = 0.0f;
+                    for (std::size_t i = from; i < to; ++i) peak = std::max({peak, std::abs(outL[i]), std::abs(outR[i])});
+                    return peak;
+                };
+                REQUIRE(peakIn(seconds(1.0), seconds(2.0)) > 0.05f);       // the voice played
+                REQUIRE(peakIn(back - seconds(0.5), back) < 1e-4f);        // and everything has died away
+                const float replay = peakIn(back, total);
+                INFO("peak after the voice came back to a silent input: " << replay);
+                CHECK(replay < 1e-4f);
+            }
+        }
+    }
+}
