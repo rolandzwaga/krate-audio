@@ -5985,3 +5985,161 @@ TEST_CASE("Seraphis_NonFiniteRecoveryKeepsAetherFreeze", "[seraphis][effects]") 
     CHECK(held > kStoredFreezeFloor);
     CHECK(std::abs(dbfs(held) - dbfs(later)) <= 2.0);
 }
+
+// -----------------------------------------------------------------------------
+// SER-028 - the fed time, and what the message thread does while it is counted
+// -----------------------------------------------------------------------------
+// setState() may run while process() does. It stores the parameters first and
+// raises the force-push request last, so a process() call sees none of a load,
+// its values without the request, or all of it. The arms below play each of
+// these between two calls, at fixed points of a count that is under way. The same
+// pair of threads runs for real in Seraphis_PresetSweep_ConcurrentLoadIsRtSafe.
+namespace {
+
+/// One held note under a Freeze that waits. The call length is no multiple of the
+/// 64-sample cell, so every load lands inside a cell whose peak is being taken.
+struct FreezeWaitRender {
+    static constexpr Steinberg::int32 kCall = 500;
+
+    Fixture fx;
+    std::size_t rendered = 0;
+
+    FreezeWaitRender() { REQUIRE(fx.prepare(kSampleRate, kCall) == Steinberg::kResultOk); }
+
+    void freeze(bool on) { fx.setParam(Seraphis::kAetherFreezeId, on ? 1.0 : 0.0); }
+
+    void load(std::vector<char>& state) const {
+        Steinberg::MemoryStream stream(state.data(), static_cast<Steinberg::TSize>(state.size()));
+        REQUIRE(fx.proc->setState(&stream) == Steinberg::kResultOk);
+    }
+
+    /// The values of a load without its request: what a process() call sees that
+    /// runs while setState() is between its two halves.
+    void loadValuesOnly(std::vector<char>& state) const {
+        Seraphis::Processor::setSurfacePushDisabledForTest(true, false);
+        Steinberg::MemoryStream stream(state.data(), static_cast<Steinberg::TSize>(state.size()));
+        const Steinberg::tresult result = fx.proc->setState(&stream);
+        Seraphis::Processor::setSurfacePushDisabledForTest(false, false);
+        REQUIRE(result == Steinberg::kResultOk);
+    }
+
+    [[nodiscard]] bool call() {
+        REQUIRE(fx.processBlock(kCall) == Steinberg::kResultOk);
+        rendered += static_cast<std::size_t>(kCall);
+        return fx.proc->reverbForTest()->isFrozen();
+    }
+
+    /// Renders s seconds and returns the share of the calls that ended frozen.
+    [[nodiscard]] double frozenShare(double s) {
+        const auto calls = static_cast<std::size_t>(std::llround(s * kSampleRate / kCall));
+        std::size_t frozen = 0;
+        for (std::size_t i = 0; i < calls; ++i) {
+            frozen += call() ? 1u : 0u;
+        }
+        return static_cast<double>(frozen) / static_cast<double>(calls);
+    }
+
+    /// Seconds until the reverb is frozen; 5 when it is not by then.
+    [[nodiscard]] double untilFrozen() {
+        const std::size_t start = rendered;
+        while (static_cast<double>(rendered - start) < 5.0 * kSampleRate && !call()) {
+        }
+        return static_cast<double>(rendered - start) / kSampleRate;
+    }
+};
+
+/// The component state of the default patch with Freeze on or off.
+[[nodiscard]] std::vector<char> defaultStateWithFreeze(bool on) {
+    FreezeWaitRender source;
+    source.freeze(on);
+    REQUIRE_FALSE(source.call());
+    Steinberg::MemoryStream stream;
+    REQUIRE(source.fx.proc->getState(&stream) == Steinberg::kResultOk);
+    return {stream.getData(), stream.getData() + stream.getSize()};
+}
+
+}  // namespace
+
+TEST_CASE("Seraphis_StoredAetherFreeze_StateLoadDuringTheFedTime", "[seraphis][effects]") {
+    // 2 s of sound, the 50 ms latch, and at most a few calls of 10 ms.
+    constexpr double kFed = 2.0;
+    constexpr double kFedAndLatched = 2.1;
+    constexpr Steinberg::int16 kNote = 72;
+
+    std::vector<char> freezeOn = defaultStateWithFreeze(true);
+    std::vector<char> freezeOff = defaultStateWithFreeze(false);
+
+    // The same note with nothing in between: when the count is full.
+    FreezeWaitRender plain;
+    plain.freeze(true);
+    plain.fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, kNote, 0.8f);
+    const double undisturbed = plain.untilFrozen();
+    REQUIRE(undisturbed >= kFed);
+    REQUIRE(undisturbed < 3.0);
+
+    FreezeWaitRender render;
+    render.fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, kNote, 0.8f);
+
+    SECTION("a load with Freeze on starts the count again, every time") {
+        render.freeze(true);
+        REQUIRE(render.frozenShare(1.5) == 0.0);
+        render.load(freezeOn);
+        REQUIRE(render.frozenShare(1.5) == 0.0);
+        render.load(freezeOn);
+        const double waited = render.untilFrozen();
+        CHECK(waited >= kFed);
+        CHECK(waited <= kFedAndLatched);
+    }
+
+    SECTION("a load with Freeze off ends the wait, and the next press acts at once") {
+        render.freeze(true);
+        REQUIRE(render.frozenShare(1.5) == 0.0);
+        render.load(freezeOff);
+        CHECK(render.frozenShare(3.0) == 0.0);
+        render.freeze(true);
+        CHECK(render.untilFrozen() <= kFedAndLatched - kFed);
+    }
+
+    SECTION("Freeze switched off and on again keeps what was counted") {
+        render.freeze(true);
+        REQUIRE(render.frozenShare(1.0) == 0.0);
+        render.freeze(false);
+        REQUIRE(render.frozenShare(0.3) == 0.0);
+        render.freeze(true);
+        (void)render.untilFrozen();
+        CHECK(render.rendered == plain.rendered);
+    }
+
+    SECTION("the values of a load arrive before its request, during the count") {
+        REQUIRE(render.frozenShare(1.0) == 0.0);
+        render.loadValuesOnly(freezeOn);
+        REQUIRE(render.frozenShare(0.3) == 0.0);
+        render.load(freezeOn);
+        const double waited = render.untilFrozen();
+        CHECK(waited >= kFed);
+        CHECK(waited <= kFedAndLatched);
+    }
+
+    SECTION("the values of a load arrive before its request, after the count") {
+        REQUIRE(render.frozenShare(3.0) == 0.0);
+        render.loadValuesOnly(freezeOn);
+        CHECK(render.frozenShare(0.3) == 0.0);
+        render.load(freezeOn);
+        const double waited = render.untilFrozen();
+        CHECK(waited >= kFed);
+        CHECK(waited <= kFedAndLatched);
+    }
+
+    SECTION("the count ends between the values of a load and its request") {
+        REQUIRE(render.frozenShare(1.5) == 0.0);
+        render.loadValuesOnly(freezeOn);
+        (void)render.untilFrozen();
+        CHECK(render.rendered == plain.rendered);
+        render.load(freezeOn);
+        CHECK(render.frozenShare(3.0) == 1.0);  // frozen already: it keeps what it holds
+        render.load(freezeOff);
+        CHECK(render.frozenShare(0.5) == 0.0);
+    }
+
+    REQUIRE(render.fx.checkCanaries());
+}
