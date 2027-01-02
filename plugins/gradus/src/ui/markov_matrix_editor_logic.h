@@ -55,14 +55,14 @@ struct Layout {
 [[nodiscard]] inline Layout computeLayout(float width, float height) noexcept
 {
     constexpr float kLabelMargin = 12.0f;
-    Layout l{};
-    l.left = kLabelMargin;
-    l.top = kLabelMargin;
+    Layout grid{};
+    grid.left = kLabelMargin;
+    grid.top = kLabelMargin;
     const float gridW = std::max(0.0f, width - kLabelMargin);
     const float gridH = std::max(0.0f, height - kLabelMargin);
-    l.cellW = gridW / static_cast<float>(kDim);
-    l.cellH = gridH / static_cast<float>(kDim);
-    return l;
+    grid.cellW = gridW / static_cast<float>(kDim);
+    grid.cellH = gridH / static_cast<float>(kDim);
+    return grid;
 }
 
 /// Hit-test a local (x, y) against the 7x7 grid. Returns an invalid
@@ -70,13 +70,13 @@ struct Layout {
 [[nodiscard]] inline CellIndex cellAtPoint(float x, float y,
                                            float width, float height) noexcept
 {
-    const Layout l = computeLayout(width, height);
-    if (l.cellW <= 0.0f || l.cellH <= 0.0f) return {.row = -1, .col = -1};
-    if (x < l.left || y < l.top) return {.row = -1, .col = -1};
-    const float relX = x - l.left;
-    const float relY = y - l.top;
-    const int col = static_cast<int>(relX / l.cellW);
-    const int row = static_cast<int>(relY / l.cellH);
+    const Layout grid = computeLayout(width, height);
+    if (grid.cellW <= 0.0f || grid.cellH <= 0.0f) return {.row = -1, .col = -1};
+    if (x < grid.left || y < grid.top) return {.row = -1, .col = -1};
+    const float relX = x - grid.left;
+    const float relY = y - grid.top;
+    const int col = static_cast<int>(relX / grid.cellW);
+    const int row = static_cast<int>(relY / grid.cellH);
     if (col < 0 || col >= kDim || row < 0 || row >= kDim) return {.row = -1, .col = -1};
     return {.row = row, .col = col};
 }
@@ -93,12 +93,12 @@ struct CellRect {
 [[nodiscard]] inline CellRect rectForCell(int row, int col,
                                           float width, float height) noexcept
 {
-    const Layout l = computeLayout(width, height);
+    const Layout grid = computeLayout(width, height);
     return CellRect{
-        .left = l.left + static_cast<float>(col) * l.cellW,
-        .top = l.top  + static_cast<float>(row) * l.cellH,
-        .right = l.left + static_cast<float>(col + 1) * l.cellW,
-        .bottom = l.top  + static_cast<float>(row + 1) * l.cellH
+        .left = grid.left + static_cast<float>(col) * grid.cellW,
+        .top = grid.top  + static_cast<float>(row) * grid.cellH,
+        .right = grid.left + static_cast<float>(col + 1) * grid.cellW,
+        .bottom = grid.top  + static_cast<float>(row + 1) * grid.cellH
     };
 }
 
