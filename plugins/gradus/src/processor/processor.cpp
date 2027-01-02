@@ -775,6 +775,9 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
         if (attrs->getInt("depth", depthBits) == kResultOk) {
             float depthVal = 0.0f;
             std::memcpy(&depthVal, &depthBits, sizeof(float));
+            // The parameter first: applyParamsToEngine pushes it, so the next push keeps this depth.
+            handleArpParamChange(arpParams_,
+                static_cast<ParamID>(kArpVelocityLaneSpeedCurveDepthId + laneIdx), static_cast<ParamValue>(depthVal));
             arpCore_.setLaneSpeedCurveDepth(laneIdx, depthVal);
         }
 
@@ -1138,11 +1141,16 @@ void Processor::applyParamsToEngine()
     arpCore_.setLaneSpeed(6, arpParams_.chordLaneSpeed.load(std::memory_order_relaxed));
     arpCore_.setLaneSpeed(7, arpParams_.inversionLaneSpeed.load(std::memory_order_relaxed));
 
-    // Per-lane speed curve depth: read from IMessage-set values stored
-    // directly on arpCore_ (arpParams_ atomics are unreliable for
-    // programmatically-created knobs — the host may not relay performEdit
-    // back through processParameterChanges). Depth is set in setState() on a
-    // load and in notify() on an editor edit.
+    // Per-lane speed curve depth: automation, a load and the editor's message
+    // (notify, for a host that does not relay the knob) all store the parameter.
+    arpCore_.setLaneSpeedCurveDepth(0, arpParams_.velocityLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(1, arpParams_.gateLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(2, arpParams_.pitchLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(3, arpParams_.modifierLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(4, arpParams_.ratchetLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(5, arpParams_.conditionLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(6, arpParams_.chordLaneSpeedCurveDepth.load(std::memory_order_relaxed));
+    arpCore_.setLaneSpeedCurveDepth(7, arpParams_.inversionLaneSpeedCurveDepth.load(std::memory_order_relaxed));
 
     // Per-lane speed curve enabled flags and staged tables: a hand-off from the
     // editor's message, applied once per call in process() (T3.23).

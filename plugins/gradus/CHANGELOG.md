@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Synced echoes follow a tempo change** — The echoes still to come kept the tempo of the note they came from, so they ran against the arp after a change or during a ramp. The tail Gradus reports to the host could also end before the last echo then.
 - **Echoes with a gate scale above 100 % no longer hang** — The gate grew with every repeat without a limit, so at 200 % the later echoes sounded for minutes. It now stops at twice the length of the unscaled echo. Settings up to 100 % do not change.
 - **The tail Gradus reports to the host fits the echoes that sound** — It counted repeats that the velocity decay had silenced, so a render could end with seconds of silence.
+- **Automated Speed Curve Depth is heard** — The depth knobs of the eight lanes worked only when they were turned in the editor. Automation, MIDI learn and host controls moved the value but not the pattern.
 - **The audition no longer clicks at note starts** — A note that was struck again while it still sounded, as with one key at the default gate, started from silence in one sample, and a new note of a chord or strum pulled the level of the sounding ones down at once.
 - **The audition no longer clicks when you switch it off during a note** — The note now ends with its normal short release.
 - **The end of an audition note is not cut off** — Gradus told the host that a buffer was silent although the end of a note was in it, and a host that uses this left the whole buffer out.
