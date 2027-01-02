@@ -296,6 +296,11 @@ TEST_CASE("Seraphis_CloudFrame_FocusVoiceFollowsAllocationSerial", "[cloud_frame
         CHECK(focusPerNote[2] != focusPerNote[1]);
 
         // --- (b) release the NEWEST note only ------------------------------
+        // Held for 0.4 s first: clause (b) is about a voice that still sounds, and a
+        // note of one block has barely started its 4 s swell.
+        for (int b = 0; b < 40; ++b) {
+            REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+        }
         const std::size_t released = focusPerNote[2];
         fx.pushEvent(Steinberg::Vst::Event::kNoteOffEvent, kNotes[2], 0.0f, 0);
         REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);

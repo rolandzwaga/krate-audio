@@ -480,8 +480,9 @@ constexpr ContinuityRow kContinuityMechanism[] = {
      "kAetherDepthSmoothMs = AetherReverb::kSizeSmoothingMs (:2731), the "
      "component's own smoothing time for the quantity this depth modulates. THE "
      "ONE ROW SC-005 MEASURED A SURVIVING STEP ON: 1.817 x at 20 ms, 1.126 x at "
-     "300 ms, and identical at 500 ms - the knee, not a fitted number. It is "
-     "therefore also positive control (b)'s subject", .smoothMs=kDepthSmoothMs},
+     "300 ms, and identical at 500 ms - the knee, not a fitted number. Since "
+     "audit T1.11 the reverb glides the line lengths itself and the step is gone",
+     .smoothMs=kDepthSmoothMs},
     {.id = Seraphis::kAetherTideDepthId, .cls = kB, .why = Why::Smoother,
      .citation="tideDepth_ is a DIRECT unsmoothed member store "
      "(dsp/include/krate/dsp/effects/aether_reverb.h:2326-2330) scaling a live "
@@ -679,8 +680,10 @@ struct Stats {
 /// One SC-005 render: the automated ID stepped extreme-to-extreme in 64 equal
 /// steps on the 128 ms grid, every other ID left at its registered default apart
 /// from `pinned` (the edge combinations), with one note held throughout.
+/// `fullRangeSteps` (the positive controls only) makes each of the 64 steps the
+/// whole range, 0 -> 1 -> 0 ..., on the same grid.
 [[nodiscard]] Render renderAutomation(ParamID automated, const std::vector<ParamPoint>& pinned,
-                                      bool bypassSmoothers) {
+                                      bool bypassSmoothers, bool fullRangeSteps = false) {
     auto fx = std::make_unique<Fixture>();
     REQUIRE(fx->prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
 
@@ -713,7 +716,8 @@ struct Stats {
                 return;
             }
             const double value =
-                static_cast<double>(step) / static_cast<double>(kNumSteps);  // -> 1.0
+                fullRangeSteps ? static_cast<double>(step % 2u)
+                               : static_cast<double>(step) / static_cast<double>(kNumSteps);  // -> 1.0
             pc.addQueue(automated).addTestPoint(0, value);
         });
 
@@ -957,33 +961,25 @@ TEST_CASE("Seraphis_ParameterAutomation_IsClickFree", "[seraphis][params][contin
 // SC-005's two MANDATORY positive controls
 // =============================================================================
 // SC-005's control (b) requires the probe to snap "ONE class-(b) smoother" and
-// does not name which. ID 1215 (kAetherSizeBreathDepthId) is the subject of both
-// controls, and the choice is MEASURED, not editorial.
+// does not name which. ID 102 (kMacroDissolveId), stepped over its whole range,
+// is the subject of both controls, and the choice is MEASURED, not editorial.
 //
-// An earlier revision took ID 801 on the reasoning that "resonance_ feeds the
-// modal gain recompute at the control step". THAT REASONING IS WRONG, and the
-// component says so itself: continuous_body.h:2545-2558 records that a retune
-// steps `radius_` (a decay slope) and `epsilon_` (an instantaneous frequency),
-// that "neither is a discontinuity in the output, because sinState_/cosState_
-// carry through untouched", and that `inputGain_` - "the only coefficient whose
-// step WOULD show as an amplitude step" - cannot move on a retune. The one gain
-// path resonance_ does reach (engineDriveFor -> slot.driveLog10) rides the 50 ms
-// kDriveSmoothMs smoother. Measured on this render, ID 801 scores 1.044 x
-// smoothed and 1.045 x SNAPPED: the probe is wired correctly and the parameter
-// simply has no step to bypass, so the control was structurally incapable of
-// PASSING - the mirror image of the defect §7.6 exists to rule out.
+// Until 2027-01-02 it was ID 1215 (kAetherSizeBreathDepthId), whose depth stepped
+// the read length of the reverb's delay lines: 2.215 x snapped. Seraphis audit
+// T1.11 made the reverb glide that length itself, so 1215 has no step left to
+// bypass (1.117 x smoothed and snapped), the same as ID 801 before it.
 //
-// ID 1215 is the class-(b) row whose consumer is a discontinuity by
-// construction: sizeBreathDepth_ scales a live [-1,+1] modulator into the
-// SMOOTHED Size before the exponential S(v) mapping, and the product IS the
-// delay-line read length (aether_reverb.h:3036-3055, consumed raw at :4256).
-// Measured: 1.126 x smoothed against 2.215 x snapped, a 5.7 x separation of the
-// raw statistics against a 1.5 x bound.
+// All twelve class-(b) IDs were then measured on this render. In the sweep's own
+// steps of 1/64 no row shows a step without its smoother (bypassed / smoothed
+// 0.77 to 1.10, other IDs at their defaults or the reverb / delay fully wet): every
+// consumer smooths a move that small. Stepped over the whole range, ID 102 is the
+// clearest: 1.400 x its own reference smoothed (clean under the 1.5 x bound), 5.447 x
+// snapped, and 4.37 x between the raw statistics.
 // =============================================================================
 
 TEST_CASE("Seraphis_ParameterAutomation_IsClickFree_PositiveControls",
           "[seraphis][params][continuity]") {
-    const Render smoothed = renderAutomation(Seraphis::kAetherSizeBreathDepthId, {}, false);
+    const Render smoothed = renderAutomation(Seraphis::kMacroDissolveId, {}, false, true);
     const Stats base = measure(smoothed);
     REQUIRE(base.maxRef > 0.0);
     REQUIRE(base.maxTest > 0.0);
@@ -1024,29 +1020,25 @@ TEST_CASE("Seraphis_ParameterAutomation_IsClickFree_PositiveControls",
 
     SECTION("criterion wiring") {
         // With FR-059a's probe forcing advanceParamSmoothers() to SNAP, the
-        // class-(b) smoother on ID 1215 delivers 100 % of every automation step
-        // in one push instead of at most 1 - e^(-64/2880) = 2.20 % per control
-        // chunk at kAetherDepthSmoothMs = 300 ms. MEASURED separation of the raw
-        // statistics: 0.018664 snapped against 0.003258 smoothed = 5.7 x, and
-        // the snapped render's own ratio against its own reference is 2.215 x,
+        // class-(b) smoother on ID 102 delivers 100 % of every automation step in
+        // one push. MEASURED: 0.025534 snapped against 0.005843 smoothed = 4.37 x,
+        // and the snapped render's own ratio against its own reference is 5.447 x,
         // so it MUST FAIL clause 3 - which is what this section asserts.
         //
-        // A RATIO NEAR 1.075 x IS THE SIGNATURE OF AN UN-HOISTED
-        // setParamSmootherTargets(): the slice loop then reads a stale target,
-        // never subdivides, and advanceSamples(512) delivers 93.0 % of the step
-        // in one push. A RATIO NEAR 1.000 x is the signature of a subject with
-        // no step to bypass at all (see the banner: that is what ID 801 did).
-        // The remedy for the first is the ORDERING and for the second the
-        // SUBJECT; for neither is it a looser bound.
+        // A RATIO NEAR 1 x is the signature of a subject with no step to bypass (see
+        // the banner), or of an un-hoisted setParamSmootherTargets(): the slice loop
+        // then reads a stale target and delivers the step in one push in both renders.
+        // The remedy for the first is the SUBJECT and for the second the ORDERING;
+        // for neither is it a looser bound.
         const Render bypassed =
-            renderAutomation(Seraphis::kAetherSizeBreathDepthId, {}, true);
+            renderAutomation(Seraphis::kMacroDissolveId, {}, true, true);
         const Stats probe = measure(bypassed);
         REQUIRE(probe.maxRef > 0.0);
 
         const double ratio = probe.maxTest / base.maxTest;
         WARN("SC-005 positive control (b): bypassed max test statistic "
              << probe.maxTest << " vs smoothed " << base.maxTest << " -> ratio " << ratio
-             << " (measured design point 5.7 x; the bound is 1.5 x)");
+             << " (measured design point 4.37 x; the bound is 1.5 x)");
 
         INFO("bypassed/smoothed ratio " << ratio);
         CHECK(ratio > kBoundFactor);

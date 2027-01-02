@@ -1393,12 +1393,17 @@ TEST_CASE("Seraphis_SampleRateChange_RePushesEverySurface", "[seraphis][state][v
     // block at kAetherFreezeId = 0 puts the geometry live again, the preset's own
     // value is restored immediately afterwards, and nothing else about the DUT
     // moves - kAetherFreezeId is an AE row and clause (c)'s route comparison
-    // covers VP/MB/ENG/CFG only. Live, the readings are 222.108 and 483.617
-    // samples on channel 0 (279.530 / 608.647 on channel 1): a ratio of 2.1774 on
-    // BOTH channels, which is 96 000 / 44 100 to four figures.
+    // covers VP/MB/ENG/CFG only.
+    //
+    // And taken once Size has ARRIVED: its 300 ms glide starts at the block that
+    // loads the preset and again at the re-prepare. Until audit T1.11 the breath sat
+    // in Size and held it at the clamp, so one block was enough.
+    constexpr int kSettleBlocks = 200;  // > 1 s at 96 kHz
     auto readLiveTankLengths = [&](SeraphisTest::ProcessorFixture& fx) {
         fx.setParam(Seraphis::kAetherFreezeId, 0.0);
-        REQUIRE(fx.processBlock(kBlock) == kResultOk);
+        for (int b = 0; b < kSettleBlocks; ++b) {
+            REQUIRE(fx.processBlock(kBlock) == kResultOk);
+        }
         Krate::DSP::AetherReverb* rv = fx.proc->reverbForTest();
         REQUIRE(rv != nullptr);
         std::array<double, 2> lengths{};

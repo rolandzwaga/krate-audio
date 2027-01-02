@@ -1454,7 +1454,9 @@ TEST_CASE("SeraphisEngine_QuietestStealWithAmnesty") {
         // under its documented level; the lever is exactly linear on this path
         // (the banner's own measurement), so velocity 4 puts it back at ~0.022.
         // Same criterion, same ordering, operating point moved.
-        const std::array<std::uint8_t, 4> velocities{vel(127), vel(70), vel(4), vel(30)};
+        // MOVED AGAIN 2027-01-02 (Seraphis audit T1.1): the body rings on a cloud
+        // that is in tune with it and velocity 4 reads 0.0401; velocity 2 halves it.
+        const std::array<std::uint8_t, 4> velocities{vel(127), vel(70), vel(2), vel(30)};
         for (std::size_t v = 0; v < velocities.size(); ++v) {
             engine->noteOn(midi(60 + 2 * static_cast<int>(v)), velocities[v]);
         }

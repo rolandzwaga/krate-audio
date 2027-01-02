@@ -398,6 +398,11 @@ struct DriveRung {
 // by filter-state noise rather than by the cubic term, so the drop only becomes
 // coherent from L1 up.
 //
+// RE-MEASURED 2027-01-02 (Seraphis audit T1.1: the body rings on a cloud that is in
+// tune with it, so the chain runs hotter). L2, L3 and L4 sit at the limiter's ceiling,
+// L1 at 0.80 of it and L0 at 0.12 with a drop of 4.3e-5, so no rung was left that is
+// loud and clear of the ceiling. L0b is that rung: peak 0.357, drop +1.46e-3.
+//
 // What is STILL a real, non-vacuous detector, unchanged: both arms are rendered
 // by the SAME binary, from the SAME seed, with the SAME script, and differ ONLY
 // in the value handed to SeraphisEngine::setOutputSaturation. A soft-limit
@@ -721,6 +726,8 @@ TEST_CASE("Seraphis_ParamFlowReachesEngine", "[seraphis][integration]") {
     SECTION("Seraphis_SoftLimitIsMeasurable") {
         const DriveRung rungs[] = {
             {.name = "L0 1 note, vel 0.8, gain x1, poly 8, 2 s", .pitches = kSingleNote, .velocity = kSingleVelocity, .masterGainNorm = 0.5,
+             .polyphonyNorm=kPolyphonyNorm8, .totalSamples=kTwoSeconds},
+            {.name = "L0b 6 notes, vel 1.0, gain x1, poly 8, 2 s", .pitches = kSixNoteChord, .velocity = 1.0f, .masterGainNorm = 0.5,
              .polyphonyNorm=kPolyphonyNorm8, .totalSamples=kTwoSeconds},
             {.name = "L1 6 notes, vel 1.0, gain x2, poly 8, 2 s", .pitches = kSixNoteChord, .velocity = 1.0f, .masterGainNorm = 1.0,
              .polyphonyNorm=kPolyphonyNorm8, .totalSamples=kTwoSeconds},
