@@ -5247,17 +5247,14 @@ TEST_CASE("BloomEngine_ChildrenAreAudibleWithinCloudActiveCount", "[bloom_engine
 // ==============================================================================
 // T018 - BloomEngine_TiltCompensationMatchesIntendedLevel (SC-017, FR-023, Q1)
 // ==============================================================================
-// HarmonicCloud's spectral tilt is SLOT-INDEXED, not pitch-indexed:
-// `baseAmplitude_[i] = targetAmp_[i] * tiltGain(i)` with
-// `tiltGain(i) = 10^(tiltDb * log2(i + 1) / 20)` (harmonic_cloud.h:1493, :1429-1435).
-// A child written into a high RESERVED slot is therefore tilted as though it were
-// a high harmonic NUMBER regardless of the pitch it actually sounds - at
-// tiltDb = -6 dB/oct a child in slot 63 is attenuated by 36 dB purely because of
-// where it was parked. Clarification Q1's answer is FR-023's divisor: the latch
-// stores `parentAmp * childGain * depth / tiltGain(slot)` (bloom_engine.h:1326),
-// whose `tiltGain` is BloomEngine's OWN restatement of the cloud's law
-// (bloom_engine.h:1274-1279). The two cancel, and the child lands at the level
-// the caller asked for.
+// HarmonicCloud tilts a partial by its RATIO: `baseAmplitude_[i] = targetAmp_[i] *
+// tiltGain(i)` with `tiltGain(i) = 10^(tiltDb * log2(ratio_i) / 20)` (Seraphis audit
+// T1.1; before it the law read the slot number). At tiltDb = -6 dB/oct a child two
+// octaves above the played pitch is attenuated by 12 dB, whatever slot it is parked
+// in. Clarification Q1's answer is FR-023's divisor: the latch stores
+// `parentAmp * childGain * depth / tiltGain(log2(childRatio))`, whose `tiltGain` is
+// BloomEngine's OWN restatement of the cloud's law. The two cancel, and the child
+// lands at the level the caller asked for.
 //
 // WHY THE MEASUREMENT IS A RATIO AGAINST SLOT 0, NOT A BARE AMPLITUDE. The cloud
 // applies ONE more factor to every partial before `currentAmplitude_` is
@@ -5266,12 +5263,10 @@ TEST_CASE("BloomEngine_ChildrenAreAudibleWithinCloudActiveCount", "[bloom_engine
 // shared by every slot in the same chunk, so it is not a property of the child
 // and cannot be predicted from the caller's array - but it DIVIDES OUT exactly
 // against a reference partial read from the same cloud on the same chunk. Slot 0
-// is that reference and is exact rather than approximate: `tiltGain(0)` takes the
-// identity branch and returns EXACTLY 1.0f at every tilt setting
-// (harmonic_cloud.h:1430-1432), so slot 0's base amplitude IS the amplitude the
-// caller handed it. The measured level of a child is therefore
+// is that reference. Its own tilt is known from the same law and taken out again:
 //
-//     measured = currentAmplitude[childSlot] / currentAmplitude[0] * suppliedAmp[0]
+//     measured = currentAmplitude[childSlot] / currentAmplitude[0]
+//                * suppliedAmp[0] * 10^(tiltDb * log2(ratio_0) / 20)
 //
 // and SC-017's threshold is |20*log10(measured / parentAmplitudeAtSpawn)| <= 0.5 dB.
 //
@@ -5283,10 +5278,15 @@ TEST_CASE("BloomEngine_ChildrenAreAudibleWithinCloudActiveCount", "[bloom_engine
 // control steps into a 3000-step run. The kernel's last factor,
 // `antiAliasGain_[i] = fade * corr` (:1587), is the only one that does NOT cancel:
 // it is frequency-dependent. The fixture keeps it inert by construction - at a
-// 55 Hz fundamental the highest child ratio these parents can produce is 4.4
-// (242 Hz), where `corr = sqrt(1 - sin^2(pi*f/fs))` differs from slot 0's by
-// 0.001 dB, which is 1/500th of the +/-0.5 dB band, and `fade` is exactly 1 three
-// octaves below fadeStart_.
+// 55 Hz fundamental the highest child ratio these parents can produce is 17.6
+// (968 Hz), where `corr = sqrt(1 - sin^2(pi*f/fs))` is 0.017 dB below unity, 1/29th
+// of the +/-0.5 dB band, and `fade` is exactly 1 far below fadeStart_.
+//
+// PARENTS TWO OCTAVES UP. The well-spaced parents are driven at 4x their ratios
+// ({4, 5.2, 6.8, 8.8}), and the padding slots above them: every interval, and with
+// it every FR-022 verdict, is the one fillWellSpacedParents documents, while every
+// child (ratio >= 3.88) carries at least 11.7 dB of tilt for the compensation to
+// cancel. At the unscaled ratios a detuned child of parent 0 would carry 0.2 dB.
 //
 // THE BAND IS +/-0.5 dB AND MUST NOT BE TIGHTENED (plan R11). MSVC, GCC and Apple
 // Clang disagree on std::log2/std::exp2 in the last bits, and the macOS leg
@@ -5298,29 +5298,28 @@ TEST_CASE("BloomEngine_ChildrenAreAudibleWithinCloudActiveCount", "[bloom_engine
 // (bloom_engine.h:1567-1571), so "a spread of reserved slots" is produced by
 // driving three CAPACITIES against the same four parents: capacity 8 puts the
 // four children in slots 4-7 (the index band parents normally occupy), capacity
-// 16 in slots 12-15, capacity 64 in slots 60-63. The cloud's tilt divisor spans
-// -13.9 dB to -36.0 dB across that range, so a compensation that were merely
-// slot-INDEPENDENT (a single scalar) would fail on at least two of the three.
+// 16 in slots 12-15, capacity 64 in slots 60-63. The level of a child must not
+// depend on that: a divisor read off the slot number would differ by 22 dB between
+// the first band and the last.
 //
 // THE NEGATIVE CONTROL is Q1's exact hazard: a caller that sets the cloud's tilt
 // and forgets to mirror it into setConsumerTiltDb(). The engine then latches an
 // UNcompensated target, the cloud tilts it anyway, and the child lands
-// -6 * log2(slot + 1) dB low - 13.9 dB at slot 4 and 36.0 dB at slot 63. The
+// -6 * log2(childRatio) dB low - 11.7 dB at ratio 3.88 and 24.8 dB at 17.6. The
 // arm asserts BOTH that the miss exceeds 10 dB AND that its size matches the
 // cloud's own tilt law to within 1 dB, so the control is known to fire for the
 // stated reason rather than for any reason at all.
 //
-// FALSIFICATION (run, and recorded in the compliance notes): deleting the
-// `/ tiltGain(slot)` divisor at bloom_engine.h:1326 makes the positive section
-// fail for every child of every capacity, by exactly the negative control's
-// margin - the two configurations become the same computation. Note that the
+// FALSIFICATION: without the `/ tiltGain(...)` divisor in BloomEngine::accept the
+// positive section fails for every child of every capacity, by exactly the negative
+// control's margin - the two configurations become the same computation; with the
+// divisor read off the slot number its first child was 13.8 dB off (T1.1). Note that the
 // clause "children in slot 0 still pass" is UNREACHABLE as a fixture and is not
 // claimed here: a child can only land in slot 0 when reserveBase() == 0, and the
 // parent scan runs over [0, min(parentCount, reserveBase())) (bloom_engine.h:1394),
 // so a reserveBase() of 0 leaves no eligible parent and no child is ever spawned.
 // The identity branch is covered instead by BloomEngine_ArgumentContract's
-// default-tilt arms and by the exact `tiltGain(0) == 1.0f` cancellation this
-// case's own slot-0 reference depends on.
+// default-tilt arms.
 // ==============================================================================
 namespace {
 
@@ -5334,15 +5333,10 @@ namespace {
     return 20.0 * std::log10(measured / expected);
 }
 
-/// @brief HarmonicCloud's slot-indexed tilt expressed in dB (harmonic_cloud.h:1434).
-///
-/// `tiltGain(i) = exp2(tiltDb * log2(i + 1) * log2(10) / 20)` is
-/// `10^(tiltDb * log2(i + 1) / 20)` by the identity the cloud's own comment
-/// states, so the attenuation in dB is simply `tiltDb * log2(i + 1)`. Used ONLY
-/// by the negative control, to check that the miss it measures has the size the
-/// cloud's law predicts.
-[[nodiscard]] double cloudTiltDbAtSlot(std::size_t slot, double tiltDbPerOct) noexcept {
-    return tiltDbPerOct * std::log2(static_cast<double>(slot + 1));
+/// @brief HarmonicCloud's tilt of a partial at `ratio`, in dB: `tiltDb` per octave
+///        above the played pitch.
+[[nodiscard]] double cloudTiltDbAtRatio(float ratio, double tiltDbPerOct) noexcept {
+    return tiltDbPerOct * std::log2(static_cast<double>(ratio));
 }
 
 }  // namespace
@@ -5354,9 +5348,9 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
     constexpr std::size_t kSlots = BloomEngine::kMaxSlots;
     constexpr double kSampleRate = 48000.0;  // prepareTriggerOnly's own rate
 
-    // 55 Hz keeps every partial this fixture can produce (max ratio 4.4, i.e.
-    // 242 Hz) three octaves below the cloud's anti-alias fade, so
-    // antiAliasGain_ is 1 to within 0.001 dB at every slot read below.
+    // 55 Hz keeps every partial this fixture can produce (max ratio 17.6, i.e.
+    // 968 Hz) far below the cloud's anti-alias fade, so antiAliasGain_ is 1 to
+    // within 0.02 dB at every slot read below.
     constexpr float kFundamentalHz = 55.0f;
     constexpr float kCloudTiltDb = -6.0f;
 
@@ -5384,9 +5378,13 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
     std::array<float, kSlots> refAmps{};
     fillWellSpacedParents(refRatios.data(), refAmps.data(), kSlots);
     REQUIRE(refAmps[0] > 0.0f);
+    for (float& ratio : refRatios) {
+        ratio = std::min(ratio * 4.0f, BloomEngine::kMaxChildRatio);
+    }
 
     struct ChildLevel {
         std::size_t slot = 0;
+        float ratio = 0.0f;
         std::size_t parentIndex = 0;
         double expected = 0.0;  ///< parentAmp * childGain(1) * depth(1)
         double measured = 0.0;
@@ -5474,7 +5472,9 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
         // ---- the reference partial, read from the SAME cloud on the SAME chunk
         out.referenceCloudAmp = cloud.getPartialCurrentAmplitude(0);
         const double refCloudAmp = static_cast<double>(out.referenceCloudAmp);
-        const double refSuppliedAmp = static_cast<double>(refAmps[0]);
+        const double refSuppliedAmp =
+            static_cast<double>(refAmps[0])
+            * std::pow(10.0, cloudTiltDbAtRatio(refRatios[0], kCloudTiltDb) / 20.0);
 
         for (std::size_t t = 0; t < BloomEngine::kMaxChildren; ++t) {
             const std::size_t slot = engine.getChildSlotIndex(t);
@@ -5484,6 +5484,7 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
             ChildLevel& rec = out.children[out.childCount];
             ++out.childCount;
             rec.slot = slot;
+            rec.ratio = engine.getChildRatio(t);
             rec.parentIndex = engine.getChildParentIndex(t);
             rec.held = (engine.getChildPhase(t) == BloomEngine::Phase::Hold);
             if (rec.held) {
@@ -5558,15 +5559,14 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
                 INFO("capacity=" << capacityRequest << " slot=" << ch.slot
                                  << " parent=" << ch.parentIndex << " expected=" << ch.expected
                                  << " measured=" << ch.measured << " errDb=" << ch.errDb
-                                 << " cloudTiltAtSlotDb="
-                                 << cloudTiltDbAtSlot(ch.slot, static_cast<double>(kCloudTiltDb)));
+                                 << " ratio=" << ch.ratio << " cloudTiltDb="
+                                 << cloudTiltDbAtRatio(ch.ratio, kCloudTiltDb));
                 REQUIRE(ch.measurable);
                 REQUIRE(ch.held);
                 REQUIRE(ch.slot >= arm.reserveBase);
                 REQUIRE(ch.slot < arm.capacity);
-                // THE CRITERION: the cloud's slot-indexed tilt is cancelled, so
-                // the child sounds at the level the caller asked for - whatever
-                // slot it landed in.
+                // THE CRITERION: the cloud's tilt is cancelled, so the child sounds at
+                // the level the caller asked for - whatever slot it landed in.
                 REQUIRE(std::fabs(ch.errDb) <= kBandDb);
             }
         }
@@ -5589,8 +5589,7 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
 
             for (std::size_t i = 0; i < arm.childCount; ++i) {
                 const ChildLevel& ch = arm.children[i];
-                const double predictedDb =
-                    cloudTiltDbAtSlot(ch.slot, static_cast<double>(kCloudTiltDb));
+                const double predictedDb = cloudTiltDbAtRatio(ch.ratio, kCloudTiltDb);
                 INFO("capacity=" << capacityRequest << " slot=" << ch.slot
                                  << " parent=" << ch.parentIndex << " expected=" << ch.expected
                                  << " measured=" << ch.measured << " errDb=" << ch.errDb
