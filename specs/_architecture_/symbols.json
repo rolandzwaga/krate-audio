@@ -865,7 +865,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1158
+      "line": 1159
     },
     {
       "name": "DroneHead",
@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1154
+      "line": 1155
     },
     {
       "name": "LangevinValues",

@@ -736,9 +736,10 @@ public:
     /// been supplied, so an untargeted cloud renders exactly what Phase 2 shipped.
     ///
     /// FR-082: the supplied ratio REPLACES the `pow(n, 1 + g*range)` grid law, but
-    /// Spectral Gravity still applies as a WARP FACTOR on top of it, and
-    /// Inharmonicity's `sqrt(1 + B*n^2)` stretch is untouched — the FR-083
-    /// composition order is unchanged.
+    /// Spectral Gravity still applies as a WARP FACTOR on top of it, and so does
+    /// Inharmonicity's stretch — the FR-083 composition order is unchanged. Gravity,
+    /// stretch and tilt all read the supplied ratio as the harmonic number, not the
+    /// partial's position in the array.
     /// FR-083: the supplied amplitude replaces the Richness ROLLOFF only. Tilt,
     /// the FR-041 active count N(r), the FR-043 tail and the FR-017 normalizer all
     /// still apply, so entropy stays level-neutral by construction.
@@ -1298,13 +1299,20 @@ private:
 
     /// @brief FR-083 combined frequency law + epsilon (plan §2). CONFIG RATE ONLY.
     ///
-    /// For 1-based partial number n:
+    /// For the harmonic number h of a partial - its 1-based number n, or the
+    /// supplied ratio while a spectral target is active:
     /// @code
-    ///   ratio_g(n) = pow(n, 1 + gravity * kGravityExponentRange)   // FR-081
-    ///   stretch(n) = sqrt(1 + inharmonicity * n^2)                 // FR-051
-    ///   f_n        = f0 * ratio_g(n) * stretch(n)                  // FR-083, THIS order
+    ///   ratio_g(h) = pow(h, 1 + gravity * kGravityExponentRange)   // FR-081
+    ///   stretch(h) = sqrt((1 + inharmonicity * h^2)
+    ///                     / (1 + inharmonicity))                   // FR-051, normalized
+    ///   f_h        = f0 * ratio_g(h) * stretch(h)                  // FR-083, THIS order
     /// @endcode
-    /// `ratio_g(1) == 1` exactly for every gravity setting (`pow(1, x) == 1`), so the
+    /// The stiff-string law f_n = n * f0 * sqrt(1 + B*n^2) (J. O. Smith, Physical
+    /// Audio Signal Processing, "Dispersion Filter-Design"; Fletcher and Rossing, The
+    /// Physics of Musical Instruments) takes f0 as the string WITHOUT stiffness. Here
+    /// f0 is the written note, so the law is divided by its value at h = 1: the ratios
+    /// between the partials are the law's, and the note is in tune for every B.
+    /// `ratio_g(1) == 1` and `stretch(1) == 1` exactly for every setting, so the
     /// fundamental never moves. This never touches sinState_/cosState_, so a
     /// frequency change is phase-continuous by construction (FR-034).
     /// @param preserveOrbit True only on the per-chunk path, where the partial is
@@ -1335,6 +1343,7 @@ private:
         // rewrite's error is the table's own float rounding, ~2e-8 relative
         // (4e-5 cent), against SC-002/SC-004's 1-cent tolerance.
         const bool gravityIsZero = (gravity_ == 0.0f);
+        const float invFundamentalStretchSq = 1.0f / (1.0f + inharmonicity_);
         for (std::size_t i = 0; i < kMaxPartials; ++i) {
             // FR-085 lever 3: with a target active, recompute only the slots
             // setSpectralTarget marked as having actually MOVED. INERT while
@@ -1351,8 +1360,7 @@ private:
                 const float warp =
                     gravityIsZero
                         ? 1.0f
-                        : std::exp2(gravity_ * kGravityExponentRange
-                                    * detail::kHarmonicCloudLog2N[i]);
+                        : std::exp2(gravity_ * kGravityExponentRange * log2HarmonicNumber(i));
                 ratioG = targetRatio_[i] * warp;
             } else {
                 // No target, or the FR-082 identity guard: fall back to the
@@ -1364,7 +1372,13 @@ private:
                 // doing it invisibly to a fingerprint tolerance.
                 ratioG = gravityIsZero ? n : std::exp2(exponent * detail::kHarmonicCloudLog2N[i]);
             }
-            const float stretch = std::sqrt(1.0f + inharmonicity_ * n * n);  // additive_oscillator.h:472
+            // Branches, not arithmetic that cancels: B = 0 and the partial at the
+            // played pitch are exact under fast-math too.
+            const float h = hasTarget_ ? targetRatio_[i] : n;
+            const float stretch =
+                (inharmonicity_ == 0.0f || h == 1.0f)
+                    ? 1.0f
+                    : std::sqrt((1.0f + inharmonicity_ * h * h) * invFundamentalStretchSq);
             const float f = fundamentalHz_ * ratioG * stretch;
             frequencyHz_[i] = f;
             const float epsOld = epsilon_[i];
@@ -1452,9 +1466,18 @@ private:
         cosState_[index] = c * scale;
     }
 
-    /// @brief FR-061 per-partial tilt gain for the 1-based partial number `n`.
+    /// @brief Octaves between the played pitch and partial `index`: `log2(n)` off the
+    ///        shared table, or `log2` of the supplied ratio where a spectral target
+    ///        moved the partial off the integer grid (Organ, Hollow, Shimmer, ...).
+    [[nodiscard]] float log2HarmonicNumber(std::size_t index) const noexcept {
+        return (hasTarget_ && targetRatio_[index] != static_cast<float>(index + 1))
+                   ? std::log2(targetRatio_[index])
+                   : detail::kHarmonicCloudLog2N[index];
+    }
+
+    /// @brief FR-061 per-partial tilt gain, `tiltDb` per octave above the played pitch.
     /// @note The identity branch is copied from `additive_oscillator.h:481-489`:
-    ///       tilt 0 dB/oct and the fundamental are exactly unity, never
+    ///       tilt 0 dB/oct and the partial at the played pitch are exactly unity, never
     ///       `pow(10, 0)`, so tilt cannot perturb the reference partial.
     /// @param index 0-based partial index (`n = index + 1`), < kMaxPartials
     /// @note `pow(10, tiltDb*log2(n)/20)` is evaluated as
@@ -1463,11 +1486,15 @@ private:
     ///       in place of a `log2` and a `pow` (SC-007). The identity branch is
     ///       untouched, so tilt 0 and the fundamental are still EXACTLY unity.
     [[nodiscard]] float tiltGain(std::size_t index) const noexcept {
-        if (tiltDb_ == 0.0f || index == 0) {
+        if (tiltDb_ == 0.0f) {
+            return 1.0f;
+        }
+        const float octaves = log2HarmonicNumber(index);
+        if (octaves == 0.0f) {
             return 1.0f;
         }
         constexpr float kLog2TenOver20 = 3.32192809488736235f / 20.0f;
-        return std::exp2(tiltDb_ * detail::kHarmonicCloudLog2N[index] * kLog2TenOver20);
+        return std::exp2(tiltDb_ * octaves * kLog2TenOver20);
     }
 
     /// @brief FR-041 x FR-061 base amplitudes + FR-017 normalizer target (plan §3).

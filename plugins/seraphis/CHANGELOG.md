@@ -5,6 +5,13 @@ All notable changes to Seraphis will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A note plays at its written pitch for every Inharmonicity** — The control raised the whole note: about 26 cents at the default setting and up to 83 at the maximum. It now stretches only the overtones, so a patch with Inharmonicity above 0 sounds lower than before, in tune with other instruments.
+- **Inharmonicity, Gravity and Tilt follow the real pitch of each partial** — They used the partial's place in the list. On the Organ spectrum the loudest rank sounded more than a semitone above the key, and on Hollow and Shimmer the tilt and the stretch were too weak. Organ, Hollow, Shimmer, Bell, Glass and Metal sound different when one of the three is not at 0.
+
 ## [1.1.5] - 2026-12-28
 
 ### Changed

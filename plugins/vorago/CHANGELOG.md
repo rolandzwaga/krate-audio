@@ -5,6 +5,13 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A note plays at its written pitch for every Inharmonicity** *(shared DSP)* — The control raised the whole note: about 13 cents at the default setting and up to 83 at the maximum. It now stretches only the overtones, so a patch with Inharmonicity above 0 sounds lower than before, in tune with other instruments.
+- **The partials that the bloom adds sound at the interval they were given** *(shared DSP)* — Inharmonicity and Tilt treated each of them as a high overtone, so they came out far too high, and too loud or too quiet when Tilt was not at 0.
+
 ## [1.1.5] - 2026-12-28
 
 ### Fixed
