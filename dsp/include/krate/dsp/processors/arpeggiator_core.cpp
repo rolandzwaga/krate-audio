@@ -594,6 +594,7 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
                     .sampleOffset = sampleOffset + strumOffsetFor(i),
                     .legato = false,  // Sub-steps after first are never legato
                     .delayStep = stepDelayStep_,
+                    .step = stepNumber_,
                     .gateSamples = gateSamples,
                     .onsetRest = stepOnsetRest_};
                 if (!emitOrDefer(noteOn, position, outputEvents, eventCount, maxEvents)) break;
@@ -613,6 +614,7 @@ void ArpeggiatorCore::fireSubStep([[maybe_unused]] const BlockContext& ctx,
                     .sampleOffset = sampleOffset,
                     .legato = false,  // Sub-steps after first are never legato
                     .delayStep = stepDelayStep_,
+                    .step = stepNumber_,
                     .gateSamples = gateSamples,
                     .onsetRest = stepOnsetRest_};
             }
@@ -717,6 +719,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // The MIDI Delay lane step this step's notes (and their ratchet sub-steps) are echoed with, read before the
             // lane advances below; the echo stage reads it from each NoteOn (ArpEvent::delayStep)
             stepDelayStep_ = static_cast<uint8_t>(midiDelayLane_.currentStep());
+            ++stepNumber_;
             stepOnsetRest_ = stepClock_.edgeRest();
 
             // 077-spice-dice-humanize: capture overlay indices BEFORE lane advances (FR-010)
@@ -1452,6 +1455,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
                         .legato = isSlide,  // legato on first sub-step if Slide
                         .delayStep = stepDelayStep_,
+                        .step = stepNumber_,
                         .gateSamples = gateSamplesOf(ratchetGateDurations_[0]),
                         .onsetRest = stepOnsetRest_};
                     if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
@@ -1515,6 +1519,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                             .sampleOffset = humanizedSampleOffset + strumOffsetFor(i),
                             .legato = true,  // legato=true
                             .delayStep = stepDelayStep_,
+                            .step = stepNumber_,
                             .gateSamples = gateSamples,
                             .onsetRest = stepOnsetRest_};
                         if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
@@ -1532,6 +1537,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                                .sampleOffset = humanizedSampleOffset,
                                                .legato = true,  // legato=true
                                                .delayStep = stepDelayStep_,
+                                               .step = stepNumber_,
                                                .gateSamples = gateSamples,
                                                .onsetRest = stepOnsetRest_},
                                       samplesProcessed, outputEvents, eventCount, maxEvents);
@@ -1608,6 +1614,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         .velocity = result.velocities[emittedNoteOns],
                         .sampleOffset = humanizedSampleOffset + strumOffsetFor(emittedNoteOns),
                         .delayStep = stepDelayStep_,
+                        .step = stepNumber_,
                         .gateSamples = gateSamples,
                         .onsetRest = stepOnsetRest_};
                     if (!emitOrDefer(noteOn, samplesProcessed, outputEvents, eventCount, maxEvents)) break;
@@ -1660,6 +1667,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                          .velocity = result.velocities[0],
                                          .sampleOffset = humanizedSampleOffset,
                                          .delayStep = stepDelayStep_,
+                                         .step = stepNumber_,
                                          .gateSamples = gateSamples,
                                          .onsetRest = stepOnsetRest_},
                                 samplesProcessed, outputEvents, eventCount, maxEvents)) {

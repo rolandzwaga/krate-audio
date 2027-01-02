@@ -646,10 +646,13 @@ inline void registerArpParams(
 {
     using namespace Steinberg::Vst;
 
-    // Arp Operating Mode: StringListParameter (4 entries), default 0 (Off)
-    parameters.addParameter(createDropdownParameter(
+    // Arp Operating Mode: StringListParameter (4 entries), default 0 (Off). Gradus always runs the arp: hidden, kept for
+    // the state it shares with Ruinae (GRA-080).
+    auto* operatingMode = createDropdownParameter(
         STR16("Arp Operating Mode"), kArpOperatingModeId,
-        {STR16("Off"), STR16("MIDI"), STR16("Mod"), STR16("MIDI+Mod")}));
+        {STR16("Off"), STR16("MIDI"), STR16("Mod"), STR16("MIDI+Mod")});
+    operatingMode->getInfo().flags = ParameterInfo::kIsList | ParameterInfo::kIsHidden;
+    parameters.addParameter(operatingMode);
 
     // Arp Mode: StringListParameter (12 entries), default 0 (Up)
     parameters.addParameter(createDropdownParameter(
@@ -919,9 +922,9 @@ inline void registerArpParams(
         ParameterInfo::kCanAutomate, kArpScaleQuantizeInputId);
 
     // --- MIDI Output ---
-    // Toggle (0 or 1), default off
+    // Toggle (0 or 1), default off. Gradus always sends its MIDI: hidden, as Arp Operating Mode (GRA-080).
     parameters.addParameter(STR16("Arp MIDI Out"), STR16(""), 1, 0.0,
-        ParameterInfo::kCanAutomate, kArpMidiOutId);
+        ParameterInfo::kIsHidden, kArpMidiOutId);
 
     // --- Playhead Parameters (079-layout-framework + 080-specialized-lane-types) ---
     // Hidden, non-automatable. Written by processor, polled by controller.

@@ -282,6 +282,47 @@ TEST_CASE("Audition: each note of a chord glides from the nearest note of the ch
     }
 }
 
+// With strum the new notes start one after the other, and the old ones end with the last of them: a new note that sounds
+// already is no note to slide from. A pitch that is in both chords ends just before it is struck again and still counts.
+TEST_CASE("Audition: a strummed Slide chord glides from the chord before, not from its own first notes",
+          "[gradus][processor][audition][slide]")
+{
+    constexpr double kSlideMs = 400.0;
+    struct Chord {
+        int16 key;
+        double strum;  // of 100 ms
+        std::vector<int> notes;
+        std::vector<int> from;
+    };
+    const auto chord = GENERATE(Chord{65, 0.6, {65, 69, 72}, {64, 67, 67}}, Chord{67, 0.6, {67, 71, 74}, {67, 67, 67}},
+                                Chord{67, 0.0, {67, 71, 74}, {67, 67, 67}});
+    INFO("the chord on " << chord.key << ", strum " << chord.strum * 100.0 << " ms");
+    const auto r = play({60, chord.key}, kSlideMs, 2, 48000.0, 256,
+                        {{Gradus::kArpChordLaneStep0Id, 2.0 / 4.0}, {Gradus::kArpStrumTimeId, chord.strum}});
+    std::vector<MidiEvent> after;
+    for (const MidiEvent& e : r.midi) {
+        if (e.on && e.sample >= 12000) after.push_back(e);
+    }
+    REQUIRE(after.size() == chord.notes.size());
+    for (size_t i = 0; i < after.size(); ++i) {
+        REQUIRE(after[i].pitch == chord.notes[i]);
+        int heard = 0;
+        double best = -1.0;
+        std::string strengths;
+        for (const int start : {60, 64, 65, 67, 69, 71, 72, 74}) {
+            const double strength =
+                strengthOfGlide(r, static_cast<double>(after[i].sample) / 48.0, kSlideMs, start, after[i].pitch);
+            strengths += "from " + std::to_string(start) + ": " + std::to_string(strength) + "  ";
+            if (strength > best) {
+                best = strength;
+                heard = start;
+            }
+        }
+        INFO("note " << after[i].pitch << ": " << strengths);
+        CHECK(heard == chord.from[i]);
+    }
+}
+
 TEST_CASE("Audition: Slide Time changes the audition only, and without a click", "[gradus][processor][audition][slide]")
 {
     const auto straight = play({60, 64, 72}, 0.0, 6, 44100.0, 512);

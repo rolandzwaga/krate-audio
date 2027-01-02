@@ -66,7 +66,7 @@ tresult PLUGIN_API Processor::terminate()
 }
 
 void Processor::dispatchAuditionEvents(
-    std::span<const Krate::DSP::VoiceEvent> events) noexcept
+    std::span<const Krate::DSP::VoiceEvent> events, int semitonesAway, float slideMs) noexcept
 {
     for (const auto& e : events) {
         if (e.voiceIndex >= kAuditionVoiceCount) continue;
@@ -78,7 +78,7 @@ void Processor::dispatchAuditionEvents(
                 // here would be a click, at every pitch struck again (GRA-042).
                 break;
             case Krate::DSP::VoiceEvent::Type::NoteOn:
-                voice.noteOn(e.frequency, e.velocity);
+                voice.noteOn(e.frequency, e.velocity, semitonesAway, slideMs);
                 break;
             case Krate::DSP::VoiceEvent::Type::NoteOff:
                 voice.noteOff();
@@ -110,6 +110,7 @@ void Processor::resetAuditionVoices() noexcept
         auditionVoices_[v].reset();
         auditionAllocator_.voiceFinished(v);
     }
+    auditionSlide_.reset();
     // No voice sounds: the polyphony gain is 1.
     polyRamp_.snapTo(1.0f);
 }
@@ -524,16 +525,22 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     if (!auditionOn && anyAuditionVoiceActive()) {
         releaseAuditionVoices();
     }
+    if (!auditionOn) {
+        auditionSlide_.reset();  // no note starts: nothing to slide from when it is switched on again
+    }
+    const float slideMs = arpParams_.slideTime.load(std::memory_order_relaxed);
 
     // One event to the voice pool. NoteOn only while audition is on. NoteOff unconditionally: a note started while
     // audition was on must still be released if the user switches audition off mid-note; if it was never started the
     // allocator simply returns an empty span. Events at one offset keep their list order.
-    const auto applyToAudition = [this, auditionOn](const ArpEvent& evt) noexcept {
+    const auto applyToAudition = [this, auditionOn, slideMs](const ArpEvent& evt) noexcept {
         if (evt.type == ArpEvent::Type::NoteOn) {
             if (auditionOn) {
-                dispatchAuditionEvents(auditionAllocator_.noteOn(evt.note, evt.velocity));
+                const int semitonesAway = auditionSlide_.noteOn(evt);
+                dispatchAuditionEvents(auditionAllocator_.noteOn(evt.note, evt.velocity), semitonesAway, slideMs);
             }
         } else if (evt.type == ArpEvent::Type::NoteOff) {
+            auditionSlide_.noteOff(evt.note);
             dispatchAuditionEvents(auditionAllocator_.noteOff(evt.note));
         }
     };
@@ -705,10 +712,12 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             float* pieceR = out.right + offset + pieceStart;
             Krate::Plugins::renderAtItems(pieceEvents, consumed, applyToAudition,
                                           [&](size_t segStart, size_t segLen) noexcept {
+                                              auditionSlide_.advance();
                                               renderAuditionSegment(pieceL + segStart, pieceR + segStart, segLen);
                                           });
         } else {
             Krate::Plugins::renderAtItems(pieceEvents, 0, applyToAudition, [](size_t, size_t) noexcept {});
+            auditionSlide_.advance();
         }
         pieceStart += consumed;
     } while (pieceStart < callSamples);

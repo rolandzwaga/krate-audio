@@ -348,6 +348,8 @@ Gradus includes a lightweight built-in synthesizer for previewing patterns witho
 - **Waveform** — Sine, Sawtooth, or Square
 - **Decay** — Envelope decay time (10-2000 ms)
 
+On a Slide step the audition synth glides: each note starts at the pitch of the nearest note that sounded before the step and moves to its own pitch in the time of the host parameter **Arp Slide Time** (0-500 ms, default 60 ms; 0 = no glide). Slide Time changes the audition only. The MIDI output has no slide time: a Slide step overlaps the notes, and the glide is the instrument's own.
+
 The audition synth is monophonic with a simple linear envelope. For polyphonic playback or richer sounds, route Gradus's MIDI output to your preferred instrument plugin.
 
 ---

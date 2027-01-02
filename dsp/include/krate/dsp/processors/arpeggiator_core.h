@@ -124,6 +124,7 @@ struct ArpEvent {
     int32_t sampleOffset{0};  ///< Sample position within block [0, blockSize-1]
     bool legato{false};       ///< When true: suppress envelope retrigger, apply portamento
     uint8_t delayStep{0};     ///< NoteOn: the MIDI Delay lane step the note was generated on (its echo settings)
+    uint16_t step{0};         ///< NoteOn: counts the arp's steps, so the notes of one step (a strummed chord) are known
     int32_t gateSamples{0};   ///< NoteOn: the scheduled length; a Tie, a Slide or a key release can move the real end
     double onsetRest{0.0};    ///< NoteOn: the exact time of its step minus the step's sample, which an echo counts from
 };
@@ -2351,6 +2352,7 @@ private:
     std::array<uint8_t, 32> ratchetVelocities_{}; ///< Chord mode velocities
     size_t ratchetNoteCount_{0};               ///< Chord mode note count
     uint8_t stepDelayStep_{0};                 ///< MIDI Delay lane step of the step being fired (ArpEvent::delayStep)
+    uint16_t stepNumber_{0};                   ///< Counts the steps that fire notes (ArpEvent::step)
     double stepOnsetRest_{0.0};                ///< Sub-sample rest of the step being fired (ArpEvent::onsetRest)
     std::array<uint8_t, 8> lastSkipLaneSteps_{}; ///< Lanes 0-7's steps at the last kSkip (lastSkipLaneStep())
     std::array<uint8_t, kNumLanes> firedLaneSteps_{}; ///< Every lane's step at the last arp step (firedLaneStep())

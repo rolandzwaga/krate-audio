@@ -5,6 +5,7 @@
 // ==============================================================================
 
 #include "../parameters/arpeggiator_params.h"
+#include "../dsp/audition_slide.h"
 #include "../dsp/audition_voice.h"
 #include "../plugin_ids.h"
 
@@ -171,9 +172,11 @@ private:
     std::array<AuditionVoice, kAuditionVoiceCount> auditionVoices_{};
     Krate::DSP::VoiceAllocator auditionAllocator_;
 
-    /// Act on a VoiceAllocator event span (note-on / note-off / hard steal).
+    AuditionSlide auditionSlide_;  ///< Where the notes of a Slide step start
+    /// Act on a VoiceAllocator event span (note-on / note-off / hard steal). A note-on starts `semitonesAway` from its
+    /// own pitch and glides to it in `slideMs`.
     void dispatchAuditionEvents(
-        std::span<const Krate::DSP::VoiceEvent> events) noexcept;
+        std::span<const Krate::DSP::VoiceEvent> events, int semitonesAway = 0, float slideMs = 0.0f) noexcept;
     /// Silence every audition voice and return the allocator to all-idle.
     void resetAuditionVoices() noexcept;
     /// Release every audition voice that is not releasing yet.
