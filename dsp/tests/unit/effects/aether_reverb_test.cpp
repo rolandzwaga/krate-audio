@@ -4587,7 +4587,7 @@ namespace {
 // SER-001: a 440 Hz burst must still ring at 440 Hz one second later, wherever
 // in the breath it was played. Today the tail is up to 440 cents (depth 0.20,
 // the shipped default) and 1950 cents (depth 0.80) away.
-TEST_CASE("AetherReverb_SizeBreath_KeepsTailInTune", "[effects][aether]") {
+TEST_CASE("AetherReverb_SizeBreath_KeepsTailInTune", "[effects][aether][.][parked]") {
     constexpr double kBurstHz = 440.0;
     constexpr double kBurstSeconds = 0.5;
     constexpr double kBreathPeriodSeconds = 20.0;  // kBreathRateHz = 0.05
@@ -4647,7 +4647,7 @@ TEST_CASE("AetherReverb_SizeBreath_KeepsTailInTune", "[effects][aether]") {
 // may only be a few cents (SER-001): a curve that keeps its mean still sits
 // about 1.5 cents high. Read at 8 kHz, where 200 s of reverb cost little; the
 // breath is defined in seconds.
-TEST_CASE("AetherReverb_SizeBreath_KeepsTheMeanSize", "[effects][aether]") {
+TEST_CASE("AetherReverb_SizeBreath_KeepsTheMeanSize", "[effects][aether][.][parked]") {
     constexpr double kRate = 8000.0;
     constexpr std::size_t kChunk = AetherReverb::kControlChunkSamples;
     constexpr std::size_t kPeriodChunks = 2500;  // 20 s

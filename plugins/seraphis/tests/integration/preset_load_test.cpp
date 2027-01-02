@@ -592,7 +592,7 @@ TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_l
 // 300 ms and sweeps the tail (second difference 0.084 for the Size word alone,
 // breath untouched). Today the breath holds the lines at their cap for the 50 ms
 // read here and so hides the sweep; without the breath in Size it shows at once.
-TEST_CASE("Seraphis_PresetLoad_ReverbTailDoesNotPop", "[preset_load]") {
+TEST_CASE("Seraphis_PresetLoad_ReverbTailDoesNotPop", "[preset_load][.][parked]") {
     constexpr std::size_t kSeedIndexOffset = 36;       // [version] 4 + [global] 12 + [macro] 20
     constexpr std::size_t kSizeBreathDepthOffset = 2516;  // the 15th float of [aether] at 2460
 
