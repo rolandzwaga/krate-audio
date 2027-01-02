@@ -553,14 +553,12 @@ public:
 
     // Sample & Hold source setters
     void setSampleHoldRate(float hz) noexcept { globalModEngine_.setSampleHoldRate(hz); }
-    void setSampleHoldSyncBeats(double beats) noexcept { globalModEngine_.setSampleHoldSyncBeats(beats); }
     void setSampleHoldSlew(float ms) noexcept { globalModEngine_.setSampleHoldSlew(ms); }
 
     // Random source setters
     // NOTE: setRandomTempoSync and setRandomTempo are NOT forwarded -- Random sync is handled
     // entirely at processor level via NoteValue-to-Hz conversion (same pattern as S&H)
     void setRandomRate(float hz) noexcept { globalModEngine_.setRandomRate(hz); }
-    void setRandomSyncBeats(double beats) noexcept { globalModEngine_.setRandomSyncBeats(beats); }
     void setRandomSmoothness(float v) noexcept { globalModEngine_.setRandomSmoothness(v); }
 
     // Pitch Follower source setters
@@ -884,9 +882,6 @@ public:
             // The cell phase before processCells advances the clock.
             const size_t phase = globalModEngine_.cellClock().phase();
             const size_t len = std::min(kModSubBlock - phase, numSamples - start);
-            // The song position of this piece (the synced S&H and Random follow it)
-            ctx.projectTimeMusic = blockContext_.projectTimeMusic
-                                   + static_cast<double>(start) / sampleRate_ * (ctx.tempoBPM / 60.0);
 
             // Steps 7-14: the voices (poly or mono) and the output stages for this piece.
             const auto renderPiece = [&]() noexcept {

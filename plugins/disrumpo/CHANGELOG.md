@@ -5,12 +5,6 @@ All notable changes to Disrumpo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- **The Random and Sample & Hold modulation sources modulate from the start** *(shared modulation sources)* — They gave 0 until their first step: for 10 s at 0.1 Hz. Both therefore play their sequence one value further on than before; rates and ranges are unchanged.
-
 ## [1.2.5] - 2026-12-28
 
 ### Fixed

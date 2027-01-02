@@ -20,7 +20,6 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/modulation_curves.h>
 #include <krate/dsp/core/modulation_types.h>
-#include <krate/dsp/core/musical_step_clock.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/chaos_mod_source.h>
@@ -211,7 +210,7 @@ public:
         // process(4096) calls, never 4096 samples of source time (BR-015).
         for (size_t offset = 0; offset < numSamples;) {
             const size_t len = std::min(numSamples - offset, monoBuffer_.size());
-            processPiece(contextAt(ctx, offset),
+            processPiece(ctx,
                          (inputL != nullptr) ? inputL + offset : nullptr,
                          (inputR != nullptr) ? inputR + offset : nullptr,
                          len);
@@ -256,7 +255,7 @@ public:
         assert(analysisRingL_.size() == cellClock_.interval() && "prepareCells() before processCells()");
         cellClock_.forEachPiece(n, [&](size_t offset, size_t len, bool startsOnTick) {
             if (startsOnTick) {
-                BlockContext cellCtx = contextAt(ctxAtStart, offset);
+                BlockContext cellCtx = ctxAtStart;
                 cellCtx.blockSize = cellClock_.interval();
                 process(cellCtx, analysisRingL_.data(), analysisRingR_.data(), cellClock_.interval());
                 onCell(offset);
@@ -268,47 +267,6 @@ public:
     }
 
 private:
-    /// @brief The context `offset` samples into the call that starts at `ctx`: its song position moved on.
-    [[nodiscard]] BlockContext contextAt(const BlockContext& ctx, size_t offset) const noexcept {
-        BlockContext at = ctx;
-        at.projectTimeMusic += static_cast<double>(offset) / sampleRate_ * (ctx.tempoBPM / 60.0);
-        return at;
-    }
-
-    /// @brief Keep a source that is synced to a note of `beats` quarters on the song position, so that it steps on
-    /// the multiples of the note (RUI-068). Runs before each piece the source processes.
-    ///
-    /// The position only corrects the phase, as it does for the Trance Gate (MusicalStepClock::syncToPpq): a phase
-    /// within kMaxDriftSamples of it does not move, so a steady transport and a loop of whole periods change
-    /// nothing. A start, a jump or another loop puts the phase on the position. Without a position the period
-    /// starts with the transport.
-    template <class Source>
-    void followSongPosition(Source& source, double beats, const BlockContext& ctx, bool started,
-                            size_t numSamples) const noexcept {
-        if (beats <= 0.0 || ctx.tempoBPM <= 0.0 || !ctx.isPlaying) return;
-        if (!ctx.projectTimeMusicValid) {
-            if (started) source.setPhase(0.0);
-            return;
-        }
-        const double periodSamples = beats * (60.0 / ctx.tempoBPM) * sampleRate_;
-        const double periods = ctx.projectTimeMusic / beats;
-        // To the sample: a position computed from another call start differs in its last bits
-        const double target = std::round((periods - std::floor(periods)) * periodSamples) / periodSamples;
-        const double ahead = source.getPhase() - target;
-        const double drift = ahead - std::round(ahead);  // the shorter way round the period
-        const double driftSamples = std::abs(drift) * periodSamples;
-        if (driftSamples <= MusicalStepClock::kMaxDriftSamples) return;
-        const auto pieceSamples = static_cast<double>(numSamples);
-        if (driftSamples < pieceSamples) {
-            // A correction (a tempo ramp, a loop rounded to whole samples) across whatever step lies between: one
-            // just made is not repeated, one now due is not lost.
-            source.setPhase(source.getPhase() - drift);
-            return;
-        }
-        // A start or a jump onto a step, or less than a piece past it, makes that step now.
-        source.setPhase(target * periodSamples < pieceSamples ? target + 1.0 : target);
-    }
-
     /// @brief One piece of process(), at most monoBuffer_.size() samples.
     void processPiece(const BlockContext& ctx,
                       const float* inputL, const float* inputR,
@@ -318,8 +276,7 @@ private:
         lfo2_.setTempo(static_cast<float>(ctx.tempoBPM));
 
         // Handle retrigger on transport start
-        const bool started = ctx.isPlaying && !wasPlaying_;
-        if (started) {
+        if (ctx.isPlaying && !wasPlaying_) {
             lfo1_.retrigger();
             lfo2_.retrigger();
         }
@@ -369,7 +326,6 @@ private:
             pitchFollower_.processBlock(monoBuffer_.data(), numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Random)]) {
-            followSongPosition(random_, randomSyncBeats_, ctx, started, numSamples);
             random_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Chaos)]) {
@@ -377,7 +333,6 @@ private:
             chaos_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::SampleHold)]) {
-            followSongPosition(sampleHold_, sampleHoldSyncBeats_, ctx, started, numSamples);
             sampleHold_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Rungler)]) {
@@ -648,9 +603,6 @@ public:
     void setRandomSmoothness(float normalized) noexcept { random_.setSmoothness(normalized); }
     void setRandomTempoSync(bool enabled) noexcept { random_.setTempoSync(enabled); }
     void setRandomTempo(float bpm) noexcept { random_.setTempo(bpm); }
-    /// @brief Length in quarters of the note Random is synced to: while the transport plays it steps on the song
-    /// position's multiples of it. setRandomRate() takes the matching rate. 0 (default): free.
-    void setRandomSyncBeats(double beats) noexcept { randomSyncBeats_ = beats; }
 
     // =========================================================================
     // Chaos Source Parameters (FR-030 to FR-035)
@@ -672,8 +624,6 @@ public:
 
     void setSampleHoldSource(SampleHoldInputType type) noexcept { sampleHold_.setInputType(type); }
     void setSampleHoldRate(float hz) noexcept { sampleHold_.setRate(hz); }
-    /// @brief The same for Sample & Hold as setRandomSyncBeats() for Random.
-    void setSampleHoldSyncBeats(double beats) noexcept { sampleHoldSyncBeats_ = beats; }
     void setSampleHoldSlew(float ms) noexcept { sampleHold_.setSlewTime(ms); }
     void setSampleHoldExternalLevel(float level) noexcept { sampleHold_.setExternalLevel(level); }
 
@@ -1033,10 +983,6 @@ private:
 
     // Transport state tracking for retrigger
     bool wasPlaying_ = false;
-
-    // Synced note lengths in quarters (0: free), kept by reset()
-    double randomSyncBeats_ = 0.0;
-    double sampleHoldSyncBeats_ = 0.0;
 
     // =========================================================================
     // External Sources

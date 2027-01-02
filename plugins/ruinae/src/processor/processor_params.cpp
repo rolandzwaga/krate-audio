@@ -523,21 +523,16 @@ void Processor::applyTempoDependentParams(double bpm) {
             ? Krate::DSP::dropdownToDelayMs(delayParams_.noteValue.load(std::memory_order_relaxed), bpm)
             : delayParams_.timeMs.load(std::memory_order_relaxed));
 
-    // Length in quarters of a synced source's note; its rate at this tempo is bpm / 60 / beats, unclamped: the
-    // engine keeps the source on the song position, which moves at the host's tempo whatever it is.
-    const auto syncedBeats = [](const std::atomic<int>& noteValue) {
-        const auto note = Krate::DSP::getNoteValueFromDropdown(noteValue.load(std::memory_order_relaxed));
-        return static_cast<double>(Krate::DSP::getBeatsForNote(note.note, note.modifier));
-    };
-
     // --- Sample & Hold ---
     if (sampleHoldParams_.sync.load(std::memory_order_relaxed)) {
-        const double beats = syncedBeats(sampleHoldParams_.noteValue);
-        engine_.setSampleHoldSyncBeats(beats);
-        engine_.setSampleHoldRate(static_cast<float>(bpm / 60.0 / beats));
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = sampleHoldParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setSampleHoldRate(rateHz);
     } else {
         // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setSampleHoldSyncBeats(0.0);
         engine_.setSampleHoldRate(sampleHoldParams_.rateHz.load(std::memory_order_relaxed));
     }
 
@@ -545,12 +540,14 @@ void Processor::applyTempoDependentParams(double bpm) {
     // Note: RandomSource built-in tempo sync is NOT used. Sync is handled at processor level
     // via NoteValue-to-Hz conversion (same pattern as S&H) for consistent UX across all sources.
     if (randomParams_.sync.load(std::memory_order_relaxed)) {
-        const double beats = syncedBeats(randomParams_.noteValue);
-        engine_.setRandomSyncBeats(beats);
-        engine_.setRandomRate(static_cast<float>(bpm / 60.0 / beats));
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = randomParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setRandomRate(rateHz);
     } else {
         // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setRandomSyncBeats(0.0);
         engine_.setRandomRate(randomParams_.rateHz.load(std::memory_order_relaxed));
     }
 }
