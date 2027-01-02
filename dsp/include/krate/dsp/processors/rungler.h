@@ -212,13 +212,18 @@ public:
     }
 
     /// @brief Set shift register length.
-    /// @param bits Register length in bits (clamped to [4, 16]) (FR-016)
+    /// @param bits Register length in bits (clamped to [4, 16]) (FR-016). The same length again changes nothing.
     void setRunglerBits(size_t bits) noexcept {
         bits = std::clamp(bits, kMinBits, kMaxBits);
+        if (bits == runglerBits_) return;
         runglerBits_ = bits;
         registerMask_ = (1u << static_cast<uint32_t>(bits)) - 1u;
         // Truncate register to new length
         registerState_ &= registerMask_;
+        // Only equal bits left: Loop Mode would turn them round for ever, a constant CV (RUI-085)
+        if (registerState_ == 0 || registerState_ == registerMask_) {
+            registerState_ = 1;
+        }
     }
 
     /// @brief Toggle between chaos mode and loop mode.

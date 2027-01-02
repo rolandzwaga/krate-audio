@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The Random and Sample & Hold modulation sources modulate from the start** *(shared modulation sources)* — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step, the rates and the ranges are unchanged.
+- **Lowering the Rungler's Bits in Loop Mode no longer stops it** *(shared modulation source)* — In about one pattern out of eight, going from 8 to 4 bits left a constant output until you switched Loop Mode off.
+- **A new grain Density or Size of the Granular distortion acts at once** *(shared grain scheduler)* — It waited for the next grain, which at a low density is some tenths of a second away.
 
 ## [1.2.5] - 2026-12-28
 

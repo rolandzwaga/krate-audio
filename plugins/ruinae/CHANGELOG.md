@@ -74,6 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Synced Sample & Hold and Random step on the beat** — With Sync on, their steps fell at a fixed but arbitrary distance from the beat, another one each time playback started. They now follow the song position, also after a jump or a loop.
 - **Sample & Hold and Random keep the tempo at long and very short note values** — 4/1 at 90 BPM stepped every 10 s instead of every 10.67 s, and 1/64 triplets above 125 BPM were too slow, as were all note values at tempos above 300 BPM.
 - **Sample & Hold and Random modulate from the start** — They gave 0 until their first step: for 10 s at 0.1 Hz. Every later step is the one it was.
+- **Lowering the Rungler's Bits in Loop Mode no longer stops it** — In about one pattern out of eight, going from 8 to 4 bits left a constant output until you switched Loop Mode off.
+- **The Density of the Granular delay and of the Granular distortion acts at once** — A new value waited for the next grain: after a change from 1 to 100 grains per second the delay stayed silent for up to a second.
 
 ## [1.3.2] - 2026-12-28
 
