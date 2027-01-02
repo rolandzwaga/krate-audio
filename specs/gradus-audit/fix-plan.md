@@ -34,7 +34,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 |---|---|---|---|---|
 | 1 | Critical and high defects | No stuck, lost or wrong notes in the normal use of slides, chords, echoes, lanes and modes. | 10 | 550 |
 | 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 24 | 1230 |
-| 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 10 | 495 |
+| 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 11 | 540 |
 | 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 350 |
 | 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 9 | 335 |
 
@@ -428,6 +428,14 @@ Modes, lanes, harmony, echoes and timing agree with the literature or the measur
 - Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep; `dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
 - Brief: [tasks/T3.10.md](tasks/T3.10.md)
 
+### T3.11 — A synced echo that belongs on a step lands on its sample
+
+- Findings: GRA-U09 (medium, CONFIRMED); found after batch 8 and added on the user's ruling of 2027-01-02
+- Flags: CROSS-PLUGIN IMPACT, PRESET-IMPACT. Model: opus. Runs alone: no. Ruling: none. Estimate: 45 min.
+- Prerequisites: T3.4, T3.5
+- Touches: `dsp/include/krate/dsp/processors/midi_note_delay.h`: MidiNoteDelay::scheduleEchoes, MidiNoteDelay::calculateDelayMs, +; `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpEvent, +; `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep; `dsp/tests/unit/processors/midi_note_delay_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
+- Brief: [tasks/T3.11.md](tasks/T3.11.md)
+
 ## Phase 4 — Dead parameters and preset data
 
 Every visible parameter acts, and every factory preset plays what its name and its comments say.
@@ -468,7 +476,7 @@ Every visible parameter acts, and every factory preset plays what its name and i
 
 - Findings: GRA-045 (medium, CONFIRMED), GRA-050 (medium, CONFIRMED), GRA-072 (low, UNVERIFIED), GRA-F102 (low, UNVERIFIED), GRA-F103 (low, UNVERIFIED), GRA-U08 (medium, CONFIRMED; added on the user's ruling of 2027-01-02)
 - Flags: PRESET-IMPACT, VERIFY-FIRST. Model: opus. Runs alone: yes. Ruling: before. Estimate: 60 min.
-- Prerequisites: T4.4
+- Prerequisites: T4.4, T3.11
 - Touches: `tools/gradus_preset_generator.cpp`: createAllPresets; `plugins/gradus/resources/presets`: *; `plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp`: +; `plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
 - Brief: [tasks/T4.5.md](tasks/T4.5.md)
 
