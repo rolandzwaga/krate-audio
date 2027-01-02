@@ -1,11 +1,6 @@
 {
  "version": 1,
- "blocked": {
-  "T1.1": "The fix is finished and meets its brief (partial 1 within 0.1 cent at every B; the played note within 5 cents except Bell and Glass, which are T1.2), but it changes the 44.1 kHz render of every patch and that trips guards only the user may move. QUESTIONS: (1) May block-rate rate rows that a fix of this plan exposes be listed in plugins/seraphis/tests/block_rate_baseline.txt, as R-RATE allowed in the block-rate audit? With T1.1 and T1.11 in, 12 rows are new and 32 listed rows disappear (scenario cases, [long] included): automation 192k peak +1.24 dB; default 88k / 96k peak -0.54 / -0.62 dB; evolve-default 88k peak -0.54 dB; evolve-life 48k peak +1.27 dB; seed-7 96k peak / rms +0.50 / +0.54 dB and 192k -2.20 / -1.16 dB; sweep-cloud 176k / 192k band distance 2.13 / 2.21 dB (bar 1.5); sweep-macros 192k peak -0.54 dB (peak and rms bar 0.5). default and sweep-cloud had no rate rows before. (2) Seraphis_Seed_IsDeterministicAndDistinct reads a smallest seed spread of 1.36 (gate 2.0): may the seed table (kSeedValues, dropdown_mappings.h) be picked again? This changes the sound of every preset that stores a Seed. RECOMMENDED: yes to both, the seed table once at the end of each phase and not per task, the gates unchanged. TO RESTORE: git revert --no-commit ed13205d and eb7336cb, committed as fix(seraphis): audit T1.1, ... (fix, new body seeds, bloom tilt by ratio, its test). STILL TO DO THEN, all fixtures, no bar moves: QuietestStealWithAmnesty clause 3 (level at velocity 4 is 0.0401 against 0.0316: lower velocity); ParamFlowReachesEngine SC-027 (a ladder rung between L0 and L1 below the direction ceiling); CloudFrame_FocusVoiceFollowsAllocationSerial (render longer before the release); VoragoEngine_GhostExtensionWiring golden (planned sound change: 12.8 cents lower; new harvest with a PROVENANCE block).",
-  "T1.3": "The fix is finished: after a seed change under a held chord the largest step is 0.93 times the signal's own (limit 2). For that the reverb's breath must run on as well as the oscillators (with the cloud half alone the ratio is 2.41), and then one block-rate row no baseline lists appears: scenario automation, 192k vs 44.1k, peak +0.87 dB (bar 0.5); its band distance, centroid and rms at 192k are listed already. Every variant that keeps the breath running reads 0.66 to 1.05 dB, so no repair removes the row. QUESTION: may this row be listed (question 1 of T1.1)? RECOMMENDED: yes. TO RESTORE: git revert --no-commit e37b0bad and 4df51096, committed as fix(seraphis): audit T1.3, ...",
-  "T1.11": "The fix is finished and meets the ruling (pitch movement of the tail 9.7 cents at most, no pop, no buzz). It changes the 44.1 kHz render of every patch with Breath. Without T1.1 it opens 8 block-rate rows no baseline lists (aether 88k / 176k peak, automation 48k band distance and 192k peak, effects-cycle 176k rms, evolve-life 48k peak and 192k centroid, sweep-macros 48k band distance) and lets 24 go, and the seed spread falls below its gate: questions 1 and 2 of T1.1. QUESTION 3, only with T1.1 in as well: Motion/Wander Lamp and Pads/Cathedral Moss come within 0.0137 in the distinctness test (floor 0.02); may one of them be authored again a little? RECOMMENDED: yes to all three, the presets once at the end of the phase. TO RESTORE: git revert --no-commit ec5a78d1 (the stub field pitchStableBreath) 362d5083 2ddfb8fd, in this order; only CHANGELOG.md and the generated symbols.json conflict; committed as fix(seraphis): audit T1.11, ...; where T1.3 is back first, its option keepModulatorsOnLiveSeed already holds the setSeed part. STILL TO DO THEN, fixtures, no bar moves: Seraphis_SampleRateChange_RePushesEverySurface (read the line lengths after the 300 ms glide of Size) and ParameterAutomation_IsClickFree_PositiveControls (ID 1215 is slewed now: choose another subject by measurement).",
-  "T1.17": "The fix is finished and meets its brief: the three tests passed with it (Vast, Event Horizon and Signal Lost hold their tail, Freeze and bloom come back after a recovery). But these three presets now have the reverb and the delay they never had, and those sound different at other sample rates (BR-099: effect stages sized in samples). That opens 10 block-rate rows no baseline lists, all in the [long] preset cases, against 44.1 kHz (band distance bar 1.5 dB, peak and rms bar 0.5 dB): Vast 96k / 192k band distance 2.47 / 4.59 dB and 192k rms +0.80 dB; Event Horizon 48k / 96k / 192k band distance 2.38 / 1.95 / 2.71 dB and 96k / 192k peak -0.85 / -0.59 dB; Signal Lost 48k / 96k band distance 2.50 / 2.75 dB (its 192k row is listed already). Measured with throwaway switches: the waiting does not cause them. With no Freeze at all the three presets open 11 rows, with Freeze latched at a fixed 1 s or 2.5 s, as by hand, 7 and 6, with 1 s or 3 s of fed time instead of 2 s, 7 and 8. So no change inside this task removes them; the reverb and the spectral delay (spectral_delay.h, off limits in this batch) would have to change. QUESTION: may these 10 rows be listed in plugins/seraphis/tests/block_rate_baseline.txt (question 1 of T1.1)? RECOMMENDED: yes; without them the three presets keep playing without their main effect at every rate. TO RESTORE: git revert --no-commit fa02e126 0744ab94 b37557d5 (applies without a conflict; fix, its two test fixtures, its changelog lines), committed as fix(seraphis): audit T1.17, ...; then list the rows and remove the line Vast 96k centroid_pct, which passes with the fix. Measure the rows again when T1.1 or T1.11 is back first: both change these presets."
- },
+ "blocked": {},
  "batches": [
   {
    "n": 1,
@@ -312,6 +307,217 @@
      "dsp_effects_tests": "green at a554e2ab in /tmp/seraphis-fix/gate-r2.log; later commits change only no code files"
     }
    }
+  },
+  {
+   "n": 2,
+   "tasks": [
+    "T1.1",
+    "T1.3",
+    "T1.11",
+    "T1.17",
+    "T1.19"
+   ],
+   "base": "b0350414ea025f32f235d6936303c90896de75e7",
+   "cases": [
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-015"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_InharmonicityKeepsTheFundamentalInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )\nwith expansion:\n  25.58652348055367298 < 0.10000000000000001\nwith message:\n  B = 0.03: partial 1 at 446.551 Hz, 25.5865 cents from the played 440 Hz;\n  partial 10 / partial 1 is -0.000113156 cents from the law\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "0b3a9380aa3e24328ec4b49a5ccd1d6491ff8b16"
+     }
+    },
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-024"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_TargetStretchFollowsPartialRatio",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:\n  68.70528183049145809 < 0.5\nwith message:\n  Organ rank 0, ratio 0.5: 101.489 Hz, the law says 97.5401 Hz (68.7053 cents)\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "3f8da3c8e1e937e882bf547ca1194a46b8dbf174"
+     }
+    },
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-044"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "SeraphisEngine_PlayedNoteIsInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5111: FAILED:\n  CHECK( std::abs(defaultCents) <= kToleranceCents )\nwith expansion:\n  29.40149759866789836 <= 5.0\nwith message:\n  default engine, note 45 (110 Hz): 29.4015 cents from the written pitch\n\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5132: FAILED:\n  CHECK( cents <= allowedCents + kToleranceCents )\nwith expansion:",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "05ca99fbbd94f3c9ef87fcb27a522523c98392d5"
+     }
+    },
+    {
+     "task": "T1.3",
+     "findings": [
+      "SER-F201"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.06357839703559875 < 0.02522140741348267\nwith message:\n  left: largest second difference in the 50 ms after the load 0.0635784, around\n  it 0.0126107, ratio 5.04162\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "e1f41d5753f275dd086472082b916ba3dcba87d7"
+     }
+    },
+    {
+     "task": "T1.3",
+     "findings": [
+      "SER-F201"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_SeedChangeKeepsTheSoundingPhases",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5462: FAILED:\n  CHECK( moved == std::size_t{0} )\nwith expansion:\n  64 == 0\nwith message:\n  64 of 64 oscillators jumped in the seed change, the worst by 2.24189\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 5 | 4 passed | 1 failed",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "d901e48ef379cdd1106ea8da552396e67c51ee84"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-001"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "AetherReverb_SizeBreath_KeepsTailInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4648: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  442.14966320948036582 <= 30.0\nwith message:\n  breath depth 0.2: the tail of the burst at 2 s is -442.15 cents from 440 Hz\n  one second later\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4648: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "d92ca90c317abba0662de8c53135412c810f0cc8"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-001"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_ReverbTail_StaysInTuneWhileItBreathes",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:148: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  443.43122657522718555 <= 30.0\nwith message:\n  the tail of the burst at 2 s is -443.431 cents from 440 Hz one second later\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "d66dc8452571c192aad88cf3b9216de6ad70ab8c"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-F203"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_PresetLoad_ReverbTailDoesNotPop",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.02530838549137115 < 0.00876715034246445\nwith messages:\n  the load changes: another Seed\n  left: largest second difference in the 50 ms after the load 0.0253084, around\n  it 0.00438358, ratio 5.77346\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:547: FAILED:",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "8a7addd989e5ecc051264e7b9d439d5864363dfc"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-103"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "AetherReverb_SizeBreath_KeepsTheMeanSize",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4697: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  137.96440724300697411 <= 0.5\nwith message:\n  breath depth 0.2: mean line length 174.536 samples against 161.167 without\n  breath (137.964 cents)\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4697: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "d95f8e8e497823c469e6f5f765019c81e7881f2c"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-005"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_ReverbTail_HasNoControlRateStaircase",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:115: FAILED:\n  CHECK( meanDb < kLimitDb )\nwith expansion:\n  -37.91855535145226241 < -50.0\nwith message:\n  energy more than 250 Hz away from the 440 Hz tone: mean -37.9186 dB, worst -\n  30.937 dB over 17 windows\n\n===============================================================================\ntest cases:  1 |  0 passed | 1 failed",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "be2a65f0df4632de0a52c931914760f8f093248f"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-028"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_StoredAetherFreezeHoldsTheFirstNote",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5864: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  Vast: -240 dBFS 12 to 14 s after the release, -240 dBFS 16 to 18 s after it\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5864: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "1cf3e245e869f14555fbab25950c29e3291bd760"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-037"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_StoredSpectralFreezeCapturesTheFirstSound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5910: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  default patch, mix 0.4: isolated return -240 dBFS 3 to 5 s after the release,\n  -240 dBFS one second earlier\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5910: FAILED:\n  CHECK( held > kStoredFreezeFloor )",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "99df8c8701c8279a3f994331aaaf97ee5ff945aa"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-096"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_NonFiniteRecoveryKeepsAetherFreeze",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5970: FAILED:\n  CHECK( reverb.isFrozen() )\nwith expansion:\n  false\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5971: FAILED:\n  CHECK( reverb.getActiveBloomResonatorCount() > std::size_t{0} )\nwith expansion:\n  0 > 0\n",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "ba12c38f24f263a6e6410d1a652defed66b83547"
+     }
+    },
+    {
+     "task": "T1.19",
+     "findings": [
+      "SER-035"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "SpectralDelay freeze holds the pitch of the captured sound",
+     "passes_before": "fixed by 231fd718 (ruinae-fix, merged here): held within 2.7 cents, next peak at or below -42 dB, level within 0.01 dB at all three rates; with the header before that commit the same case fails (440 Hz held at 430.8 Hz, 220 Hz at 258.5 + 172.3 Hz at 44.1 kHz)",
+     "red": {
+      "result": "passed",
+      "evidence": "Filters: \"SpectralDelay freeze holds the pitch of the captured sound\"\nRandomness seeded to: 2569827153\n===============================================================================\nAll tests passed (48 assertions in 1 test case)",
+      "head": "b0350414ea025f32f235d6936303c90896de75e7",
+      "body": "3e5b2dc39ab6da0bd90755b175d0e61917f6734b"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }

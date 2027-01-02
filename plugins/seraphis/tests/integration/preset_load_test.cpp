@@ -562,7 +562,7 @@ struct LoadUnderSound {
 
 // T1.3, SER-F201: the same preset with another Seed, over a held chord. Setting
 // the seed of a sounding cloud redrew the phases of all 64 partials at once.
-TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_load][.][parked]") {
+TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_load]") {
     constexpr std::size_t kSeedIndexOffset = 36;  // [version] 4 + [global] 12 + [macro] 20
     std::vector<std::uint8_t> comp = factoryComp("Drones", "Deep Well");
     std::uint32_t seedIndex = 0;
@@ -594,7 +594,7 @@ TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_l
 // 300 ms and sweeps the tail (second difference 0.084 for the Size word alone,
 // breath untouched). Today the breath holds the lines at their cap for the 50 ms
 // read here and so hides the sweep; without the breath in Size it shows at once.
-TEST_CASE("Seraphis_PresetLoad_ReverbTailDoesNotPop", "[preset_load][.][parked]") {
+TEST_CASE("Seraphis_PresetLoad_ReverbTailDoesNotPop", "[preset_load]") {
     constexpr std::size_t kSeedIndexOffset = 36;       // [version] 4 + [global] 12 + [macro] 20
     constexpr std::size_t kSizeBreathDepthOffset = 2516;  // the 15th float of [aether] at 2460
 

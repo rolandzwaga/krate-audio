@@ -29,7 +29,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <iterator>
 #include <numeric>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -4626,6 +4628,78 @@ TEST_CASE("SpectralDelay freeze holds the pitch when its state is cleared with F
                                                 std::pair<std::size_t, std::size_t>{4096, 1024}}) {
                 check(before, after, hz, [after](SpectralDelay& d) { d.setFFTSize(after); });
             }
+        }
+    }
+}
+
+// =============================================================================
+// Seraphis audit T1.19, SER-035: Freeze holds pitch, purity and level of the tone
+// =============================================================================
+// The cases above ask for 90 % of the energy near the tone at 44.1 kHz. This one asks
+// what a player hears, at three rates: the pitch within 5 cents, no second tone above
+// -30 dB, and the level the tone had before Freeze.
+TEST_CASE("SpectralDelay freeze holds the pitch of the captured sound",
+          "[effects][spectral-delay][freeze]") {
+    constexpr std::size_t kBlock = 512;
+    for (const double rate : {44100.0, 48000.0, 96000.0}) {
+        const auto second = static_cast<std::size_t>(rate);
+        const auto ctx = makeTestContext(rate);
+        for (const double hz : {110.0, 220.0, 261.63, 440.0}) {
+            SpectralDelay delay;
+            delay.prepare(rate, kBlock);
+            delay.setBaseDelayMs(0.0f);
+            delay.setSpreadMs(0.0f);
+            delay.setFeedback(0.0f);
+            delay.setDiffusion(0.0f);
+            delay.setStereoWidth(0.0f);
+            delay.setDryWetMix(1.0f);
+            delay.snapParameters();
+
+            // 1 s of tone, then Freeze; 0.2 s later the tone stops. Not at the same sample: Freeze takes
+            // the next whole frame, and at 44.1 kHz 444 of its 1024 samples would be the silence.
+            std::vector<float> left(5 * second, 0.0f);
+            const double step = 2.0 * 3.14159265358979323846 * hz / rate;
+            for (std::size_t i = 0; i < second + second / 5; ++i) {
+                left[i] = static_cast<float>(0.5 * std::sin(step * static_cast<double>(i)));
+            }
+            std::vector<float> right = left;
+            for (std::size_t pos = 0; pos < left.size();) {
+                if (pos == second) delay.setFreezeEnabled(true);
+                const std::size_t stop = pos < second ? second : left.size();
+                const std::size_t n = std::min(kBlock, stop - pos);
+                delay.process(left.data() + pos, right.data() + pos, n, ctx);
+                pos += n;
+            }
+
+            const float liveRms = calculateRMS(left.data() + second / 2, second / 2);
+            const float heldRms = calculateRMS(left.data() + 3 * second, second);
+            REQUIRE(liveRms > 0.2f);
+            const double levelDb = 20.0 * std::log10(static_cast<double>(heldRms) / static_cast<double>(liveRms) + 1e-12);
+
+            // Seconds 2 to 3 after the freeze. The largest power of two in them: 0.68 to 0.74 s,
+            // a grid of 1.5 Hz at most and a main lobe of 4 bins either side.
+            const std::size_t points = rate > 90000.0 ? 65536 : 32768;
+            const auto spectrum =
+                TestUtils::toneSpectrumOfEnd(std::span<const float>(left.data(), 4 * second), rate, points);
+            const double cents = 1200.0 * std::log2(spectrum.strongestHz() / hz);
+            const auto top = static_cast<std::size_t>(
+                std::distance(spectrum.power.begin(), std::max_element(spectrum.power.begin(), spectrum.power.end())));
+            double otherPower = 0.0;
+            double otherHz = 0.0;
+            for (std::size_t k = 0; k < spectrum.power.size(); ++k) {
+                const std::size_t away = k > top ? k - top : top - k;
+                if (away > 4 && spectrum.power[k] > otherPower) {
+                    otherPower = spectrum.power[k];
+                    otherHz = static_cast<double>(k) * spectrum.binHz;
+                }
+            }
+            const double otherDb = 10.0 * std::log10(otherPower / spectrum.power[top] + 1e-30);
+            INFO(rate << " Hz, tone " << hz << " Hz: held at " << spectrum.strongestHz() << " Hz (" << cents
+                      << " cents), next peak " << otherDb << " dB at " << otherHz << " Hz, level " << levelDb
+                      << " dB against the tone before Freeze");
+            CHECK(std::abs(cents) <= 5.0);
+            CHECK(otherDb <= -30.0);
+            CHECK(std::abs(levelDb) <= 1.5);
         }
     }
 }

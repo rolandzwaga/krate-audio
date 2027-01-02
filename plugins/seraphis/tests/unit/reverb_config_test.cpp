@@ -81,7 +81,7 @@ constexpr double kBinHz = kRate / static_cast<double>(kFftSize);
 
 // SER-005: without the per-sample glide every moving delay line jumps once per 64 samples, a 750 Hz staircase that
 // puts inharmonic buzz around each partial. Everything but the mix is at its default.
-TEST_CASE("Seraphis_ReverbTail_HasNoControlRateStaircase", "[seraphis][aether][.][parked]") {
+TEST_CASE("Seraphis_ReverbTail_HasNoControlRateStaircase", "[seraphis][aether]") {
     constexpr double kSeconds = 30.0;
     constexpr double kAwayHz = 250.0;
     constexpr double kLimitDb = -50.0;
@@ -118,7 +118,7 @@ TEST_CASE("Seraphis_ReverbTail_HasNoControlRateStaircase", "[seraphis][aether][.
 // SER-001 in the plugin's own configuration, at the shipped Size Breath: a burst still rings at its own pitch one
 // second later, wherever in the 20 s breath it falls. (The DSP case AetherReverb_SizeBreath_KeepsTailInTune switches
 // the option on by hand; this one fails when Seraphis does not.)
-TEST_CASE("Seraphis_ReverbTail_StaysInTuneWhileItBreathes", "[seraphis][aether][.][parked]") {
+TEST_CASE("Seraphis_ReverbTail_StaysInTuneWhileItBreathes", "[seraphis][aether]") {
     constexpr int kBursts = 10;
     constexpr double kLimitCents = 30.0;
     constexpr double kReadSeconds = 0.2;

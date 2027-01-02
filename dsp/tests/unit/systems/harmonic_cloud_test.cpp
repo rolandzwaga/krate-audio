@@ -5308,7 +5308,7 @@ namespace {
 }  // namespace
 
 // SER-015: today partial 1 is 25.6, 66.6 and 82.5 cents sharp at these B.
-TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune", "[.][parked]") {
+TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune") {
     constexpr double kFundamentalHz = 440.0;
     for (const double b : {0.03, 0.08, 0.1}) {
         HarmonicCloud cloud;
@@ -5342,7 +5342,7 @@ TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune", "[.][parked]")
 // 1, 8.13, 12.3 ..., so today the 8' rank of the Organ (ratio 1, its loudest
 // partial) sounds 122 cents above the played note, and Shimmer's second partial,
 // three octaves up, is tilted as if it were one octave up.
-TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio", "[.][parked]") {
+TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio") {
     constexpr double kFundamentalHz = 200.0;
     std::array<float, 64> left{};
     std::array<float, 64> right{};
@@ -5420,7 +5420,7 @@ TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio", "[.][parked]") {
 // A preset load sets the seed of all sixteen voices. Overwriting the oscillator
 // state of a partial that sounds is a full-band step: the click of every preset
 // change over a held chord.
-TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases", "[.][parked]") {
+TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases") {
     constexpr std::uint32_t kSeedA = 0x5E15D0A9u;
     constexpr std::uint32_t kSeedB = 0x1234ABCDu;
     constexpr std::size_t kBlock = 512;
