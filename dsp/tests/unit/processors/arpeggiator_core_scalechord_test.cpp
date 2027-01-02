@@ -795,10 +795,10 @@ TEST_CASE("Arp Chord Lane: Voicing mode transforms chord spread",
         }
     }
     REQUIRE(firstStepNotes.size() == 4);
-    // Chromatic 7th: {60, 64, 67, 70}, Drop-2: second-from-top (67) drops -> 55
-    CHECK(firstStepNotes[0] == 60);
-    CHECK(firstStepNotes[1] == 64);
-    CHECK(firstStepNotes[2] == 55);  // G dropped an octave
+    // Chromatic 7th: {60, 64, 67, 70}, Drop-2: second-from-top (67) drops -> 55; sent from low to high (GRA-035)
+    CHECK(firstStepNotes[0] == 55);  // G dropped an octave
+    CHECK(firstStepNotes[1] == 60);
+    CHECK(firstStepNotes[2] == 64);
     CHECK(firstStepNotes[3] == 70);
 }
 

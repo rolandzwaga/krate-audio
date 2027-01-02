@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A released key plays no more ratchet hits of the arpeggiator** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent arpeggiator step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 - **The arpeggiator's scale quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
+- **The arpeggiator's Chord lane plays each note of a chord once** — Chord notes that ended on one pitch at the top of the keyboard were all sent, each starting a voice. An inversion or a voicing now leaves a note that would pass the highest MIDI note in its octave.
+- **Drop-2 and Spread move the right voice of an inverted 9th chord** — On the arpeggiator's Chord lane, Drop-2 took the top or a middle voice down, and the chord got the wrong bass note.
 
 ## [1.3.2] - 2026-12-28
 

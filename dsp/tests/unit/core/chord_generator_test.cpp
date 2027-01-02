@@ -255,16 +255,16 @@ TEST_CASE("ChordGenerator: Inversion clamped for small chords",
     CHECK(chord.notes[2] == 76);
 }
 
-TEST_CASE("ChordGenerator: Inversion clamps notes at 127", "[chord-generator]") {
+TEST_CASE("ChordGenerator: Inversion leaves a note that would pass 127 in its octave", "[chord-generator]") {
     ChordResult chord;
     chord.notes = {120, 124, 127, 0, 0};
     chord.count = 3;
 
-    // 1st inversion: 120 + 12 = 127 (clamped)
+    // 1st inversion: 120 + 12 would pass 127, so the chord stays as it is (GRA-041)
     applyInversion(chord, InversionType::First);
-    CHECK(chord.notes[0] == 124);
-    CHECK(chord.notes[1] == 127);
-    CHECK(chord.notes[2] == 127);  // clamped
+    CHECK(chord.notes[0] == 120);
+    CHECK(chord.notes[1] == 124);
+    CHECK(chord.notes[2] == 127);
 }
 
 TEST_CASE("ChordGenerator: Inversion on single note is no-op",

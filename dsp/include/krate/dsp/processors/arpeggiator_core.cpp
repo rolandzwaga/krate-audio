@@ -975,8 +975,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // arp-chord-lane: Chord expansion
             // =================================================================
             // Expand single-note result to chord BEFORE pitch offset.
-            // Skipped when ArpMode is Chord (already playing all held notes).
+            // Skipped when ArpMode is Chord (already playing all held notes), which Sequencer mode ignores (GRA-037).
             // Skipped when chord type is None (default single-note behavior).
+            // Skipped on a pinned step, which plays the pin note alone (GRA-029).
             auto chordType = static_cast<ChordType>(
                 std::clamp(static_cast<int>(chordTypeVal), 0,
                            static_cast<int>(ChordType::kCount) - 1));
@@ -985,7 +986,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                            static_cast<int>(InversionType::kCount) - 1));
 
             if (chordType != ChordType::None &&
-                arpMode_ != ArpMode::Chord &&
+                (seqMode || arpMode_ != ArpMode::Chord) &&
+                !isPinnedStep &&
                 result.count == 1) {
                 // Generate chord from the single base note
                 ChordResult chord = generateChordNotes(
@@ -993,6 +995,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 applyInversion(chord, invType);
                 applyVoicing(chord, voicingMode_,
                     static_cast<uint32_t>(sampleCounter_ ^ swingStepCounter_));
+                // The strum runs by index, so from low to high: a voicing moves notes past each other (GRA-035)
+                std::sort(chord.notes.begin(),
+                          chord.notes.begin() + static_cast<std::ptrdiff_t>(std::min(chord.count, chord.notes.size())));
 
                 // Expand result to contain all chord notes
                 // Use same velocity for all chord tones
@@ -1127,6 +1132,26 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                     return;
                 }
+            }
+
+            // The range and the 0..127 clamps can put several notes on one pitch: strike it once, as loud as the
+            // loudest of them (GRA-041)
+            if (result.count > 1) {
+                size_t kept = 0;
+                for (size_t i = 0; i < result.count; ++i) {
+                    size_t same = 0;
+                    while (same < kept && result.notes[same] != result.notes[i]) ++same;
+                    if (same == kept) {
+                        result.notes[kept] = result.notes[i];
+                        result.velocities[kept] = result.velocities[i];
+                        preAccentVelocities[kept] = preAccentVelocities[i];
+                        ++kept;
+                    } else {
+                        result.velocities[same] = std::max(result.velocities[same], result.velocities[i]);
+                        preAccentVelocities[same] = std::max(preAccentVelocities[same], preAccentVelocities[i]);
+                    }
+                }
+                result.count = kept;
             }
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)

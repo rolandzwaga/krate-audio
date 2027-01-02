@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
 - **Gravity mode plays every held note** — It repeated the lowest key for ever. It now moves to the nearest held note that has not played yet, until all have played, and starts again from there. The presets Key-Locked Wander, Fading Canon, Full Kitchen Sink and Cascading Harp use it and play more notes.
 - **The echoes of the MIDI Delay presets have their intended length** — Dotted Echo, Fading Canon, Fifth Cascade, Scatter Delay and Octave Rain stored a wrong gate scale, so their echoes shrank with every repeat, down to clicks of a few milliseconds. Their unused delay steps start at 100 % gate scale when you turn them on.
+- **The CHORD lane plays the chord you set** — A pinned step plays only its pin note, not a chord on it. Drop-2 and Spread move the right voice of an inverted 9th chord. Strum runs from low to high, or from high to low, with Drop-2, Spread and Random too; it jumped up and down. In Source Sequencer the lane also plays when Mode was left on Chord.
+- **A chord strikes each note once** — Chord notes that Note Range or the top of the keyboard put on one pitch were all sent, up to four times in a step. The pitch now plays once, at the highest velocity among them, and an inversion or a voicing leaves a note that would pass the highest MIDI note in its octave.
 
 ## [1.12.2] - 2026-12-28
 
