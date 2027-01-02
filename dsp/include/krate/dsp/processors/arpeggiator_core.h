@@ -123,6 +123,7 @@ struct ArpEvent {
     int32_t sampleOffset{0};  ///< Sample position within block [0, blockSize-1]
     bool legato{false};       ///< When true: suppress envelope retrigger, apply portamento
     uint8_t delayStep{0};     ///< NoteOn: the MIDI Delay lane step the note was generated on (its echo settings)
+    int32_t gateSamples{0};   ///< NoteOn: the scheduled length; a Tie, a Slide or a key release can move the real end
 };
 
 // =============================================================================
