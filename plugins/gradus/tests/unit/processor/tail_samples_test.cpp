@@ -2,8 +2,8 @@
 // Gradus - the tail the processor reports (block-rate audit BR-136, T6.12)
 // ==============================================================================
 // getTailSamples() reports, through the shared tailSamplesFromSeconds (shared-design 2.6):
-// - kInfiniteTail while Latch is Hold or Add (the arp plays on after the keys are released) or the Source is Sequencer
-//   (it plays from the transport with no key);
+// - kInfiniteTail while Latch is Hold or Add, or the sustain pedal holds a released key (the arp plays on after the keys
+//   are released), or the Source is Sequencer (it plays from the transport with no key);
 // - otherwise the audition voice's 30 ms release plus the longest MIDI-echo chain: over every active delay step with
 //   repeats, d = the step's delay (Free: clamp(ms, 10, 2000); Synced: the note value at the last call's tempo),
 //   n = clamp(repeats, 0, 16), g = clamp(gate scaling, 0.1, 2), at most 2 after n repeats: the last echo of a note of
@@ -193,6 +193,25 @@ TEST_CASE("Gradus_TailSamples", "[gradus][processor][tail][BR-136]")
         changes.add(Gradus::kArpSourceModeId, 1.0);
         h.apply(changes);
         CHECK(h.proc->getTailSamples() == kInfiniteTail);
+    }
+
+    SECTION("(f) the sustain pedal holds a released key: infinite until it goes up")
+    {
+        TailHarness h(rate);
+        Krate::Test::ParameterChanges down;
+        down.add(Gradus::kMidiSustainId, 1.0);
+        h.inEvents.addNoteOn(60, 1.0f);
+        h.process(&down);
+        h.inEvents.clear();
+        CHECK(h.proc->getTailSamples() == h.expected(kAuditionReleaseSeconds));  // the key itself is down
+        h.inEvents.addNoteOff(60);
+        h.process(nullptr);
+        h.inEvents.clear();
+        CHECK(h.proc->getTailSamples() == kInfiniteTail);
+        Krate::Test::ParameterChanges up;
+        up.add(Gradus::kMidiSustainId, 0.0);
+        h.process(&up);
+        CHECK(h.proc->getTailSamples() == h.expected(kAuditionReleaseSeconds));
     }
 }
 
