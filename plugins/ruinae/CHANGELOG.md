@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ratchet hits of the arpeggiator keep the velocity of every chord note** — With a chord on the Chord lane, every hit after the first played all notes but the lowest at velocity 1.
 - **A released key plays no more ratchet hits of the arpeggiator** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent arpeggiator step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
+- **The arpeggiator's scale quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
 
 ## [1.3.2] - 2026-12-28
 
