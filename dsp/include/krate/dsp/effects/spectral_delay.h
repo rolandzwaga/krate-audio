@@ -359,6 +359,7 @@ public:
 
         // Reset freeze state
         wasFrozen_ = false;
+        havePreviousInput_ = false;
         freezeCrossfade_ = 0.0f;
 
         // Re-seed, then re-draw the stereo phase state (random walk values), so a
@@ -821,6 +822,7 @@ private:
                                   &previousInputL_, &previousInputR_}) {
             s->setActiveSize(fftSize_);
         }
+        havePreviousInput_ = false;  // cleared with the spectra above
 
         // The per-bin delay ring works at spectral frame rate (sampleRate / hopSize):
         // one row per frame, the active bins' complex values side by side.
@@ -1395,8 +1397,10 @@ private:
             }
         }
 
-        // Handle freeze transition
-        const bool freezing = freezeEnabled_;
+        // Handle freeze transition. The first frame after the spectra were cleared (reset,
+        // prepare, FFT size switch) cannot be frozen: without a frame before it nothing says
+        // how far its partials turn per hop. With Freeze on, the second one is.
+        const bool freezing = freezeEnabled_ && havePreviousInput_;
         if (freezing && !wasFrozen_) {
             // Just entered freeze: capture current spectrum, and the phase each bin turned
             // by in the last hop: its frequency times the hop, up to whole turns, which
@@ -1430,6 +1434,7 @@ private:
         // Kept as complex values: only the frame that enters freeze needs its phases
         std::copy_n(std::as_const(inputL).data(), numBins, previousInputL_.data());
         std::copy_n(std::as_const(inputR).data(), numBins, previousInputR_.data());
+        havePreviousInput_ = true;
         wasFrozen_ = freezing;
 
         // Update freeze crossfade
@@ -1713,6 +1718,7 @@ private:
 
     // Freeze State
     bool wasFrozen_ = false;
+    bool havePreviousInput_ = false;  ///< previousInputL_ / R_ hold a frame
     float freezeCrossfade_ = 0.0f;
     static constexpr float kFreezeCrossfadeTimeMs = 75.0f;  // 50-100ms per spec
     float freezeCrossfadeIncrement_ = 0.0f;
