@@ -318,9 +318,7 @@ TEST_CASE("HarmonicCloud_PartialFrequencyAccuracyWithin0p1Cent") {
 // =============================================================================
 // SC-002 — inharmonicity follows the piano/bell law (FR-051, FR-052, FR-083)
 // =============================================================================
-// f_n = f0 * n * sqrt((1 + B*n^2) / (1 + B)): the law divided by its value at
-// partial 1, which plays the written note (ruling 2027-01-01, Seraphis audit
-// SER-015). Measured partial-by-partial with the same
+// f_n = f0 * n * sqrt(1 + B*n^2). Measured partial-by-partial with the same
 // estimator, and only for partials whose EXPECTED frequency stays below
 // 0.8*Nyquist (asserted, same reason as SC-001). The 1-cent bound is three
 // orders of magnitude above the estimator resolution proved above.
@@ -344,8 +342,7 @@ TEST_CASE("HarmonicCloud_InharmonicityFollowsPianoLaw") {
         for (const int n : kPartialNumbers) {
             const double nd = static_cast<double>(n);
             const double fExpected =
-                kFundamentalHz * nd
-                * std::sqrt((1.0 + inharmonicity * nd * nd) / (1.0 + inharmonicity));
+                kFundamentalHz * nd * std::sqrt(1.0 + inharmonicity * nd * nd);
             if (fExpected >= 0.8 * kNyquist) {
                 continue;  // FR-015 fades it out — nothing left to estimate
             }
@@ -393,7 +390,7 @@ TEST_CASE("HarmonicCloud_InharmonicityFollowsPianoLaw") {
 // = 0.1, so g = 0 is exactly the integer grid and ratio_g(1) = 1 for every g.
 // FR-083 fixes the composition order: gravity warps the grid FIRST, then the
 // FR-051 inharmonicity stretch multiplies it —
-//   f_n = f0 * n^(1 + g*0.1) * sqrt((1 + B*n^2) / (1 + B)).
+//   f_n = f0 * n^(1 + g*0.1) * sqrt(1 + B*n^2).
 //
 // @par Why this case carries a signal-PRESENCE guard as well as the estimator
 // The T002 estimator is a two-stage heterodyne phase-slope measurement: stage 1
@@ -505,8 +502,7 @@ TEST_CASE("HarmonicCloud_GravityMapsMonotonically") {
         const double exponent =
             1.0 + gravity * static_cast<double>(HarmonicCloud::kGravityExponentRange);
         const double ratioG = std::pow(nd, exponent);                   // FR-081
-        const double stretch =                                          // FR-051, 1 at n = 1
-            std::sqrt((1.0 + inharmonicity * nd * nd) / (1.0 + inharmonicity));
+        const double stretch = std::sqrt(1.0 + inharmonicity * nd * nd);  // FR-051
         const double expectedHz = kFundamentalHz * ratioG * stretch;    // FR-083, THIS order
 
         INFO("g = " << gravity << ", B = " << inharmonicity << ", n = " << n << ", law predicts "
@@ -652,8 +648,8 @@ TEST_CASE("HarmonicCloud_GravityMapsMonotonically") {
 
     // ---- Part 4 (composition order). THIS is what pins FR-083; without it the
     // order is documented, not measured. Applying the stretch before the warp —
-    // f0 * (n*sqrt((1+B*n^2)/(1+B)))^(1+g*0.1) — puts partial 16 at 9576 Hz instead
-    // of 8419 Hz, which fails the presence guard long before the 1-cent bound.
+    // f0 * (n*sqrt(1+B*n^2))^(1+g*0.1) — puts partial 16 at 9838 Hz instead of
+    // 8627 Hz, which fails the presence guard long before the 1-cent bound.
     constexpr double kCompositionInharmonicity = 0.05;
     constexpr std::array<int, 5> kCompositionPartials{1, 2, 4, 8, 16};
     for (const double gravity : {-1.0, 1.0}) {

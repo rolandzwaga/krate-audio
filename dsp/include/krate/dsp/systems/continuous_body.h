@@ -391,15 +391,8 @@ public:
     /// resonance 0.7 / damping 0.25 / keyTracking 1.0 / drive 1.0 / mix 1.0 /
     /// cloudMix 0.25, AGC on:
     ///
-    ///     Glass       x10.7      Strings  x3.1      Metal Plate x53.0
-    ///     Chamber     x42.6      Ice      x17.4
-    ///
-    /// RE-MEASURED 2027-01-02 by the same procedure (Seraphis audit T1.1). Until
-    /// then the cloud played its first partial 25.6 cents above the body's first
-    /// mode, and the table read x78.8 / x20.6 / x382.2 / x89.1 / x69.9. The written
-    /// note now lands on the mode and couples up to 17 dB better. With the old
-    /// seeds a cold C4 on Glass peaked at 0.586 in its third second against 0.100
-    /// settled; with these it peaks at 0.145.
+    ///     Glass       x78.8      Strings  x20.6     Metal Plate x382.2
+    ///     Chamber     x89.1      Ice      x69.9
     ///
     /// **A FIRST DRAFT OF THIS TABLE WAS WRONG AND IS RECORDED SO THE MISTAKE IS
     /// NOT REPEATED.** It was back-computed from FR-033a's own deficit table
@@ -420,7 +413,7 @@ public:
     /// SC-007a's 16-partial harmonic excitation needs x3.1 to x51.1 rather than
     /// these values and still lands within 2.4 dB of `kTargetPeak`.
     static constexpr std::array<float, 5> kExcitationCompSeed = {
-        {10.7f, 3.1f, 53.0f, 42.6f, 17.4f}};
+        {78.8f, 20.6f, 382.2f, 89.1f, 69.9f}};
     static_assert(kExcitationCompSeed.size() == 5,
                   "one seed per BodyMaterial, in enum order");
     /// `log2(kMaxExcitationComp)`, spelled out because `std::log2` is not

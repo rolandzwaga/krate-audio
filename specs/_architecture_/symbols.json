@@ -769,7 +769,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 2099
+      "line": 2092
     },
     {
       "name": "DeferredArpEvent",
@@ -865,7 +865,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1162
+      "line": 1161
     },
     {
       "name": "DroneHead",
@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::HarmonicCloud",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/harmonic_cloud.h",
-      "line": 1158
+      "line": 1157
     },
     {
       "name": "LangevinValues",
@@ -1889,7 +1889,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 733
+      "line": 726
     },
     {
       "name": "MatrixMorph",
@@ -3577,7 +3577,7 @@
       "scope": "Krate::DSP::ContinuousBody",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/continuous_body.h",
-      "line": 2062
+      "line": 2055
     },
     {
       "name": "Slot",

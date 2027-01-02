@@ -471,12 +471,6 @@ TEST_CASE("HarmonicCloud_SpectralTargetIsNeutralWhenIdentity", "[spectral_morph]
                                                            .tiltDb = tiltDb,
                                                            .mutation = mutation,
                                                            .driftCents = driftCents});
-                                // The captures with B = 0.05 took f0 as the string
-                                // without stiffness: partial 1 sounded at
-                                // f0 * sqrt(1 + B). Since SER-015 partial 1 is f0, so
-                                // playing that frequency asks for the captured sound.
-                                cloud.setFundamentalHz(kF0Hz
-                                                       * std::sqrt(1.0f + inharmonicity));
                                 // The gate itself: no target was ever supplied.
                                 REQUIRE_FALSE(cloud.hasSpectralTarget());
                                 cloud.noteOn();  // never noteOff()

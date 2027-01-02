@@ -2436,9 +2436,9 @@ TEST_CASE("BloomEngine_ThirtyMinuteEvolutionTrajectory", "[bloom_engine][long]")
 // the failure this arithmetic exists to avoid.
 //
 // WHY CLAUSE (b) DOES NOT READ getChildSlotIndex(). FR-023's latched target is
-// parentAmplitude_at_spawn * childGain * depth / tiltGain(log2(childRatio)), and
+// parentAmplitude_at_spawn * childGain * depth / tiltGain(childSlotIndex), and
 // this run leaves consumerTiltDb at its 0 default - where tiltGain() takes its
-// verbatim identity branch and returns EXACTLY 1.0f for EVERY ratio
+// verbatim identity branch and returns EXACTLY 1.0f for EVERY index
 // (bloom_engine.h:1274-1276). The divisor is therefore identically 1 here and
 // the slot index does not enter the expectation. The divisor itself is the
 // subject of SC-017 (BloomEngine_TiltCompensationMatchesIntendedLevel), not of
@@ -2692,8 +2692,8 @@ TEST_CASE("BloomEngine_EightHourAcceleratedSoak", "[bloom_engine][long]") {
                     out.parentIndexOk = false;
                     continue;
                 }
-                // FR-023 / Clarification Q1. tiltGain() is EXACTLY 1 for
-                // every child at consumerTiltDb == 0 (bloom_engine.h:1274-1276),
+                // FR-023 / Clarification Q1. tiltGain(slot) is EXACTLY 1 for
+                // every slot at consumerTiltDb == 0 (bloom_engine.h:1274-1276),
                 // so the divisor does not appear here.
                 const double expectedTarget = static_cast<double>(amplitudes[parent]) *
                                               static_cast<double>(kSoakChildGain) *
