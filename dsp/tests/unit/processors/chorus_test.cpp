@@ -815,8 +815,10 @@ TEST_CASE("Chorus multi-voice delay modulation is continuous", "[processors][cho
     REQUIRE(singleVoiceStep > 0.0f);
 
     for (int voices : {2, 3}) {
-        const float step = maxStepWithVoices(voices);
-        INFO("voices=" << voices << " max step " << step);
+        // The wet sum is scaled by 1/sqrt(voices) (RUI-080); dividing by sqrt(voices) gives the mean of the
+        // voices, the quantity this bar was set for. A jumping tap shows in it as before.
+        const float step = maxStepWithVoices(voices) / std::sqrt(static_cast<float>(voices));
+        INFO("voices=" << voices << " max step of the voices' mean " << step);
         CHECK(step <= 1.5f * singleVoiceStep);
     }
 }
