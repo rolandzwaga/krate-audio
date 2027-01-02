@@ -433,6 +433,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1410: FAILED:\n  CHECK( steps[k] == (k % 2 == 0 ? std::vector<int>{36} : std::vector<int>{60, 64, 67}) )\nwith expansion:\n  { 36, 40, 43 } == { 36 }\nwith message:\n  step 0 (pinned)\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1410: FAILED:\n  CHECK( steps[k] == (k % 2 == 0 ? std::vector<int>{36} : std::vector<int>{60, 64, 67}) )\nwith expansion:",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "078a2ed47cf49d5af01db085e7362acaa6d9feb2"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Arp Chord Lane: a pinned step plays only the pin note\"\nRandomness seeded to: 1677619414\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -447,6 +453,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/core/chord_generator_test.cpp:413: FAILED:\n  CHECK( voiced(InversionType::First) == std::vector<int>{60, 64, 67, 71, 74} )\nwith expansion:\n  { 62, 64, 67, 71, 72 }\n  ==\n  { 60, 64, 67, 71, 74 }\n\n/home/user/krate-audio/dsp/tests/unit/core/chord_generator_test.cpp:414: FAILED:\n  CHECK( voiced(InversionType::Second) == std::vector<int>{62, 67, 71, 72, 76} )\nwith expansion:",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "79e555e0d0881cb8f87366749d683df615062854"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ChordGenerator: Drop-2 on an inverted ninth drops the second-highest voice\"\nRandomness seeded to: 1833613922\n===============================================================================\nAll tests passed (84 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -461,6 +473,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1438: FAILED:\n  CHECK( strummed(VoicingMode::Drop2, 0) == std::vector<int>{52, 60, 67} )\nwith expansion:\n  { 60, 52, 67 } == { 52, 60, 67 }\n\n-------------------------------------------------------------------------------\nArp Chord Lane: Strum Up plays voiced chords from low to high\n  Spread, Up\n-------------------------------------------------------------------------------\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1439",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "302fce109d7867617314b66dc71632522e9f2b91"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Arp Chord Lane: Strum Up plays voiced chords from low to high\"\nRandomness seeded to: 333593949\n===============================================================================\nAll tests passed (16 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -475,6 +493,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/arpeggiator_core_sequencer_test.cpp:752: FAILED:\n  CHECK( firstStep == std::vector<int>{60, 64, 67} )\nwith expansion:\n  { 60 } == { 60, 64, 67 }\nwith message:\n  ArpMode 9\n\n===============================================================================\ntest cases:  1 |  0 passed | 1 failed\nassertions: 12 | 11 passed | 1 failed",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "7e49abefb6a634ff161095030c00cab56bbf2215"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sequencer mode plays the chord lane whatever the arp Mode\"\nRandomness seeded to: 3734198055\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -489,6 +513,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1470: FAILED:\n  CHECK( notes == std::vector<int>{60, 63} )\nwith expansion:\n  { 60, 63, 63 } == { 60, 63 }\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1470: FAILED:\n  CHECK( notes == std::vector<int>{60, 63} )\nwith expansion:\n  { 60, 63, 63 } == { 60, 63 }\n",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "f0ae44c7ab64dc8c6e024dfc00a282bd211bacb9"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Arp Chord Lane: a step never sends the same note twice\"\nRandomness seeded to: 2313509004\n===============================================================================\nAll tests passed (538 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -503,6 +533,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1537: FAILED:\n  CHECK( struck[k] == chord )\nwith expansion:\n  { 60, 64, 67 } == { 60, 64, 67, 70, 74 }\nwith messages:\n  strum direction 0\n  step or ratchet hit 0\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1537: FAILED:\n  CHECK( struck[k] == chord )",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "6444e76ad7d9978bfb7963506f2c39e605807488"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: every strummed chord note sounds inside its step\"\nRandomness seeded to: 2466691108\n===============================================================================\nAll tests passed (1876 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -517,6 +553,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2498: FAILED:\n  CHECK( unevenSteps == 0 )\nwith expansion:\n  107 == 0\nwith messages:\n  step of 6000 samples\n  steps 200, smallest first gap 543 of 1500 samples\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2499: FAILED:\n  CHECK( cutHits == 0 )",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "4ec8155dff0e0110b15c2aad372fb216086f4827"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Humanize moves a ratchet burst as a whole\"\nRandomness seeded to: 1810869122\n===============================================================================\nAll tests passed (10 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -531,6 +573,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2535: FAILED:\n  CHECK( wrongNotes == 0 )\nwith expansion:\n  58 == 0\nwith message:\n  1/64 steps of 750 samples at 240 BPM, 4 keys\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2536: FAILED:\n  CHECK( outsideStep == 0 )\nwith expansion:",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "67e9fd67461ef16c9e712b2ce33783a43dbb59ea"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Humanize keeps the notes in order when the step is shorter than 20 ms\"\nRandomness seeded to: 2407234393\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -545,6 +593,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1609: FAILED:\n  CHECK( std::abs(e.sampleOffset - start - lengthOf(e.note)) <= 2 )\nwith expansion:\n  3000 (0xbb8) <= 2\nwith message:\n  note 48 struck at 0 ends at 6000\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1609: FAILED:\n  CHECK( std::abs(e.sampleOffset - start - lengthOf(e.note)) <= 2 )\nwith expansion:",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "4f6ff610f1f4f1e8f9be48da43b77b9bbe9987ba"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: chord lane keeps a gate above 100 %\"\nRandomness seeded to: 1178633829\n===============================================================================\nAll tests passed (612 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -559,6 +613,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_reconfigure_test.cpp:251: FAILED:\n  CHECK( r.hangs == 0 )\nwith expansion:\n  219 == 0\nwith message:\n  960 stops, the first that leaves a note hanging at sample 6050\n\n-------------------------------------------------------------------------------\nDeferred releases survive resetRetainingPanicNoteOff\n  chords that slide into each other",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "e74677a1dd97c251e4d7196a7e8d6b2ec329f991"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Deferred releases survive resetRetainingPanicNoteOff\"\nRandomness seeded to: 2835734889\n===============================================================================\nAll tests passed (6 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -573,6 +633,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2565: FAILED:\n  CHECK( r.strayNoteOffs == 0 )\nwith expansion:\n  144 == 0\nwith message:\n  keys released at 240 positions: first stray NoteOff with the stop at 50,\n  first hanging note with the stop at -1\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp:2565: FAILED:\n  CHECK( r.strayNoteOffs == 0 )",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "034da86981c4741230b69c232c7fdc872bd5869c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"A note that waits for its strum or humanize delay gets no NoteOff when it is taken back\"\nRandomness seeded to: 201361088\n===============================================================================\nAll tests passed (62 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     },
     {
@@ -587,10 +653,30 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/playhead_step_test.cpp:180: FAILED:\n  CHECK( wrongBlocks[name] == 0 )\nwith expansion:\n  240 == 0\nwith message:\n  pitch lane, step that sounds > step the playhead shows: 0 > 1  1 > 2  2 > 3\n  3 > 0  0 > 1  1 > 2  2 > 3  3 > 0  0 > 1  1 > 2  \n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/playhead_step_test.cpp:180: FAILED:\n  CHECK( wrongBlocks[name] == 0 )",
       "head": "583fa7a0a8a4803d56f99194cccf9db44cd934db",
       "body": "0b945ca99c499dfdaef4ef326e81ec6ac5dc35e1"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"The playhead parameter names the step that sounds\"\nRandomness seeded to: 336209760\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "a1265264f3c977003f3517607168440c7f7f32b9",
+    "done": [
+     "T2.1",
+     "T2.2",
+     "T2.3",
+     "T2.6",
+     "T2.16"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "dsp_core_tests": "green at b620f4d5 in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch3/gate2.log (27 cases); later commits change only arpeggiator_core.cpp/.h, arpeggiator_core_spicehuman_test.cpp, plugins/gradus/CHANGELOG.md and three Ruinae tests, which reach no dsp_core_tests case",
+     "dsp_systems_tests": "0 of 1953 cases affected by the 21 changed files since 583fa7a0a (run-gate scope line in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/batch3/gate.log)"
+    }
+   }
   }
  ]
 }
