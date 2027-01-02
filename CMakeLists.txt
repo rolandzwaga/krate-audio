@@ -324,6 +324,8 @@ if(SMTG_MAC AND XCODE AND SMTG_ENABLE_AUV3_BUILDS)
         ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/auv3wrapper
         ${PROJECT_BINARY_DIR}/vst3sdk_auv3wrapper
     )
+    # AUv3Wrapper.mm is compiled from a corrected copy that sends the plug-in's MIDI output to the host.
+    include(${CMAKE_SOURCE_DIR}/cmake/KrateAuv3WrapperPatch.cmake)
     # The wrapper's CMakeLists never applies the SDK's universal-binary setting; the AUv3 app and
     # extension that link it are universal (cmake/KratePlugin.cmake).
     smtg_target_setup_universal_binary(auv3_wrapper_macos)
