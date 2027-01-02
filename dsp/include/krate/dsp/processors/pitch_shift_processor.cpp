@@ -225,14 +225,27 @@ void PitchSyncGranularShifter::processWithSharedPitch(const float* input, float*
         }
     }
 
+namespace {
+
+// How far the taps may move during a splice fade, as a share of the fade's nominal length
+// (0.4 of the grain): at most 0.28 of the grain. The incoming tap starts between that
+// distance and 0.6 of the grain from the outgoing one. That range spans more than a factor
+// of two, so it always holds a multiple of the signal's period (the grain is two periods or
+// more), and the taps can be spliced in phase.
+constexpr float kMaxFadeTravel = 0.7f;
+
+}  // namespace
+
 void PitchSyncGranularShifter::processGranularSample(float* output, std::size_t i,
                                float pitchRatio, float delayChange,
                                float bufferSizeF) noexcept {
         // Crossfade parameters based on current grain size
         const float crossfadeLength = maxDelay_ * 0.4f;  // 40% crossfade
-        // Above one octave up the taps move more than a sample per sample: shorten the
-        // fade so the outgoing tap finishes it before it reaches the end of its range.
-        const float crossfadeRate = std::max(1.0f, std::abs(delayChange)) / crossfadeLength;
+        // Fast taps (large intervals) get a shorter fade, so that they move no further in it
+        // than kMaxFadeTravel allows, and the outgoing tap finishes it before it reaches the
+        // end of its range.
+        const float tapSpeed = std::abs(delayChange);
+        const float crossfadeRate = std::max(1.0f, tapSpeed / kMaxFadeTravel) / crossfadeLength;
         const float triggerThreshold = crossfadeLength;
 
         // A tap the grain shrank under (the detected period fell, and maxDelay_ with it) is
@@ -279,7 +292,12 @@ void PitchSyncGranularShifter::processGranularSample(float* output, std::size_t 
 
             if (approachingLimit) {
                 const float target = (pitchRatio > 1.0f) ? maxDelay_ : minDelay_;
-                beginSplice(target, crossfadeLength * std::min(1.0f, std::abs(delayChange)));
+                // The last step of a shortened fade is rounded up to a whole sample: one
+                // more step of the tap, and one sample of margin.
+                const float travel = (tapSpeed <= kMaxFadeTravel)
+                    ? crossfadeLength * tapSpeed
+                    : crossfadeLength * kMaxFadeTravel + tapSpeed + 1.0f;
+                beginSplice(target, travel);
                 above2 = false;  // a new incoming tap, placed under the grain
                 needsCrossfade_ = true;
             }
@@ -330,7 +348,18 @@ void PitchSyncGranularShifter::beginSplice(float target, float travel) noexcept 
             detail::findRingSpliceMatch(buffer_.data(), n, base, older, minOffset, maxOffset, matchLength);
         if (!match.found) return;
 
-        const float offset = static_cast<float>(match.offset);
+        // The period is not a whole number of samples: refine the offset with the vertex of
+        // the parabola through the best score and its two neighbours.
+        float offset = static_cast<float>(match.offset);
+        const auto scoreAt = [&](std::size_t candidate) {
+            return detail::findRingSpliceMatch(buffer_.data(), n, base, older, candidate, candidate, matchLength).score;
+        };
+        const double below = scoreAt(match.offset - 1);
+        const double above = scoreAt(match.offset + 1);
+        const double curvature = below - 2.0 * match.score + above;
+        if (below <= match.score && above <= match.score && curvature < 0.0) {
+            offset += static_cast<float>(0.5 * (below - above) / curvature);
+        }
         delay2_ = older ? delay1_ + offset : delay1_ - offset;
         spliceCorrelation_ = static_cast<float>(std::clamp(match.score, 0.0, 1.0));
     }
