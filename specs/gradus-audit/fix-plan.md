@@ -34,7 +34,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 |---|---|---|---|---|
 | 1 | Critical and high defects | No stuck, lost or wrong notes in the normal use of slides, chords, echoes, lanes and modes. | 10 | 550 |
 | 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 24 | 1230 |
-| 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 9 | 475 |
+| 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 10 | 495 |
 | 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 340 |
 | 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 9 | 335 |
 
@@ -419,6 +419,14 @@ Modes, lanes, harmony, echoes and timing agree with the literature or the measur
 - Prerequisites: T3.5
 - Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpeggiatorCore::triggerDice, ArpeggiatorCore::reseedRandomState, +; `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep; `dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
 - Brief: [tasks/T3.9.md](tasks/T3.9.md)
+
+### T3.10 — A deep speed curve keeps the average speed at the slowest and fastest lane speeds
+
+- Findings: GRA-U07 (low, CONFIRMED); found in batch 7 and added on the user's ruling of 2027-01-02
+- Flags: CROSS-PLUGIN IMPACT, PRESET-IMPACT. Model: sonnet. Runs alone: no. Ruling: none. Estimate: 20 min.
+- Prerequisites: T3.2
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep; `dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +
+- Brief: [tasks/T3.10.md](tasks/T3.10.md)
 
 ## Phase 4 — Dead parameters and preset data
 
