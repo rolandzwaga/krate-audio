@@ -329,6 +329,13 @@ drop_catch2_false_positives() {
     awk '/: (warning|error): / { skip = /\[(bugprone-chained-comparison|cppcoreguidelines-avoid-do-while)[],]/ } !skip'
 }
 
+# Drops the warnings located in third-party code (the vendored SDK in extern/, the fetched libraries in _deps/), each
+# with its notes and code lines. HeaderFilterRegex does not stop all of them: misc-confusable-identifiers reports in a
+# header it was told to skip. run-clang-tidy.ps1 keeps only the repository's own paths. Errors stay.
+drop_third_party_warnings() {
+    awk '/: (warning|error): / { skip = /^([^:]*\/)?(extern|_deps)\/[^:]*:[0-9]+:[0-9]+: warning: / } !skip'
+}
+
 analyze_file() {
     local index=$1 file=$2 output rc=0
     if [[ $QUIET -eq 0 ]]; then
@@ -348,7 +355,7 @@ analyze_file() {
     if [[ "$file" == *tests/* ]]; then
         output=$(printf '%s\n' "$output" | drop_catch2_false_positives)
     fi
-    printf '%s\n' "$output" > "$TEMP_DIR/$index.out"
+    printf '%s\n' "$output" | drop_third_party_warnings > "$TEMP_DIR/$index.out"
 }
 
 worker() {
