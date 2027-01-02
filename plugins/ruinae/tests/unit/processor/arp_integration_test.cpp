@@ -2390,7 +2390,7 @@ TEST_CASE("ArpMidiOut_TwoSlidesInOneBlock_NoHangingNote", "[arp][integration][st
     constexpr size_t kLongBlock = 2048;
     constexpr size_t kPress = kLongBlock;                          // the first block carries the parameters
     constexpr size_t kHeld = 88200;                                // 2 s
-    constexpr size_t kEnd = (kPress + kHeld + 2 * 2646 + 44100) / kLongBlock * kLongBlock;  // 1 s more
+    constexpr size_t kEnd = (kPress + kHeld + size_t{2} * 2646 + 44100) / kLongBlock * kLongBlock;  // 1 s more
 
     const auto play = [&](size_t blockSize, bool chords, size_t release) {
         ArpTapRig rig(blockSize);

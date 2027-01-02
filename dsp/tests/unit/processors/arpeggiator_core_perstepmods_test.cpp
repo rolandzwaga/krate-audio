@@ -2202,7 +2202,8 @@ struct HeldNotes {
 enum class StepKind : uint8_t { Single, Chord, Ratchet };
 constexpr std::array kStepKinds = {StepKind::Single, StepKind::Chord, StepKind::Ratchet};
 constexpr const char* stepKindName(StepKind kind) {
-    return kind == StepKind::Single ? "single notes" : kind == StepKind::Chord ? "chords" : "ratchets of 2";
+    if (kind == StepKind::Single) return "single notes";
+    return kind == StepKind::Chord ? "chords" : "ratchets of 2";
 }
 
 inline void setStepKind(ArpeggiatorCore& arp, StepKind kind) {
