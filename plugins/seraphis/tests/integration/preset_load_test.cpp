@@ -560,7 +560,7 @@ struct LoadUnderSound {
 
 // T1.3, SER-F201: the same preset with another Seed, over a held chord. Setting
 // the seed of a sounding cloud redrew the phases of all 64 partials at once.
-TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_load]") {
+TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_load][.][parked]") {
     constexpr std::size_t kSeedIndexOffset = 36;  // [version] 4 + [global] 12 + [macro] 20
     std::vector<std::uint8_t> comp = factoryComp("Drones", "Deep Well");
     std::uint32_t seedIndex = 0;

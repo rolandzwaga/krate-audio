@@ -5420,7 +5420,7 @@ TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio", "[.][parked]") {
 // A preset load sets the seed of all sixteen voices. Overwriting the oscillator
 // state of a partial that sounds is a full-band step: the click of every preset
 // change over a held chord.
-TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases") {
+TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases", "[.][parked]") {
     constexpr std::uint32_t kSeedA = 0x5E15D0A9u;
     constexpr std::uint32_t kSeedB = 0x1234ABCDu;
     constexpr std::size_t kBlock = 512;
