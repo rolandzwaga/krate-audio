@@ -131,7 +131,7 @@ const kTargetUnitSeconds = 300;
 const kFilter = longLane ? '[long]~[vorago-sweep]'
     : sanitizeLane ? '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[wallclock]'
     : '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]';
-const kLongCaseCapSeconds = 3600;  // the long lane stops a case that runs longer; the job step is capped at 180 min
+const kLongCaseCapSeconds = 5400;  // the long lane stops a case that runs longer; the job step is capped at 180 min
 const kWarnSeconds = 900;  // a unit over this prints a ::warning:: - rebalance kSuiteShards, do not wait for red
 
 if (!Number.isInteger(shardIndex) || !Number.isInteger(shardCount) || shardCount < 1 || shardIndex < 0 || shardIndex >= shardCount) {
@@ -173,6 +173,10 @@ function listCases(suite, argv) {
 // a dsp_systems_tests eighth estimated at 33 min ran 2 h 46 min on CI and the lane never finished (2026-11-14).
 const kUnknownCaseSeconds = 120;  // a [long] case with no measurement yet
 const caseTimes = times.long_cases || {};
+// [long] cases that no nightly job can finish: each renders 8 h of audio for three seeds in one go, hours of wall clock on
+// a fast machine (vorago_engine_longrun_test.cpp). Shard 0 names them in a warning every night. To bring them back, give
+// every seed a case of its own; until then they run in the local close lane only.
+const kTooLongForLane = { dsp_systems_tests: ['VoragoEngine_OvernightSoak', 'VoragoEngine_OvernightEvolution'] };
 const units = [];
 for (const suite of suites) {
     if (longLane && fs.existsSync(exeOf(suite))) {
@@ -188,6 +192,10 @@ for (const suite of suites) {
                 const key = n.trim().toLowerCase();
                 if (seen.has(key)) continue;
                 seen.add(key);
+                if ((kTooLongForLane[suite] || []).includes(n.trim())) {
+                    if (shardIndex === 0) log(`::warning::NOT RUN in this lane, too long for any job: ${suite}: ${n.trim()} (kTooLongForLane in tools/ci-test-shard.js)`);
+                    continue;
+                }
                 const t = (caseTimes[suite] || {})[n.trim()];
                 units.push({ suite, name: n.trim(), est: t !== undefined ? t : kUnknownCaseSeconds });
             }
@@ -398,5 +406,7 @@ const property = (s) => annotation(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
         }
     }
     if (logFile !== null) fs.closeSync(logFile);
-    process.exit(failed === 0 ? 0 : 1);
+    // Leave only when the last lines are out: on a pipe stdout is asynchronous, and a bare process.exit() cut the
+    // summary and the times annotation off in 11 of 20 shards (nightly trial of 2027-01-02).
+    process.stdout.write('', () => process.exit(failed === 0 ? 0 : 1));
 })();

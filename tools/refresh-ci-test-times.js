@@ -108,7 +108,7 @@ function gh(args) {
 
 function fetchReports(runId) {
     const jobIds = gh(['api', `repos/{owner}/{repo}/actions/runs/${runId}/jobs`, '--paginate',
-        '--jq', '.jobs[] | select(.name | contains("tests (shard")) | .id']).split(/\r?\n/).filter(Boolean);
+        '--jq', '.jobs[] | select(.conclusion != "skipped" and (.name | contains("tests (shard"))) | .id']).split(/\r?\n/).filter(Boolean);
     const reports = [];
     for (const id of jobIds) {
         const messages = gh(['api', `repos/{owner}/{repo}/check-runs/${id}/annotations`, '--paginate',
