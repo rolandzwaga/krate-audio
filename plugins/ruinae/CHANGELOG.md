@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Tape delay no longer builds up to an endless drone at its default Feedback** — Each of its three heads fed the full amount back, so with all heads on the repeats grew from 33 % upwards. Feedback is now the gain of all heads together: the repeats die away below 100 %, as in the other delay types, and above it the delay still self-oscillates. Older projects and presets that use Tape load a Feedback value up to three times as high (more with raised head levels, at most 120 %), so that their tails stay as they were.
 - **The Lo Shelf and Hi Shelf filters do what their Gain says, at the set cutoff** — A Hi Shelf cut of 8 dB dug a hole of 40 dB above the cutoff, a cut of 24 dB took only 0.4 dB off at the cutoff, and both shelves drifted away from the cutoff as the gain grew. Both now reach half their gain at the cutoff and run smoothly from one level to the other. This changes the sound of patches that use them with a gain.
 - **The Peak filter cuts as wide as it boosts** — A boost was far wider than a cut of the same Gain and Resonance. Patches that use Peak with a gain get a narrower boost or a wider cut.
+- **The resonant waveforms of the Phase Distortion oscillator (ResSaw, ResTri, ResTrap) sound for the whole period** — The resonance stopped after its first 1.75 cycles and the rest of every period was silent. At full Distortion it reached 19 % of the period. Patches that use them get brighter and louder, by up to 16 dB for that oscillator.
 
 ## [1.3.2] - 2026-12-28
 
