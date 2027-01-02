@@ -148,6 +148,12 @@ add_executable(gradus_tests
     unit/ui/piano_roll_playhead_test.cpp
     unit/ui/piano_roll_visibility_test.cpp
 
+    # Scrolled-out columns of the Delay lane stay hidden (Gradus audit GRA-025)
+    unit/ui/midi_delay_lane_editor_test.cpp
+
+    # Copy and Paste on the Delay lane (Gradus audit GRA-026)
+    unit/ui/lane_clipboard_test.cpp
+
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/ui/editor_lifecycle_test.cpp
     unit/ui/editor_screenshot_test.cpp

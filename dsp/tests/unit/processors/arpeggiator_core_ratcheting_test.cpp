@@ -4,6 +4,8 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -1053,12 +1055,13 @@ TEST_CASE("Tie/Slide look-ahead applies to LAST sub-step only",
 }
 
 
-// T044: Gate > 100% on ratcheted step (overlapping sub-notes)
+// T044: Gate > 100% on ratcheted step: every hit but the last ends where the next one strikes its pitch (Gradus audit
+// GRA-U05; the NoteOff of a hit used to come after the next NoteOn and cut that one)
 TEST_CASE("Gate > 100% on ratcheted step: overlapping sub-notes",
           "[arp][ratchet][us2]") {
-    SECTION("Basic gate > 100%: each sub-step noteOff fires after next noteOn") {
+    SECTION("Basic gate > 100%: a sub-step sounds until the next one strikes") {
         // Gate 150%: subGateDuration = max(1, 5512 * 150.0/100.0 * 1.0) = 8268
-        // This exceeds sub-step period (5512), so noteOff fires after next noteOn
+        // This exceeds sub-step period (5512), so the next noteOn ends the note
         ArpeggiatorCore arp;
         arp.prepare(44100.0, 512);
         arp.setEnabled(true);
@@ -1089,15 +1092,19 @@ TEST_CASE("Gate > 100% on ratcheted step: overlapping sub-notes",
         // Sub-step 1 noteOn at step0onset + 5512
         CHECK(noteOns[1].sampleOffset == step0onset + 5512);
 
-        // Sub-step 0 noteOff at step0onset + 8268
-        // This is AFTER sub-step 1's noteOn (overlap)
-        CHECK(noteOffs[0].sampleOffset == step0onset + 8268);
-        CHECK(noteOffs[0].sampleOffset > noteOns[1].sampleOffset);
+        // Sub-step 0 noteOff with sub-step 1's noteOn, and before it in the list
+        CHECK(noteOffs[0].sampleOffset == step0onset + 5512);
+        const auto struckAgain = std::find_if(events.begin(), events.end(), [&](const ArpEvent& e) {
+            return e.type == ArpEvent::Type::NoteOn && e.sampleOffset == step0onset + 5512;
+        });
+        REQUIRE(struckAgain != events.end());
+        REQUIRE(struckAgain != events.begin());
+        CHECK(std::prev(struckAgain)->type == ArpEvent::Type::NoteOff);
     }
 
     SECTION("Gate > 100% with Tie look-ahead on last sub-step") {
         // Ratchet 2, gate 150%, next step is Tie.
-        // Sub-step 0 (non-last): noteOff fires normally at step0onset + 8268
+        // Sub-step 0 (non-last): noteOff fires with sub-step 1's noteOn
         // Sub-step 1 (last): noteOff SUPPRESSED by Tie look-ahead
         ArpeggiatorCore arp;
         arp.prepare(44100.0, 512);
@@ -1133,8 +1140,8 @@ TEST_CASE("Gate > 100% on ratcheted step: overlapping sub-notes",
 
         int32_t step0onset = noteOns[0].sampleOffset;
 
-        // Sub-step 0 (non-last): noteOff fires normally at step0onset + 8268
-        CHECK(noteOffs[0].sampleOffset == step0onset + 8268);
+        // Sub-step 0 (non-last): noteOff fires with sub-step 1's noteOn
+        CHECK(noteOffs[0].sampleOffset == step0onset + 5512);
 
         // Sub-step 1 (last): noteOff SUPPRESSED by Tie look-ahead.
         // Count noteOffs in step 0 + some overflow window.
@@ -2214,6 +2221,244 @@ TEST_CASE("ArpeggiatorCore: a silent step plays no ratchet hits left over from a
     CHECK(atNextStep == 1);  // the ratchet step plays again: the silent step did begin at 3000
     CHECK(inRatchetStep == 2);
     CHECK(inSilentStep == 0);
+}
+
+// =============================================================================
+// A ratchet hit sounds until the next hit of its step (Gradus audit T2.24, GRA-U05)
+// =============================================================================
+
+struct RatchetSetup {
+    int ratchet = 2;
+    float gate = 150.0f;  ///< %
+    float swing = 50.0f;  ///< ratchet swing, %
+    float humanize = 0.0f;
+    float strumMs = 0.0f;
+    bool chord = false;  ///< three held keys in mode Chord, else one
+};
+
+struct RatchetHit {
+    long onset;
+    long end;  ///< its NoteOff, -1: none before the pitch is struck again
+};
+
+/// 1/8 steps at 120 BPM and 48 kHz (12000 samples): the hits of every pitch, and what a host would call an error.
+struct RatchetRun {
+    std::vector<std::vector<RatchetHit>> hitsOfPitch;
+    size_t strayNoteOffs = 0;
+    size_t struckWhileSounding = 0;
+};
+
+constexpr long kRatchetStep = 12000;
+
+inline RatchetRun playRatchets(const RatchetSetup& setup, size_t steps) {
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 512);
+    arp.setEnabled(true);
+    arp.setMode(setup.chord ? ArpMode::Chord : ArpMode::Up);
+    arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    arp.setGateLength(setup.gate);
+    arp.setRatchetSwing(setup.swing);
+    arp.setHumanize(setup.humanize);
+    arp.setStrumTime(setup.strumMs);
+    arp.ratchetLane().setStep(0, static_cast<uint8_t>(setup.ratchet));
+    std::vector<uint8_t> keys = {60};
+    if (setup.chord) keys = {60, 64, 67};
+    for (const uint8_t key : keys) arp.noteOn(key, 100);
+
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 512;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    auto events = collectEvents(arp, ctx, (steps + 1) * static_cast<size_t>(kRatchetStep) / 512);
+    // A host sorts by time and keeps the order of events at the same sample
+    std::stable_sort(events.begin(), events.end(),
+                     [](const ArpEvent& a, const ArpEvent& b) { return a.sampleOffset < b.sampleOffset; });
+
+    RatchetRun run;
+    for (const uint8_t key : keys) {
+        std::vector<RatchetHit> hits;
+        bool sounding = false;
+        for (const ArpEvent& e : events) {
+            if (e.note != key) continue;
+            if (e.type == ArpEvent::Type::NoteOn) {
+                if (sounding) ++run.struckWhileSounding;
+                hits.push_back({.onset = e.sampleOffset, .end = -1});
+                sounding = true;
+            } else if (e.type == ArpEvent::Type::NoteOff) {
+                if (sounding) {
+                    hits.back().end = e.sampleOffset;
+                } else {
+                    ++run.strayNoteOffs;
+                }
+                sounding = false;
+            }
+        }
+        run.hitsOfPitch.push_back(std::move(hits));
+    }
+    return run;
+}
+
+/// The parts of a step with ratchet swing: long and short pairs, a third hit takes a plain third.
+inline std::vector<long> ratchetParts(const RatchetSetup& setup) {
+    const long part = kRatchetStep / setup.ratchet;
+    std::vector<long> parts(static_cast<size_t>(setup.ratchet), part);
+    for (size_t i = 0; i + 1 < parts.size(); i += 2) {
+        parts[i] = std::lround(static_cast<double>(2 * part) * static_cast<double>(setup.swing) / 100.0);
+        parts[i + 1] = 2 * part - parts[i];
+    }
+    return parts;
+}
+
+inline std::string describeRatchets(const RatchetSetup& s) {
+    return std::string(s.chord ? "a chord" : "one key") + ", ratchet " + std::to_string(s.ratchet) + ", gate " +
+           std::to_string(std::lround(s.gate)) + " %, ratchet swing " + std::to_string(std::lround(s.swing)) +
+           " %, humanize " + std::to_string(std::lround(s.humanize * 100.0f)) + " %, strum " +
+           std::to_string(std::lround(s.strumMs)) + " ms";
+}
+
+inline void checkRatchetHits(const RatchetSetup& setup) {
+    INFO(describeRatchets(setup));
+    const size_t steps = setup.humanize > 0.0f ? 120 : 16;
+    const auto perStep = static_cast<size_t>(setup.ratchet);
+    const RatchetRun run = playRatchets(setup, steps);
+    const std::vector<long> parts = ratchetParts(setup);
+    CHECK(run.strayNoteOffs == 0);
+    CHECK(run.struckWhileSounding == 0);
+
+    size_t tooShort = 0;
+    size_t tooLong = 0;
+    size_t offGrid = 0;
+    std::string first = "none";
+    for (const auto& hits : run.hitsOfPitch) {
+        REQUIRE(hits.size() >= (steps - 2) * perStep);
+        for (size_t k = 0; k + perStep < hits.size(); ++k) {
+            const size_t inStep = k % perStep;
+            const bool last = inStep + 1 == perStep;
+            const long part = parts[inStep];
+            // The next hit of the step strikes the pitch again. The next step ends the last hit, with its first note.
+            long next = hits[k + 1].onset;
+            if (last) {
+                for (const auto& other : run.hitsOfPitch) {
+                    if (k + 1 < other.size()) next = std::min(next, other[k + 1].onset);
+                }
+            } else if (std::abs(next - hits[k].onset - part) > 1) {
+                ++offGrid;
+            }
+            const long untilNext = next - hits[k].onset;
+            // Humanize moves the gate by up to 10 % either way
+            const double spread = 0.1 * static_cast<double>(setup.humanize);
+            const double gate = static_cast<double>(part) * static_cast<double>(setup.gate) / 100.0;
+            const auto shortest = std::min(untilNext, static_cast<long>(gate * (1.0 - spread)));
+            const auto longest = last && setup.humanize > 0.0f ? untilNext  // a late strike of the next step waits for it
+                                                               : std::min(untilNext, static_cast<long>(gate * (1.0 + spread)) + 1);
+            const bool ends = hits[k].end >= 0;
+            const long length = hits[k].end - hits[k].onset;
+            const bool isShort = ends && length < shortest - 1;
+            const bool isLong = !ends || length > longest;
+            tooShort += isShort ? 1 : 0;
+            tooLong += isLong ? 1 : 0;
+            if ((isShort || isLong) && first == "none") {
+                first = "hit " + std::to_string(inStep + 1) + " of step " + std::to_string(k / perStep + 1) +
+                        (ends ? " sounds " + std::to_string(length) + " samples" : " has no NoteOff before the next one") +
+                        ", expected " + std::to_string(shortest) + " to " + std::to_string(longest) +
+                        " samples (the next strike comes after " + std::to_string(untilNext) + ")";
+            }
+        }
+    }
+    INFO("the first wrong length: " << first);
+    CHECK(tooShort == 0);
+    CHECK(tooLong == 0);
+    CHECK(offGrid == 0);
+}
+
+TEST_CASE("ArpeggiatorCore: a ratchet hit with a long gate sounds until the next hit", "[arp][ratchet]") {
+    SECTION("gates above 100 %, one key and a chord") {
+        for (const bool chord : {false, true}) {
+            for (const int ratchet : {2, 3, 4}) {
+                for (const float swing : {50.0f, 67.0f}) {
+                    for (const float gate : {105.0f, 150.0f, 200.0f}) {
+                        checkRatchetHits({.ratchet = ratchet, .gate = gate, .swing = swing, .chord = chord});
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("Humanize 100 % lengthens a gate of 95 and 100 %") {
+        for (const bool chord : {false, true}) {
+            for (const int ratchet : {2, 3, 4}) {
+                for (const float swing : {50.0f, 67.0f}) {
+                    for (const float gate : {95.0f, 100.0f}) {
+                        checkRatchetHits(
+                            {.ratchet = ratchet, .gate = gate, .swing = swing, .humanize = 1.0f, .chord = chord});
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("a strummed chord: each note until its own next strike") {
+        for (const int ratchet : {2, 3, 4}) {
+            for (const float humanize : {0.0f, 1.0f}) {
+                checkRatchetHits({.ratchet = ratchet, .gate = 150.0f, .swing = 67.0f, .humanize = humanize,
+                                  .strumMs = 30.0f, .chord = true});
+            }
+        }
+    }
+
+    SECTION("the last hit keeps its full gate into a step of another pitch") {
+        // Keys 60 and 64 in turn: 60 with three hits of 4000 samples, 64 with one. Gate 150 %.
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 512);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        arp.setGateLength(150.0f);
+        arp.ratchetLane().setLength(2);
+        arp.ratchetLane().setStep(0, static_cast<uint8_t>(3));
+        arp.ratchetLane().setStep(1, static_cast<uint8_t>(1));
+        arp.noteOn(60, 100);
+        arp.noteOn(64, 100);
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 512;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        std::vector<long> lengths;
+        long onset = -1;
+        for (const ArpEvent& e : collectEvents(arp, ctx, 120)) {
+            if (e.note != 60) continue;
+            if (e.type == ArpEvent::Type::NoteOn) onset = e.sampleOffset;
+            if (e.type == ArpEvent::Type::NoteOff) lengths.push_back(onset < 0 ? -1 : e.sampleOffset - onset);
+            if (e.type == ArpEvent::Type::NoteOff) onset = -1;
+        }
+        REQUIRE(lengths.size() >= 3);
+        lengths.resize(3);
+        CAPTURE(lengths);
+        CHECK(lengths == std::vector<long>{4000, 4000, 6000});
+    }
+
+    SECTION("a gate of 80 % stays as it is") {
+        for (const bool chord : {false, true}) {
+            for (const int ratchet : {2, 3, 4}) {
+                for (const float swing : {50.0f, 67.0f}) {
+                    const RatchetSetup setup{.ratchet = ratchet, .gate = 80.0f, .swing = swing, .chord = chord};
+                    checkRatchetHits(setup);
+                    const std::vector<long> parts = ratchetParts(setup);
+                    const RatchetRun run = playRatchets(setup, 8);
+                    size_t other = 0;
+                    for (const auto& hits : run.hitsOfPitch) {
+                        for (size_t k = 0; k + parts.size() < hits.size(); ++k) {
+                            if (hits[k].end - hits[k].onset != parts[k % parts.size()] * 80 / 100) ++other;
+                        }
+                    }
+                    INFO(describeRatchets(setup));
+                    CHECK(other == 0);
+                }
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

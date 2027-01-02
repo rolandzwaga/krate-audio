@@ -2058,4 +2058,125 @@ TEST_CASE("ArpeggiatorCore: length jitter keeps the downbeat of every lane cycle
     CHECK(*longest <= kLength + kJitter);
 }
 
+// =============================================================================
+// A speed curve moves the steps inside the loop, not the loop (Gradus audit GRA-031)
+// =============================================================================
+
+using CurveTable = std::array<float, 256>;
+
+/// Baked curves that lie as far above the centre speed as below it.
+inline CurveTable sineCurve() {
+    CurveTable table{};
+    for (size_t i = 0; i < table.size(); ++i) {
+        table[i] = 0.5f + 0.5f * std::sin(2.0f * 3.14159265f * static_cast<float>(i) / 256.0f);
+    }
+    return table;
+}
+
+inline CurveTable triangleCurve() {
+    CurveTable table{};
+    for (size_t i = 0; i < table.size(); ++i) {
+        const float x = static_cast<float>(i) / 256.0f;
+        table[i] = 0.5f + 2.0f * std::min(x, std::max(0.5f - x, x - 1.0f));
+    }
+    return table;
+}
+
+inline CurveTable sawCurve() {
+    CurveTable table{};
+    for (size_t i = 0; i < table.size(); ++i) table[i] = static_cast<float>(i) / 255.0f;
+    return table;
+}
+
+/// How many lane steps the lane moves on per arp step from `first` to `last`: loops x length / steps.
+inline double lanePace(const std::vector<int>& played, size_t first, size_t last, size_t length) {
+    size_t moved = 0;
+    for (size_t k = first + 1; k <= last; ++k) {
+        moved += (static_cast<size_t>(played[k]) + length - static_cast<size_t>(played[k - 1])) % length;
+    }
+    return static_cast<double>(moved) / static_cast<double>(last - first);
+}
+
+TEST_CASE("ArpeggiatorCore: a speed curve keeps the lane's mean speed",
+          "[processors][arpeggiator_core][lanes][curve]") {
+    constexpr size_t kSteps = 4800;
+    struct Curve {
+        const char* name;
+        CurveTable table;
+    };
+    const std::array<Curve, 3> curves = {{{.name = "sine", .table = sineCurve()},
+                                          {.name = "triangle", .table = triangleCurve()},
+                                          {.name = "saw", .table = sawCurve()}}};
+
+    SECTION("one loop takes length / speed arp steps") {
+        for (const size_t length : {size_t{16}, size_t{8}, size_t{5}}) {
+            for (const float speed : {1.0f, 0.5f}) {
+                const auto straight = playedPitchLaneSteps(length, kSteps, [=](ArpeggiatorCore& arp) {
+                    arp.setLaneSpeed(kAuditPitchLane, speed);
+                });
+                for (const Curve& curve : curves) {
+                    for (const float depth : {0.5f, 1.0f}) {
+                        const auto played = playedPitchLaneSteps(length, kSteps, [&, speed, depth](ArpeggiatorCore& arp) {
+                            arp.setLaneSpeed(kAuditPitchLane, speed);
+                            arp.setLaneSpeedCurveTable(kAuditPitchLane, curve.table);
+                            arp.consumePendingCurveTables();
+                            arp.setLaneSpeedCurveDepth(kAuditPitchLane, depth);
+                            arp.setLaneSpeedCurveEnabled(kAuditPitchLane, true);
+                        });
+                        REQUIRE(played.size() == kSteps);
+                        INFO("lane length " << length << ", speed " << speed << "x, " << curve.name << " at depth " << depth
+                                            << ": " << listOf(played, 2 * length));
+                        if (length == 16) CHECK(played != straight);  // the curve does move steps
+                        const double pace = lanePace(played, 0, kSteps - 1, length);
+                        CHECK(pace == Catch::Approx(static_cast<double>(speed)).margin(speed == 1.0f ? 0.05 : 0.03));
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("also after a change of the depth, the curve, the length and the speed while it plays") {
+        // 1/64 at 120 BPM and 48 kHz: 1500 samples a step, three blocks
+        constexpr size_t kPart = 1600;
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::SixtyFourth, NoteModifier::None);
+        arp.pitchLane().setLength(16);
+        for (size_t i = 0; i < 16; ++i) arp.pitchLane().setStep(i, static_cast<int8_t>(i));
+        arp.noteOn(60, 100);
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        const auto checkPart = [&](const char* change, size_t length, double speed) {
+            std::vector<int> played;
+            for (const auto& on : filterNoteOns(collectEvents(arp, ctx, kPart * 3))) played.push_back(on.note - 60);
+            REQUIRE(played.size() == kPart);
+            INFO("after " << change << ": " << listOf(played, 2 * length));
+            // Two loops later, so the step the change met is behind it
+            CHECK(lanePace(played, 2 * length, kPart - 1, length) == Catch::Approx(speed).margin(0.05 * speed));
+        };
+
+        arp.setLaneSpeedCurveTable(kAuditPitchLane, curves[0].table);
+        arp.consumePendingCurveTables();
+        arp.setLaneSpeedCurveDepth(kAuditPitchLane, 0.5f);
+        arp.setLaneSpeedCurveEnabled(kAuditPitchLane, true);
+        checkPart("the start, a sine at depth 0.5", 16, 1.0);
+        arp.setLaneSpeedCurveDepth(kAuditPitchLane, 1.0f);
+        checkPart("depth 1", 16, 1.0);
+        arp.setLaneSpeedCurveTable(kAuditPitchLane, curves[2].table);
+        arp.consumePendingCurveTables();
+        checkPart("a saw", 16, 1.0);
+        arp.pitchLane().setLength(8);
+        checkPart("length 8", 8, 1.0);
+        arp.setLaneSpeed(kAuditPitchLane, 0.5f);
+        checkPart("speed 0.5x", 8, 0.5);
+        arp.setLaneSpeedCurveEnabled(kAuditPitchLane, false);
+        checkPart("the curve off", 8, 0.5);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
