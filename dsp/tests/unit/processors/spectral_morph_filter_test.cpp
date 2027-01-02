@@ -1142,6 +1142,48 @@ TEST_CASE("SpectralMorphFilter has no hop-edge steps with two different tones", 
     CHECK(roughness < 2.0);
 }
 
+// A saw and a square at one pitch are in antiphase: on the way from one to the other the
+// blend of their spectra passes through zero and its phase flips. Two frames either side of
+// the flip cancelled where they overlap, a dropout of one hop (RUI-020 follow-up). Source B
+// now takes the polarity of source A, which alone is not heard.
+TEST_CASE("SpectralMorphFilter morph between sources in antiphase has no dropout", "[processors][spectral-morph]") {
+    constexpr double kRate = 44100.0;
+    constexpr double kTau = 6.283185307179586;
+    constexpr std::size_t kBlock = 64;
+    constexpr std::size_t kTotal = 2 * 44160;
+    constexpr std::size_t kPeriods = 401;  // two periods of 220 Hz
+    SpectralMorphFilter filter;
+    filter.prepare(kRate, 1024);
+    filter.setPhaseSource(PhaseSource::Blend);
+    filter.setMorphAmount(0.0f);
+    filter.reset();
+    std::vector<float> a(kTotal);
+    std::vector<float> b(kTotal);
+    std::vector<float> out(kTotal, 0.0f);
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        a[i] = static_cast<float>(0.5 * std::sin(kTau * 220.0 * static_cast<double>(i) / kRate));
+        b[i] = -a[i];
+    }
+    for (std::size_t i = 0; i < kTotal; i += kBlock) {
+        // 0 to 1 between 0.5 and 1.5 s
+        const double t = static_cast<double>(i) / kRate;
+        filter.setMorphAmount(static_cast<float>(std::clamp(t - 0.5, 0.0, 1.0)));
+        filter.processBlock(a.data() + i, b.data() + i, out.data() + i, kBlock);
+    }
+    float lowest = 1.0f;
+    for (std::size_t i = 4096; i + kPeriods < kTotal; i += 32) {
+        lowest = std::min(lowest, calculateRMS(out.data() + i, kPeriods));
+    }
+    INFO("lowest level against the sources: " << linearToDb(lowest / calculateRMS(a.data(), kPeriods)) << " dB");
+    CHECK(lowest > 0.8f * calculateRMS(a.data(), kPeriods));
+    // and the far end is B itself, with the polarity of A
+    const std::size_t latency = filter.getLatencySamples();
+    float worst = 0.0f;
+    for (std::size_t i = kTotal - 4096; i < kTotal; ++i) worst = std::max(worst, std::abs(out[i] + b[i - latency]));
+    INFO("largest difference from source B at the end: " << worst);
+    CHECK(worst < 1e-4f);
+}
+
 // Spectral Shift copies bins with their phases, which gives its inharmonic, metallic
 // sound. The user ruled (2027-01-01) that this stays and that the synthesis window is the
 // whole fix, so the steps get smaller and do not vanish. The bar of each case is 1.25
