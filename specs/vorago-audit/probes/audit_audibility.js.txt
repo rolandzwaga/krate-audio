@@ -1,0 +1,280 @@
+// Reads raw-<part>.txt (written by audit_audibility.cpp), writes the CSVs and the results text.
+const fs = require('fs');
+const dir = process.argv[2];
+const load = (p) => {
+  const f = `${dir}/raw-${p}.txt`;
+  if (!fs.existsSync(f)) return [];
+  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((line) => {
+    const parts = line.split('|');
+    const feat = parts.pop().trim();
+    const key = parts.pop();
+    const part = parts.shift();
+    const o = { part, group: parts.join('|'), key };
+    for (const kv of feat.split(' ')) {
+      const i = kv.indexOf('=');
+      const k = kv.slice(0, i), v = kv.slice(i + 1);
+      o[k] = (k === 'desc' || k === 'lt' || k === 'win') ? v.split(',').filter(Boolean).map(Number) : Number(v);
+    }
+    return o;
+  });
+};
+const groups = (rows) => {
+  const m = new Map();
+  for (const r of rows) {
+    if (!m.has(r.group)) m.set(r.group, {});
+    m.get(r.group)[r.key] = r;
+  }
+  return m;
+};
+const N = 24;
+function bandRms(a, b) {
+  const top = Math.max(...a, ...b);
+  const fl = Math.max(top - 60, -120);
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += (Math.max(a[i], fl) - Math.max(b[i], fl)) ** 2;
+  return Math.sqrt(s / a.length);
+}
+function dist(a, b) {
+  const n = Math.min(a.win.length, b.win.length) / N;
+  let sum = 0, mx = 0;
+  for (let w = 0; w < n; w++) {
+    const d = bandRms(a.win.slice(w * N, w * N + N), b.win.slice(w * N, w * N + N));
+    sum += d;
+    mx = Math.max(mx, d);
+  }
+  return {
+    K: b.klevel - a.klevel,
+    lt: bandRms(a.lt, b.lt),
+    win: sum / Math.max(1, n),
+    winMax: mx,
+    cent: 12 * Math.log2(Math.max(b.cent, 1) / Math.max(a.cent, 1)),
+    corr: b.corr - a.corr,
+    levMove: b.levMove - a.levMove,
+    centMove: b.centMove - a.centMove,
+    t10: b.t10 - a.t10,
+    tail: b.tail - a.tail,
+    desc: Math.hypot(...a.desc.map((v, i) => v - b.desc[i])),
+  };
+}
+const MIN = { K: 1, lt: 1, win: 1.5, cent: 1, corr: 0.1, levMove: 0.5, centMove: 0.5, t10: 1, tail: 1, desc: 1.5 };
+const floorOf = (ds) => {
+  const f = {};
+  for (const k of Object.keys(MIN)) f[k] = Math.max(MIN[k], ...ds.map((d) => Math.abs(d[k])));
+  return f;
+};
+const over = (d, f) => Object.keys(MIN).filter((k) => Math.abs(d[k]) > f[k]);
+const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : String(x));
+const f2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : String(x));
+const out = [];
+const counts = { bad: 0, suspicious: 0, ok: 0, info: 0 };
+const csv = (name, head, rows) => fs.writeFileSync(`${dir}/audit_audibility-${name}.csv`, [head.join(';'), ...rows.map((r) => r.join(';'))].join('\n') + '\n');
+function put(name, setup, metric, value, bar, verdict, suspect) {
+  counts[verdict]++;
+  out.push(`${name} | ${setup} | ${metric} = ${value} | ${bar} | ${verdict}${(verdict === 'bad' || verdict === 'suspicious') && suspect ? ' | ' + suspect : ''}`);
+}
+const ftxt = (f) => Object.entries(f).map(([k, v]) => `${k} ${f2(v)}`).join(', ');
+
+// ---- H
+{
+  const h = groups(load('H')).get('harness');
+  if (h) {
+    const r = (x) => (x ? x : {});
+    put('H1', 'same spec rendered twice', 'residual (dB)', r(h.same).resid, '= -300 (bit-identical)', r(h.same).resid === -300 ? 'ok' : 'bad', 'harness');
+    const d = h.gainHalf.klevel - h.base.klevel;
+    put('H2', 'Master Gain 0.5 -> 0.25, saturation 0', 'K level change (dB), residual (dB)', `${f2(d)}, ${h.gainHalf.resid}`, 'both -6.02 +- 0.05', Math.abs(d + 6.02) < 0.05 && Math.abs(h.gainHalf.resid + 6.02) < 0.05 ? 'ok' : 'bad', 'harness');
+  }
+}
+
+// ---- A
+const A = groups(load('A'));
+const presetFloor = new Map();
+{
+  const rows = [];
+  const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const medL = {}, all = [...A.entries()];
+  for (const k of ['low', 'fifth']) medL[k] = med(all.filter(([, g]) => g[k]).map(([, g]) => g[k].klate));
+  out.push(`A.median | ${all.length} presets | K level 20-30 s: low ${f1(medL.low)}, fifth ${f1(medL.fifth)} | - | info`);
+  for (const [name, g] of all) {
+    if (g.low && g.seedtwin) {
+      const a = { ...g.low, win: g.low.win.slice(0, 15 * N) };
+      presetFloor.set(name, floorOf([dist(a, g.seedtwin)]));
+    }
+    for (const k of ['low', 'fifth']) {
+      const r = g[k];
+      if (!r) continue;
+      const dl = r.klate - medL[k];
+      rows.push([name, k, r.t40, r.t10, f2(r.klate), f2(dl), f2(r.hotShare), f2(r.peakDb), r.sub40, r.above150Rel, r.above150Abs, r.toneRun, f1(r.toneHz), r.monoLoss, r.corr, r.tail, r.tailEndDb, r.levMove, r.centMove, f1(r.cent)]);
+      const s = `${name}, ${k === 'low' ? 'note 36' : 'notes 36+43'}`;
+      const flags = [];
+      if (r.t40 < 0 || r.t40 > 8) flags.push(['bad', 'time to -40 dBFS (s, -1 = never in 30 s)', f1(r.t40), '<= 8', 'preset level / envelope stage times (Processor envelope, master gain)']);
+      if (Math.abs(dl) > 6) flags.push(['suspicious', 'K level minus bank median (dB)', f1(dl), '|x| <= 6', 'preset gain staging (tools/vorago_preset_defs.h)']);
+      if (r.hotShare > 0.05) flags.push(['suspicious', 'share of 10 ms frames within 0.7 dB of the -0.3 dBFS ceiling', f2(r.hotShare), '<= 0.05', 'VoragoEngine::processOutputStage limiter, preset level']);
+      if (r.above150Rel < -30) flags.push(['bad', 'energy above 150 Hz re total (dB); share below 40 Hz', `${f1(r.above150Rel)}; ${f2(r.sub40)}`, '>= -30', 'preset spectrum: cloud tilt / sub / cavern darkness']);
+      if (r.toneRun > 5) flags.push(['suspicious', 'band 15 dB above both neighbours (s, Hz)', `${r.toneRun} s at ${f1(r.toneHz)} Hz`, '<= 5 s', r.toneHz < 150 ? 'fundamental / sub tone dominance' : 'resonance_drift_network / ecology peak']);
+      if (r.monoLoss > 6) flags.push(['bad', 'mono fold-down loss (dB), correlation', `${f1(r.monoLoss)}, ${f2(r.corr)}`, '<= 6', 'CavernVerb width / stereo spread']);
+      for (const fl of flags) put(`A.${name}`, s, fl[1], fl[2], fl[3], fl[0], fl[4]);
+      put(`A.${name}`, s, 't40 s / t10 s / K dB / tail s / sub40 share / above150 dB', `${f1(r.t40)} / ${f1(r.t10)} / ${f1(r.klate)} / ${f1(r.tail)} / ${f2(r.sub40)} / ${f1(r.above150Rel)}`, '-', 'info');
+    }
+    if (g.low && g.seedtwin) put(`A.${name}`, 'seed floor (two seeds, note 36, 30 s)', 'floor', ftxt(presetFloor.get(name)), '-', 'info');
+  }
+  csv('A-presets', ['preset', 'notes', 't40_s', 't10_s', 'klate_db', 'minus_median', 'hot_share', 'peak_db', 'sub40_share', 'above150_rel_db', 'above150_abs_db', 'tone_run_s', 'tone_hz', 'mono_loss_db', 'corr', 'tail_s', 'tail_end_db', 'lev_move_db', 'cent_move_st', 'centroid_hz'], rows);
+}
+
+// ---- W
+{
+  const rows = [];
+  for (const [name, g] of groups(load('W'))) {
+    const ref = g.ref;
+    if (!ref) continue;
+    const f = presetFloor.get(name) || floorOf([]);
+    for (const [key, r] of Object.entries(g)) {
+      if (key === 'ref') continue;
+      const d = dist(ref, r);
+      const o = over(d, f);
+      rows.push([name, key, f2(r.resid), f2(d.K), f2(d.lt), f2(d.win), f2(d.winMax), f2(d.cent), f2(d.corr), f2(d.levMove), f2(d.desc), o.join(' ')]);
+      if (key.startsWith('envelope [1205')) { put(`W.${name}`, `section ${key} back at default`, 'change', 'no note-off in this 24 s window: release not exercised', '-', 'info'); continue; }
+      const dead = r.resid < -40;
+      const minOver = over(d, MIN);
+      const verdict = dead ? 'bad' : (o.length === 0 ? 'suspicious' : 'ok');
+      const val = `resid ${f1(r.resid)} dB, dK ${f2(d.K)}, lt ${f2(d.lt)}, win ${f2(d.win)}, desc ${f2(d.desc)}${o.length ? ', over: ' + o.join(' ') : ', over fixed minima only: ' + (minOver.join(' ') || 'none')}`;
+      put(`W.${name}`, `section ${key} back at default`, 'change', val, 'audible = above seed floor; bad = residual < -40 dB', verdict,
+        dead ? 'section inaudible in the signal itself: gate / mix / wake of this section' : (minOver.length ? 'change is below what a second seed does' : 'setting too small against the rest of the preset'));
+    }
+  }
+  csv('W-wasted', ['preset', 'section', 'resid_db', 'dK', 'd_lt', 'd_win', 'd_winmax', 'd_cent_st', 'd_corr', 'd_levmove', 'd_desc', 'over_floor'], rows);
+}
+
+// ---- B
+{
+  const B = groups(load('B'));
+  const rows = [];
+  const floors = {};
+  for (const [name, g] of B) {
+    const [patch, macro] = name.split('|');
+    if (macro === 'seeds' && g.s0) {
+      floors[patch] = floorOf(['s5', 's10'].filter((k) => g[k]).map((k) => dist(g.s0, g[k])));
+      put(`B.${patch}`, 'seed floor (3 seeds, 30 s)', 'floor', ftxt(floors[patch]), '-', 'info');
+    }
+  }
+  for (const [name, g] of B) {
+    const [patch, macro] = name.split('|');
+    const f = floors[patch] || floorOf([]);
+    if (macro === 'seeds') continue;
+    if (macro === 'pairs') {
+      for (const [key, r] of Object.entries(g)) {
+        const d = g.asis ? dist(g.asis, r) : null;
+        const lost = r.klevel - g.asis.klevel;
+        const bad = r.klevel < -60 || lost < -18;
+        put(`B.${patch}.pair`, key === 'asis' ? 'no macro' : `${key} at 1`, 'K dB / t40 s / centroid Hz / above150 dB / corr / lt dist',
+          `${f1(r.klevel)} / ${f1(r.t40)} / ${f1(r.cent)} / ${f1(r.above150Rel)} / ${f2(r.corr)} / ${f1(d.lt)}`, 'level within 6 dB; bad below -60 dB K', key === 'asis' ? 'info' : bad ? 'bad' : Math.abs(lost) > 6 ? 'suspicious' : 'ok', 'vorago_macro_matrix.h rows of the two macros');
+        rows.push([patch, key, '', f2(r.klevel), f1(r.cent), r.above150Rel, r.corr, r.levMove, r.centMove, r.t10, f2(d.lt), f2(d.win), f2(r.resid)]);
+      }
+      continue;
+    }
+    const keys = Object.keys(g).sort((a, b) => a - b);
+    if (keys.length < 5) continue;
+    const rs = keys.map((k) => g[k]);
+    rs.forEach((r, i) => {
+      const d = dist(rs[0], r);
+      rows.push([patch, macro, keys[i], f2(r.klevel), f1(r.cent), r.above150Rel, r.corr, r.levMove, r.centMove, r.t10, f2(d.lt), f2(d.win), f2(r.resid)]);
+    });
+    const ks = rs.map((r) => r.klevel);
+    const span = Math.max(...ks) - Math.min(...ks);
+    const ends = dist(rs[0], rs[4]);
+    const eo = over(ends, f);
+    const steps = rs.slice(1).map((r, i) => dist(rs[i], r));
+    const so = steps.map((d) => over(d, f).length ? 1 : 0);
+    const minStep = steps.map((d) => over(d, MIN).length ? 1 : 0);
+    const jump = Math.max(...steps.map((d) => Math.max(Math.abs(d.K), d.lt)));
+    const path = `K ${ks.map(f1).join('>')}; cent ${rs.map((r) => Math.round(r.cent)).join('>')}; corr ${rs.map((r) => f2(r.corr)).join('>')}; levMove ${rs.map((r) => f1(r.levMove)).join('>')}; t10 ${rs.map((r) => f1(r.t10)).join('>')}`;
+    let v = 'ok';
+    const notes = [];
+    if (!eo.length) { v = over(ends, MIN).length ? 'suspicious' : 'bad'; notes.push('ends not above seed floor'); }
+    if (span > 6) { v = v === 'bad' ? v : 'suspicious'; notes.push(`level span ${f1(span)} dB`); }
+    if (jump > 12) { v = 'suspicious'; notes.push(`jump ${f1(jump)} dB`); }
+    const dead = minStep.map((x, i) => (x ? null : `${keys[i]}-${keys[i + 1]}`)).filter(Boolean);
+    if (dead.length) { if (v === 'ok') v = 'suspicious'; notes.push(`dead steps (under fixed minima) ${dead.join(',')}`); }
+    put(`B.${patch}.${macro}`, 'macro 0/.25/.5/.75/1, note 36, 30 s', 'end-to-end; path', `over floor: ${eo.join(' ') || 'none'}; lt ${f1(ends.lt)} dK ${f1(ends.K)}; steps over seed floor ${so.join('')}, over minima ${minStep.join('')}; ${path}${notes.length ? ' ; ' + notes.join('; ') : ''}`, 'audible end to end, no dead step, span <= 6 dB, step <= 12 dB', v, `kRows of ${macro}`);
+  }
+  csv('B-macros', ['patch', 'macro_or_pair', 'value', 'klevel', 'centroid_hz', 'above150_rel', 'corr', 'lev_move', 'cent_move', 't10', 'd_lt_from_first', 'd_win_from_first', 'resid_db'], rows);
+}
+
+// ---- C
+{
+  const C = groups(load('C'));
+  const floors = {};
+  const rows = [];
+  for (const [name, g] of C) {
+    if (!name.startsWith('floor|')) continue;
+    const c = name.split('|')[1];
+    if (g.s0) {
+      floors[c] = floorOf(['s5', 's10'].filter((k) => g[k]).map((k) => dist(g.s0, g[k])));
+      put(`C.floor.${c}`, `context ${c}, 3 seeds`, 'floor', ftxt(floors[c]), '-', 'info');
+    }
+  }
+  for (const [name, g] of C) {
+    if (name.startsWith('floor|')) continue;
+    const [param, ctx] = name.split('|');
+    const f = floors[ctx] || floorOf([]);
+    const keys = Object.keys(g).sort((a, b) => a - b);
+    const rs = keys.map((k) => g[k]);
+    const isSeed = param.startsWith('2 ');
+    const max = {};
+    let anyFloor = false, anyMin = false;
+    for (let i = 0; i < rs.length; i++)
+      for (let j = i + 1; j < rs.length; j++) {
+        const d = dist(rs[i], rs[j]);
+        for (const k of Object.keys(MIN)) max[k] = Math.max(max[k] || 0, Math.abs(d[k]));
+        if (over(d, f).length) anyFloor = true;
+        if (over(d, MIN).length) anyMin = true;
+      }
+    const steps = rs.slice(1).map((r, i) => dist(rs[i], r));
+    const so = steps.map((d) => over(d, f).length ? 1 : 0);
+    const sm = steps.map((d) => over(d, MIN).length ? 1 : 0);
+    const jump = Math.max(...steps.map((d) => Math.max(Math.abs(d.K), d.lt)));
+    const maxResid = Math.max(...rs.slice(1).map((r) => r.resid));
+    const same = [];
+    for (let i = 1; i < rs.length; i++) if (rs[i].win.join() === rs[i - 1].win.join() && rs[i].klevel === rs[i - 1].klevel) same.push(`${keys[i - 1]}=${keys[i]}`);
+    rs.forEach((r, i) => { const d = dist(rs[0], r); rows.push([param, ctx, keys[i], f2(r.klevel), f1(r.cent), r.corr, r.levMove, r.centMove, r.t10, r.tail, r.above150Rel, f2(d.lt), f2(d.win), f2(d.desc), f2(r.resid)]); });
+    const list = rs.length !== 5;
+    let v = 'ok';
+    const notes = [];
+    if (!anyFloor && !isSeed) {
+      v = anyMin ? 'suspicious' : 'bad';
+      notes.push(anyMin ? 'above fixed minima, never above seed floor' : 'no audible change anywhere');
+    }
+    if (!list && anyMin && sm.reduce((a, b) => a + b, 0) === 1) { v = v === 'bad' ? v : 'suspicious'; notes.push(`audible in one quarter only (${sm.join('')})`); }
+    if (jump > 12 && !isSeed) { v = v === 'bad' ? v : 'suspicious'; notes.push(`jump ${f1(jump)} dB between two steps`); }
+    if (same.length) { v = v === 'bad' ? v : 'suspicious'; notes.push(`identical steps ${same.slice(0, 5).join(',')}`); }
+    put(`C.${param}`, `context ${ctx}, ${rs.length} steps`, 'largest change',
+      `K ${f1(max.K)}, lt ${f1(max.lt)}, win ${f1(max.win)}, cent ${f1(max.cent)} st, corr ${f2(max.corr)}, levMove ${f1(max.levMove)}, centMove ${f1(max.centMove)}, t10 ${f1(max.t10)}, tail ${f1(max.tail)}, desc ${f1(max.desc)}, resid ${f1(maxResid)}; steps floor ${so.join('')} min ${sm.join('')}${notes.length ? ' ; ' + notes.join('; ') : ''}`,
+      'audible above seed floor in more than one quarter, step <= 12 dB', v, 'see the route of this ID in param_routes.h');
+  }
+  csv('C-params', ['param', 'context', 'value_norm', 'klevel', 'centroid_hz', 'corr', 'lev_move', 'cent_move', 't10', 'tail', 'above150_rel', 'd_lt_from_first', 'd_win_from_first', 'd_desc_from_first', 'resid_db'], rows);
+}
+
+// ---- N
+{
+  const rows = [];
+  for (const [name, g] of groups(load('N'))) {
+    if (!g.lo || !g.switched || !g.hi) continue;
+    const sw = g.switched.resid, hi = g.hi.resid;
+    rows.push([name, sw, hi]);
+    let verdict = 'info', t = 'reaches the held note';
+    if (hi < -40) t = 'too weak in this context to tell';
+    else if (sw < -60) t = 'no effect on the held note (envelope stages already past, or next note only)';
+    else if (hi - sw > 30) t = 'barely reaches the held note';
+    put(`N.${name}`, 'set at 4 s on a held note, against the value set before the note', 'residual switched / hi vs lo (dB)', `${sw} / ${hi} : ${t}`, '-', verdict);
+  }
+  csv('N-nextnote', ['param', 'resid_switched_db', 'resid_hi_db'], rows);
+}
+
+for (const part of ['X', 'L', 'M', 'C2']) {
+  for (const r of load(part)) {
+    const v = `resid ${r.resid} dB, K ${r.klevel}, corr ${r.corr}, mono loss ${r.monoLoss} dB, t40 ${r.t40} s, above150 ${r.above150Rel} dB, ceiling share ${r.hotShare}`;
+    put(`${part}.${r.group}`, r.key, 'follow-up', v, '-', 'info');
+  }
+}
+const head = fs.existsSync(`${dir}/defs.txt`) ? fs.readFileSync(`${dir}/defs.txt`, 'utf8') : '';
+fs.writeFileSync(`${dir}/audit_audibility-results.txt`, `${head}\nCOUNT: ${out.length} rows, ${counts.bad} bad, ${counts.suspicious} suspicious, ${counts.ok} ok, ${counts.info} info.\n\n${out.join('\n')}\n`);
+console.log(JSON.stringify(counts), out.length);
