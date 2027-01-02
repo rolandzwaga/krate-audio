@@ -74,7 +74,7 @@ using PipelineEmptyEventList = Krate::Test::EventList;
 // Mock: NoteOn Event List (fires once)
 // =============================================================================
 
-class PipelineNoteOnEvents : public Steinberg::Vst::IEventList {
+class PipelineNoteOnEvents final : public Steinberg::Vst::IEventList {
 public:
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void**) override {
         return Steinberg::kNoInterface;
@@ -105,7 +105,7 @@ public:
 // Helper: compute RMS of a buffer
 // =============================================================================
 
-static float computeRMS(const float* buffer, size_t numSamples) {
+float computeRMS(const float* buffer, size_t numSamples) {
     if (numSamples == 0) return 0.0f;
     double sumSq = 0.0;
     for (size_t i = 0; i < numSamples; ++i) {
@@ -124,14 +124,14 @@ static float computeRMS(const float* buffer, size_t numSamples) {
 // For our test, we use the DSP ModSource enum directly:
 //   srcNorm = static_cast<int>(modSource) / 13.0
 
-static double sourceToNormalized(ModSource src) {
+double sourceToNormalized(ModSource src) {
     return static_cast<double>(static_cast<int>(src)) /
            static_cast<double>(Ruinae::kModSourceCount - 1);
 }
 
 // Destination normalized: index / (kModDestCount - 1)
 // Index 0 = GlobalFilterCutoff
-static double destToNormalized(int destIndex) {
+double destToNormalized(int destIndex) {
     return static_cast<double>(destIndex) /
            static_cast<double>(Ruinae::kModDestCount - 1);
 }
@@ -140,7 +140,7 @@ static double destToNormalized(int destIndex) {
 // amount 1.0 → normalized 1.0
 // amount 0.0 → normalized 0.5
 // amount -1.0 → normalized 0.0
-static double amountToNormalized(float amount) {
+double amountToNormalized(float amount) {
     return static_cast<double>((amount + 1.0f) / 2.0f);
 }
 
@@ -159,7 +159,7 @@ struct ModSourcePipelineFixture {
     PipelineEmptyEventList emptyEvents;
     std::vector<float> outL;
     std::vector<float> outR;
-    float* channelBuffers[2];
+    float* channelBuffers[2] = {nullptr, nullptr};
     Steinberg::Vst::AudioBusBuffers outputBus{};
     Steinberg::Vst::ProcessData data{};
     static constexpr size_t kBlockSize = 512;
@@ -188,11 +188,11 @@ struct ModSourcePipelineFixture {
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kBlockSize);
         processor.setupProcessing(setup);
-        processor.setActive(true);
+        processor.setActive(static_cast<Steinberg::TBool>(true));
     }
 
     ~ModSourcePipelineFixture() {
-        processor.setActive(false);
+        processor.setActive(static_cast<Steinberg::TBool>(false));
         processor.terminate();
     }
 
@@ -724,7 +724,7 @@ TEST_CASE("Inactive sidechain bus with buffers does not replace self-analysis",
         REQUIRE(f.processor.activateBus(Steinberg::Vst::kAudio, Steinberg::Vst::kInput, 0,
                                         true) == Steinberg::kResultTrue);
     }
-    const bool busActive = f.processor.getAudioInput(0)->isActive();
+    const bool busActive = f.processor.getAudioInput(0)->isActive() != 0;
 
     // Transient -> Master Volume (destination dropdown index 2 = RuinaeModDest 66)
     PipelineParamChanges setup;
@@ -797,14 +797,14 @@ TEST_CASE("LFO1 rate at normalized 1.0 runs at 50 Hz", "[integration][lfo]") {
     constexpr Steinberg::int32 kSubBlock = 64;
 
     ModSourcePipelineFixture f;
-    f.processor.setActive(false);
+    f.processor.setActive(static_cast<Steinberg::TBool>(false));
     Steinberg::Vst::ProcessSetup setup{};
     setup.processMode = Steinberg::Vst::kRealtime;
     setup.symbolicSampleSize = Steinberg::Vst::kSample32;
     setup.sampleRate = kSampleRate;
     setup.maxSamplesPerBlock = kSubBlock;
     REQUIRE(f.processor.setupProcessing(setup) == Steinberg::kResultTrue);
-    f.processor.setActive(true);
+    f.processor.setActive(static_cast<Steinberg::TBool>(true));
     f.data.numSamples = kSubBlock;
 
     Steinberg::Vst::ProcessContext ctx{};
@@ -1193,14 +1193,13 @@ struct SteppedSourceRig : ModSourcePipelineFixture {
     double ppq = 0.0;
     size_t callLength = 32;
 
-    SteppedSourceRig(ModSource source, double tempo) {
+    SteppedSourceRig(ModSource source, double tempo) : isRandom(source == ModSource::Random) {
         ctx.sampleRate = kRate;
         ctx.tempo = tempo;
         data.processContext = &ctx;
         route.addChange(Ruinae::kModMatrixSlot0SourceId, sourceToNormalized(source));
         route.addChange(Ruinae::kModMatrixSlot0DestId, destToNormalized(0));
         route.addChange(Ruinae::kModMatrixSlot0AmountId, amountToNormalized(1.0f));
-        isRandom = source == ModSource::Random;
     }
 
     void syncTo(int noteIndex) {
@@ -1258,7 +1257,7 @@ struct SteppedSourceRig : ModSourcePipelineFixture {
 
 private:
     PipelineParamChanges route;
-    bool isRandom = false;
+    bool isRandom;
     bool routed = false;
 };
 
@@ -1355,13 +1354,13 @@ TEST_CASE("Synced Sample and Hold follows a jump of the song position", "[.][par
             rig.syncTo(kQuarterNote);
             (void)rig.playAndFindChanges(50000);
             rig.ppq = 1.5;  // the next beat is half a beat away
-            constexpr size_t kLength = 3 * 22050;
+            constexpr size_t kLength = size_t{3} * 22050;
             checkStepsOnGrid(rig.playAndFindChanges(kLength), 0.5 * kBeatAt120, kBeatAt120, kLength);
         }
         DYNAMIC_SECTION(s.name << ", a loop of four beats") {
             SteppedSourceRig rig(s.source, 120.0);
             rig.syncTo(kQuarterNote);
-            constexpr size_t kLoop = 4 * 22050;
+            constexpr size_t kLoop = size_t{4} * 22050;
             rig.callLength = 30;  // the loop is a whole number of calls
             std::vector<size_t> changes;
             for (size_t pass = 0; pass < 3; ++pass) {

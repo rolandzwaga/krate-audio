@@ -42,9 +42,9 @@ using namespace Krate::DSP;
 // Test Constants
 // =============================================================================
 
-static constexpr float kTestSampleRate = 44100.0f;
-static constexpr size_t kTestBlockSize = 512;
-static constexpr float kTestMaxDelayMs = 5000.0f;
+constexpr float kTestSampleRate = 44100.0f;
+constexpr size_t kTestBlockSize = 512;
+constexpr float kTestMaxDelayMs = 5000.0f;
 
 // =============================================================================
 // Helper Functions
@@ -1234,9 +1234,10 @@ struct LimiterRamp {
     /// The tap is read before the sample is written, so one pass takes the delay and one sample.
     static constexpr size_t kLoop = kPeriod + 1;
     std::vector<float> out;
-    float inputStep = 0.0f;
+    float inputStep;
 
-    LimiterRamp(float from, float to, size_t echoes) {
+    LimiterRamp(float from, float to, size_t echoes)
+        : inputStep((to - from) / static_cast<float>(kPeriod - 1)) {
         TapManager taps = createPreparedTapManager(44100.0f, 512, 1000.0f);
         taps.setTapEnabled(0, true);
         taps.setTapTimeMs(0, 10.0f);
@@ -1247,7 +1248,6 @@ struct LimiterRamp {
         taps.snapSmoothers();
         const size_t total = (echoes + 1) * kLoop;
         std::vector<float> in(total, 0.0f);
-        inputStep = (to - from) / static_cast<float>(kPeriod - 1);
         for (size_t i = 0; i < kPeriod; ++i) in[i] = from + inputStep * static_cast<float>(i);
         out.assign(total, 0.0f);
         std::vector<float> right(total, 0.0f);

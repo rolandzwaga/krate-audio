@@ -3418,13 +3418,13 @@ struct PanRig {
 
     void render(double seconds) {
         constexpr size_t kBlock = 64;
-        std::array<float, kBlock> l{};
-        std::array<float, kBlock> r{};
+        std::array<float, kBlock> leftBlock{};
+        std::array<float, kBlock> rightBlock{};
         const auto blocks = static_cast<size_t>(std::llround(seconds * kSwitchSampleRate / kBlock));
         for (size_t b = 0; b < blocks; ++b) {
-            engine->processBlock(l.data(), r.data(), kBlock);
-            left.insert(left.end(), l.begin(), l.end());
-            right.insert(right.end(), r.begin(), r.end());
+            engine->processBlock(leftBlock.data(), rightBlock.data(), kBlock);
+            left.insert(left.end(), leftBlock.begin(), leftBlock.end());
+            right.insert(right.end(), rightBlock.begin(), rightBlock.end());
         }
     }
 
@@ -3508,11 +3508,11 @@ TEST_CASE("RuinaeEngine: a polyphony change does not move sounding voices", "[ru
         rig.left.clear();
         rig.right.clear();
         rig.renderApplied(0.2, 2, 1.0f);
-        const float l = computeRMS(rig.left.data(), rig.left.size());
-        const float r = computeRMS(rig.right.data(), rig.right.size());
-        INFO("RMS left " << l << ", right " << r);
-        REQUIRE(r > 1e-3f);
-        CHECK(l <= 1e-3f * r);
+        const float leftRms = computeRMS(rig.left.data(), rig.left.size());
+        const float rightRms = computeRMS(rig.right.data(), rig.right.size());
+        INFO("RMS left " << leftRms << ", right " << rightRms);
+        REQUIRE(rightRms > 1e-3f);
+        CHECK(leftRms <= 1e-3f * rightRms);
     }
 
     SECTION("a spread change still moves a voice that kept its position, without a step") {
@@ -3523,10 +3523,10 @@ TEST_CASE("RuinaeEngine: a polyphony change does not move sounding voices", "[ru
         rig.renderApplied(0.5, 2, 0.0f);
         const size_t tail = rig.left.size() - 4800;
         rig.checkNoStepAt(changeAt, tail);
-        const float l = computeRMS(rig.left.data() + tail, 4800);
-        const float r = computeRMS(rig.right.data() + tail, 4800);
-        INFO("RMS at spread 0: left " << l << ", right " << r);
-        CHECK(l == Approx(r).epsilon(0.001));
+        const float leftRms = computeRMS(rig.left.data() + tail, 4800);
+        const float rightRms = computeRMS(rig.right.data() + tail, 4800);
+        INFO("RMS at spread 0: left " << leftRms << ", right " << rightRms);
+        CHECK(leftRms == Approx(rightRms).epsilon(0.001));
     }
 }
 
