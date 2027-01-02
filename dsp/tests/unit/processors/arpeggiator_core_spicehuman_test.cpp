@@ -3,7 +3,11 @@
 // Split from the former 17k-line arpeggiator_core_test.cpp (D1). Shared helpers in
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
+
+#include <catch2/generators/catch_generators.hpp>
+
 #include <algorithm>
+#include <cstdlib>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -2413,6 +2417,199 @@ TEST_CASE("GMF-009: gate NoteOff never precedes its own humanized NoteOn (short 
     const int inverted = countInvertedPairs(sortedByOffset(events));
     INFO("gate NoteOffs sorting before their own NoteOn: " << inverted);
     CHECK(inverted == 0);
+}
+
+// =============================================================================
+// Humanize stays inside the step (Gradus audit T2.2: GRA-039, GRA-077), and a note that did not start gets no NoteOff
+// (T2.6: GRA-076)
+// =============================================================================
+
+TEST_CASE("Humanize moves a ratchet burst as a whole", "[processors][arpeggiator_core]") {
+    constexpr size_t kSteps = 200;
+    constexpr size_t kHits = 4;
+    const auto [noteValue, stepSamples] =
+        GENERATE(std::pair{NoteValue::Sixteenth, 6000}, std::pair{NoteValue::ThirtySecond, 3000});
+    INFO("step of " << stepSamples << " samples");
+
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 500);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(noteValue, NoteModifier::None);
+    arp.setGateLength(80.0f);
+    arp.setHumanize(1.0f);
+    arp.setRatchetDecay(40.0f);
+    arp.ratchetLane().setLength(1);
+    arp.ratchetLane().setStep(0, static_cast<uint8_t>(kHits));
+    arp.noteOn(60, 100);
+
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 500;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    const auto events = sortedByOffset(collectEvents(arp, ctx, kSteps * static_cast<size_t>(stepSamples) / 500));
+
+    // Each NoteOn with the time to the next NoteOff.
+    struct Hit {
+        int32_t at;
+        int velocity;
+        int32_t length;
+    };
+    std::vector<Hit> hits;
+    for (size_t i = 0; i < events.size(); ++i) {
+        if (events[i].type != ArpEvent::Type::NoteOn) continue;
+        int32_t length = stepSamples;  // the last one may still sound
+        for (size_t j = i + 1; j < events.size(); ++j) {
+            if (events[j].type == ArpEvent::Type::NoteOff) {
+                length = events[j].sampleOffset - events[i].sampleOffset;
+                break;
+            }
+        }
+        hits.push_back({events[i].sampleOffset, events[i].velocity, length});
+    }
+    REQUIRE(hits.size() == kSteps * kHits);
+
+    size_t latePlayed = 0;
+    size_t outOfOrder = 0;
+    size_t unevenSteps = 0;
+    size_t cutHits = 0;
+    int32_t smallestFirstGap = stepSamples;
+    const int32_t subStep = stepSamples / static_cast<int32_t>(kHits);
+    for (size_t k = 0; k < kSteps; ++k) {
+        const Hit* const h = &hits[k * kHits];
+        const auto stepStart = static_cast<int32_t>(k) * stepSamples;
+        if (h[0].at > stepStart + 1) ++latePlayed;
+        if (h[0].at < stepStart - 1 || h[3].at >= stepStart + stepSamples) ++outOfOrder;
+        if (h[0].velocity <= h[1].velocity || h[1].velocity <= h[2].velocity || h[2].velocity <= h[3].velocity) {
+            ++outOfOrder;
+        }
+        const std::array<int32_t, 3> gaps{h[1].at - h[0].at, h[2].at - h[1].at, h[3].at - h[2].at};
+        if (std::abs(gaps[0] - gaps[1]) > 1 || std::abs(gaps[1] - gaps[2]) > 1) ++unevenSteps;
+        smallestFirstGap = std::min(smallestFirstGap, gaps[0]);
+        // Gate 80 %, Humanize takes at most a tenth of it: 72 % of the sub-step
+        for (size_t i = 0; i + 1 < kHits; ++i) {
+            if (h[i].length * 10 < subStep * 7) ++cutHits;
+        }
+    }
+    INFO("steps " << kSteps << ", smallest first gap " << smallestFirstGap << " of " << subStep << " samples");
+    CHECK(latePlayed > kSteps / 4);  // Humanize does move the bursts
+    CHECK(outOfOrder == 0);
+    CHECK(unevenSteps == 0);
+    CHECK(cutHits == 0);
+}
+
+TEST_CASE("Humanize keeps the notes in order when the step is shorter than 20 ms",
+          "[processors][arpeggiator_core][humanize]") {
+    constexpr size_t kSteps = 600;
+    const auto [modifier, stepSamples] =
+        GENERATE(std::pair{NoteModifier::None, 750}, std::pair{NoteModifier::Triplet, 500});
+    const auto keys = GENERATE(std::vector<uint8_t>{60, 64, 67, 71}, std::vector<uint8_t>{60});
+    INFO("1/64 steps of " << stepSamples << " samples at 240 BPM, " << keys.size() << " keys");
+
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 500);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(NoteValue::SixtyFourth, modifier);
+    arp.setHumanize(1.0f);
+    for (const uint8_t key : keys) arp.noteOn(key, 100);
+
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 500;
+    ctx.tempoBPM = 240.0;
+    ctx.isPlaying = true;
+    const auto noteOns = filterNoteOns(
+        sortedByOffset(collectEvents(arp, ctx, kSteps * static_cast<size_t>(stepSamples) / ctx.blockSize)));
+    CHECK(noteOns.size() == kSteps);
+
+    size_t wrongNotes = 0;
+    size_t outsideStep = 0;
+    for (size_t k = 0; k < std::min(noteOns.size(), kSteps); ++k) {
+        const auto stepStart = static_cast<int32_t>(k) * stepSamples;
+        const int32_t at = noteOns[k].sampleOffset;
+        if (noteOns[k].note != keys[k % keys.size()]) ++wrongNotes;
+        if (at < stepStart - 1 || at >= stepStart + stepSamples - 1) ++outsideStep;
+    }
+    CHECK(wrongNotes == 0);
+    CHECK(outsideStep == 0);
+}
+
+TEST_CASE("A note that waits for its strum or humanize delay gets no NoteOff when it is taken back",
+          "[processors][arpeggiator_core][strum][humanize][ordering]") {
+    constexpr size_t kTwoSteps = 12000;
+
+    const auto base = [](ArpeggiatorCore& arp, float gate) {
+        arp.prepare(48000.0, 50);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        arp.setGateLength(gate);
+    };
+    const auto strummedTriad = [&base](ArpeggiatorCore& arp, float gate) {
+        base(arp, gate);
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+        arp.setStrumTime(50.0f);  // 2400 samples of the 6000 of a step
+        arp.noteOn(60, 100);
+    };
+
+    // A pitch that still sounds from an earlier strike ends, a pitch that waits for its first strike gets nothing.
+    const auto checkStops = [](const auto& configure) {
+        const auto check = [&configure](const char* how, const auto& stop) {
+            const StopSweepResult r = sweepStops(configure, stop, kTwoSteps);
+            INFO(how << " at " << r.stops << " positions: first stray NoteOff with the stop at " << r.firstStray
+                     << ", first hanging note with the stop at " << r.firstHang);
+            CHECK(r.soundingAtStop > r.stops / 2);
+            CHECK(r.strayNoteOffs == 0);
+            CHECK(r.hangs == 0);
+        };
+        check("keys released", [](ArpeggiatorCore& arp, BlockContext&) {
+            for (const uint8_t key : {60, 64, 67, 71}) arp.noteOff(key);
+        });
+        check("arp switched off", [](ArpeggiatorCore& arp, BlockContext&) { arp.setEnabled(false); });
+        check("plug-in deactivated and activated", [](ArpeggiatorCore& arp, BlockContext&) {
+            arp.requestPanicNoteOff();
+            arp.resetRetainingPanicNoteOff();
+        });
+    };
+
+    SECTION("strummed triad") {
+        checkStops([&](ArpeggiatorCore& arp) { strummedTriad(arp, 80.0f); });
+    }
+    SECTION("strummed triad, gate 150 %, Humanize: the chord before still sounds") {
+        checkStops([&](ArpeggiatorCore& arp) {
+            strummedTriad(arp, 150.0f);
+            arp.setHumanize(1.0f);
+        });
+    }
+    SECTION("strummed triad with ratchet 2: a pitch sounds from the first hit and waits for the second") {
+        checkStops([&](ArpeggiatorCore& arp) {
+            strummedTriad(arp, 80.0f);
+            arp.ratchetLane().setLength(1);
+            arp.ratchetLane().setStep(0, static_cast<uint8_t>(2));
+        });
+    }
+    SECTION("single notes with Humanize") {
+        checkStops([&](ArpeggiatorCore& arp) {
+            base(arp, 80.0f);
+            arp.setHumanize(1.0f);
+            for (const uint8_t key : {60, 64, 67, 71}) arp.noteOn(key, 100);
+        });
+    }
+    SECTION("the rate changes to 1/64 inside a strum: the next step comes before the strum has ended") {
+        const StopSweepResult r = sweepStops([&](ArpeggiatorCore& arp) { strummedTriad(arp, 80.0f); },
+                                             [](ArpeggiatorCore& arp, BlockContext& ctx) {
+                                                 arp.setNoteValue(NoteValue::SixtyFourth, NoteModifier::None);
+                                                 // the host grid: 24000 samples per quarter note
+                                                 arp.syncToMusicalPosition(
+                                                     static_cast<double>(ctx.transportPositionSamples) / 24000.0);
+                                             },
+                                             kTwoSteps);
+        INFO("first stray NoteOff with the change at " << r.firstStray);
+        CHECK(r.strayNoteOffs == 0);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

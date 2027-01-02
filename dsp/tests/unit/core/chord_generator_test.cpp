@@ -10,6 +10,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
 #define KRATE_UNITY_ID
@@ -381,6 +385,58 @@ TEST_CASE("ChordGenerator: Voicing on single note is no-op",
     applyVoicing(chord, VoicingMode::Spread, 42);
     CHECK(chord.notes[0] == 60);
     CHECK(chord.count == 1);
+}
+
+// =============================================================================
+// Inverted chords wider than an octave (Gradus audit GRA-034)
+// =============================================================================
+
+TEST_CASE("ChordGenerator: Drop-2 on an inverted ninth drops the second-highest voice", "[chord-generator]") {
+    ScaleHarmonizer harmonizer;
+    harmonizer.setKey(0);
+
+    const auto sortedNotes = [](const ChordResult& chord) {
+        std::vector<int> notes(chord.notes.begin(), chord.notes.begin() + static_cast<std::ptrdiff_t>(chord.count));
+        std::sort(notes.begin(), notes.end());
+        return notes;
+    };
+
+    SECTION("C major ninth on 60, Drop-2") {
+        harmonizer.setScale(ScaleType::Major);
+        const auto voiced = [&](InversionType inversion) {
+            ChordResult chord = generateChordNotes(60, ChordType::Ninth, harmonizer);
+            applyInversion(chord, inversion);
+            applyVoicing(chord, VoicingMode::Drop2, 0);
+            return sortedNotes(chord);
+        };
+        CHECK(voiced(InversionType::Root) == std::vector<int>{59, 60, 64, 67, 74});
+        CHECK(voiced(InversionType::First) == std::vector<int>{60, 64, 67, 71, 74});
+        CHECK(voiced(InversionType::Second) == std::vector<int>{62, 67, 71, 72, 76});
+        CHECK(voiced(InversionType::Third) == std::vector<int>{64, 71, 72, 74, 79});
+    }
+
+    SECTION("an inversion raises the lowest notes and leaves the chord in pitch order") {
+        for (const auto scale : {ScaleType::Chromatic, ScaleType::Major, ScaleType::NaturalMinor,
+                                 ScaleType::MajorPentatonic, ScaleType::MinorPentatonic}) {
+            harmonizer.setScale(scale);
+            for (const auto type : {ChordType::Dyad, ChordType::Triad, ChordType::Seventh, ChordType::Ninth}) {
+                for (size_t inversion = 0; inversion < static_cast<size_t>(InversionType::kCount); ++inversion) {
+                    ChordResult chord = generateChordNotes(60, type, harmonizer);
+                    auto expected = sortedNotes(chord);
+                    for (size_t r = 0; r < std::min(inversion, chord.count - 1); ++r) {
+                        expected.front() += 12;
+                        std::sort(expected.begin(), expected.end());
+                    }
+                    applyInversion(chord, static_cast<InversionType>(inversion));
+                    const std::vector<int> played(chord.notes.begin(),
+                                                  chord.notes.begin() + static_cast<std::ptrdiff_t>(chord.count));
+                    INFO("scale " << static_cast<int>(scale) << ", chord type " << static_cast<int>(type)
+                                  << ", inversion " << inversion);
+                    CHECK(played == expected);
+                }
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID
