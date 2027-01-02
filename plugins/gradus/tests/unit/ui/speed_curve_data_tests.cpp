@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -245,12 +246,14 @@ TEST_CASE("ArpeggiatorCore actually uses speed curve during step advancement",
         }
     };
 
-    std::vector<size_t> stepsNoCurve, stepsWithCurve;
+    std::vector<size_t> stepsNoCurve;
+    std::vector<size_t> stepsWithCurve;
     runArp(false, stepsNoCurve);
     runArp(true, stepsWithCurve);
 
     // Log the step sequences (first 40 entries)
-    std::string noCurveStr, withCurveStr;
+    std::string noCurveStr;
+    std::string withCurveStr;
     for (size_t i = 0; i < std::min(stepsNoCurve.size(), size_t{40}); ++i)
         noCurveStr += std::to_string(stepsNoCurve[i]) + " ";
     for (size_t i = 0; i < std::min(stepsWithCurve.size(), size_t{40}); ++i)
@@ -259,7 +262,8 @@ TEST_CASE("ArpeggiatorCore actually uses speed curve during step advancement",
     INFO("Steps with curve:    " << withCurveStr);
 
     // Count total step changes (advances) in each run
-    int advancesNoCurve = 0, advancesWithCurve = 0;
+    int advancesNoCurve = 0;
+    int advancesWithCurve = 0;
     for (size_t i = 1; i < stepsNoCurve.size(); ++i)
         if (stepsNoCurve[i] != stepsNoCurve[i-1]) ++advancesNoCurve;
     for (size_t i = 1; i < stepsWithCurve.size(); ++i)
@@ -331,7 +335,7 @@ TEST_CASE("Speed curve presets have the shapes they are named after", "[speed-cu
     };
     const std::array<Shape, 4> shapes = {{
         {.preset = SpeedCurvePreset::Sine,
-         .ideal = [](float x) { return 0.5f + 0.5f * std::sin(2.0f * 3.14159265f * x); }},
+         .ideal = [](float x) { return 0.5f + 0.5f * std::sin(2.0f * std::numbers::pi_v<float> * x); }},
         {.preset = SpeedCurvePreset::Triangle, .ideal = [](float x) { return 1.0f - std::abs(2.0f * x - 1.0f); }},
         {.preset = SpeedCurvePreset::SawtoothUp, .ideal = [](float x) { return x; }},
         {.preset = SpeedCurvePreset::SawtoothDown, .ideal = [](float x) { return 1.0f - x; }},

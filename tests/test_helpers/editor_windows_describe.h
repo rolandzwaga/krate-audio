@@ -17,7 +17,8 @@
 //   CategoryTabBar, PresetBrowserView    the labels of the tabs; the rows of the list
 // ==============================================================================
 
-#include "editor_windows_probe.h"  // includes this file again, after its types: so no #pragma once here
+// It includes this file again, after its types: so no #pragma once here.
+#include "editor_windows_probe.h"  // NOLINT(misc-header-include-cycle) on purpose, see above
 
 #ifndef KRATE_EDITOR_WINDOWS_DESCRIBE_H
 #define KRATE_EDITOR_WINDOWS_DESCRIBE_H

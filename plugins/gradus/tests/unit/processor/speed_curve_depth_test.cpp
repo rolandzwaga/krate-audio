@@ -74,10 +74,10 @@ Gradus::SpeedCurveData sineCurve()
     return curve;
 }
 
-IPtr<MemoryStream> streamOf(const std::vector<char>& bytes)
+IPtr<MemoryStream> streamOf(std::vector<char> bytes)  // by value: write() takes no const
 {
     auto stream = owned(new MemoryStream());
-    REQUIRE(stream->write(const_cast<char*>(bytes.data()), static_cast<int32>(bytes.size()), nullptr) == kResultOk);
+    REQUIRE(stream->write(bytes.data(), static_cast<int32>(bytes.size()), nullptr) == kResultOk);
     stream->seek(0, IBStream::kIBSeekSet, nullptr);
     return stream;
 }
@@ -178,7 +178,7 @@ struct Session {
     std::vector<IPtr<MemoryStream>> states;  ///< loaded one after the other
     IMessage* message = nullptr;
     IParameterChanges* changes = nullptr;
-    int64_t samples = 32 * 5513;  ///< 32 steps of 1/16 at 120 BPM
+    int64_t samples = int64_t{32} * 5513;  ///< 32 steps of 1/16 at 120 BPM
     std::vector<char>* savedAs = nullptr;  ///< getState at the end
 };
 

@@ -10,6 +10,7 @@
 #include "speed_curve_data.h"
 
 #include <algorithm>
+#include <numbers>
 #include <vector>
 #include <cstdint>
 
@@ -91,7 +92,7 @@ inline std::vector<SpeedCurvePoint> generateFlatPreset() {
 /// Sine: one cycle around 0.5, a quarter per segment, with the slope of 0.5 + 0.5 sin(2 pi x) at every point: pi
 /// where it crosses 0.5, 0 at the peak and the trough. Within 0.006 of that sine everywhere.
 inline std::vector<SpeedCurvePoint> generateSinePreset() {
-    constexpr float kPi = 3.14159265f;
+    constexpr auto kPi = std::numbers::pi_v<float>;
     constexpr float kSpan = 0.25f / 3.0f;
     return {
         makeSlopedPoint(0.0f, 0.5f, kPi, kPi, kSpan),
