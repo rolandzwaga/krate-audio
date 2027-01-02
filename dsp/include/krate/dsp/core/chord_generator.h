@@ -72,6 +72,8 @@ struct ChordResult {
 ///   Triad: root, root+2 degrees (3rd), root+4 degrees (5th)
 ///   7th:   root, +2, +4, +6
 ///   9th:   root, +2, +4, +6, +8
+/// In a scale of 6 notes the 7th and 9th are +5 and +7, in one of 8 notes the
+/// 9th is +9: there +6 and +8 only double the root or the 3rd.
 ///
 /// Chromatic: uses fixed semitone intervals.
 ///   Dyad:  root, +7
@@ -99,13 +101,21 @@ struct ChordResult {
     // Define degree offsets for diatonic stacking
     // Dyad: root + 5th (degree +4)
     // Triad: root + 3rd (degree +2) + 5th (degree +4)
-    // 7th: root + 3rd + 5th + 7th (degree +6)
-    // 9th: root + 3rd + 5th + 7th + 9th (degree +8)
+    // 7th: root + 3rd + 5th + 7th (degree +6, see degrees below)
+    // 9th: root + 3rd + 5th + 7th + 9th (degree +8, see degrees below)
 
     // Chromatic intervals
     constexpr std::array<int, 4> kChromaticIntervals = {4, 7, 10, 14};
-    // Diatonic degree offsets (ordered: 3rd, 5th, 7th, 9th)
-    constexpr std::array<int, 4> kDiatonicDegrees = {2, 4, 6, 8};
+    // Diatonic degree offsets (ordered: 3rd, 5th, 7th, 9th). A 7th chord adds a new note to the triad and a 9th chord one
+    // more (Lipyanskiy, Harmony and Duality, arXiv:2309.10719v4, Appendix A, Table 7): {2, 4, 6, 8} does that in
+    // scales of 5 and 7 notes only (GRA-036).
+    std::array<int, 4> degrees = {2, 4, 6, 8};
+    const int degreeCount = ScaleHarmonizer::getScaleIntervals(harmonizer.getScale()).degreeCount;
+    if (degreeCount == 6) {
+        degrees = {2, 4, 5, 7};
+    } else if (degreeCount == 8) {
+        degrees = {2, 4, 6, 9};
+    }
 
     // Determine how many extra notes based on chord type
     size_t extraNotes = 0;
@@ -137,7 +147,7 @@ struct ChordResult {
                     std::clamp(note, 0, 127));
             } else {
                 auto interval = harmonizer.calculate(
-                    static_cast<int>(rootNote), kDiatonicDegrees[i]);
+                    static_cast<int>(rootNote), degrees[i]);
                 result.notes[i + 1] = static_cast<uint8_t>(
                     std::clamp(interval.targetNote, 0, 127));
             }

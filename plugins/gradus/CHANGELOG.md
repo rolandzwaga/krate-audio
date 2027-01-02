@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Speed Curve keeps the loop length of its lane** — A curve also slowed the whole lane down, a sine at full depth to about a third, so the lane drifted away from the others. It now only moves the steps inside the loop, and the lane keeps the average speed you set. Patterns and presets with a curve play differently.
 - **Walk and Markov move through the octaves step by step** — With Octaves above 1 every step jumped to another octave, so Walk sounded like Random and repeated notes became octave leaps. Walk now goes from one held note to the next through all the octaves. Markov changes the octave only where it passes from degree vii to I or back; past the last octave it goes on in the first. The factory presets with Walk or Markov and more than one octave play other notes: Random Walk Drift, Chaos Matrix, Jazz Improv and Meditative Loops.
 - **Octave Mode works in Random, Walk, Gravity and Markov** — Interleaved played the same notes as Sequential. It now plays each picked note in every octave before the next pick. The factory preset Cosmic Entropy (Random, Interleaved) plays other notes.
+- **7th and 9th chords have all their notes in Blues, Whole Tone and the Diminished scales** — They only doubled the root or the third an octave higher, so a 7th in Blues and Whole Tone was the triad again. In C Whole Tone a 9th now plays C E G# A# D. No factory preset changes.
 
 ## [1.12.2] - 2026-12-28
 
