@@ -25,6 +25,7 @@
 #include "test_helpers/arp_shared_handle_golden.h"
 
 #include <cmath>
+#include <utility>
 #include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -249,6 +250,29 @@ TEST_CASE("Lane speed parameters register 1x as their default",
                   param->getInfo().defaultNormalizedValue * (Gradus::kLaneSpeedCount - 1)))]
               == Catch::Approx(1.0f));
     }
+}
+
+// Gradus audit GRA-080: Gradus always runs the arp and always sends its MIDI, so a host user who turned one of these two
+// off saw no change. They keep their ID, their default and their field in the state.
+TEST_CASE("Gradus: the two parameters without an effect are hidden from the host", "[arp][params][flags]") {
+    using Steinberg::Vst::ParameterInfo;
+    Steinberg::Vst::ParameterContainer container;
+    Gradus::registerArpParams(container);
+
+    for (const auto& [id, defaultValue] : {std::pair{Gradus::kArpOperatingModeId, 0.0}, {Gradus::kArpMidiOutId, 0.0}}) {
+        INFO("parameter " << id);
+        auto* param = container.getParameter(id);
+        REQUIRE(param != nullptr);
+        CHECK((param->getInfo().flags & ParameterInfo::kIsHidden) != 0);
+        CHECK((param->getInfo().flags & ParameterInfo::kCanAutomate) == 0);
+        CHECK(param->getInfo().defaultNormalizedValue == defaultValue);
+    }
+
+    // Slide Time moves the audition (GRA-075) and stays a parameter for the user.
+    auto* slideTime = container.getParameter(Gradus::kArpSlideTimeId);
+    REQUIRE(slideTime != nullptr);
+    CHECK((slideTime->getInfo().flags & ParameterInfo::kIsHidden) == 0);
+    CHECK((slideTime->getInfo().flags & ParameterInfo::kCanAutomate) != 0);
 }
 
 }} // namespace KRATE_UNITY_ID

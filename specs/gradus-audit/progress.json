@@ -1982,6 +1982,286 @@
      "krate_demo_host_tests": "not built on Linux (KRATE_PRESENTATION_API is off); runs on Windows and in CI"
     }
    }
+  },
+  {
+   "n": 10,
+   "tasks": [
+    "T3.11",
+    "T4.2",
+    "T4.3",
+    "T4.4",
+    "T4.5"
+   ],
+   "base": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+   "cases": [
+    {
+     "task": "T3.11",
+     "findings": [
+      "GRA-U09"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "MidiNoteDelay: a synced echo that belongs on a step lands on its sample",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/midi_note_delay_test.cpp:2161: FAILED:\n  CHECK( shortAt == \"\" )\nwith expansion:\n  \"61 BPM: 425, 62 BPM: 626, 63 BPM: 746, 65 BPM: 803, 66 BPM: 748, 67 BPM:\n  275, 68 BPM: 87, 69 BPM: 485, 70 BPM: 212, 71 BPM: 853, 73 BPM: 203, 74 BPM:\n  120, 76 BPM: 746, 77 BPM: 591, 78 BPM: 285, 79 BPM: 812, 81 BPM: 499, 82 BPM:\n  72, 83 BPM: 592, 84 BPM: 851, 85 BPM: 748, 86 BPM: 749, 87 BPM: 747, 88 BPM:\n  611, 89 BPM: 487, 91 BPM: 748, 92 BPM: 748, 93 BPM: 914, 94 BPM: 748, 95 BPM:\n  861, 97 BPM: 747, 98 BPM: 761, 99 BPM: 135, 101 BPM: 221, 102 BPM: 659, 103\n  BPM: 615, 104 BPM: 746, 105 BPM: 532, 106 BPM: 604, 107 BPM: 168, 108 BPM:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "ee06644c576fe26f4386b9d22ff38a8e3e46513a"
+     }
+    },
+    {
+     "task": "T4.2",
+     "findings": [
+      "GRA-075"
+     ],
+     "exe": "gradus_tests",
+     "name": "Audition: a Slide step glides from the note before it in Slide Time",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_slide_test.cpp:186: FAILED:\n  CHECK( std::abs(worst.note - expected(worst.ms)) < 0.1 )\nwith expansion:\n  9.76400406867114157 < 0.10000000000000001\nwith messages:\n  44100 Hz, blocks of 64\n  Slide Time 200 ms\n  the worst cycle of 535 to 1000 ms, at 537.267 ms: pitch 72, expected 62.236\n\n-------------------------------------------------------------------------------",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "8dc1452e3074721f7340e17c72555cc7c7ab17da"
+     }
+    },
+    {
+     "task": "T4.2",
+     "findings": [
+      "GRA-075"
+     ],
+     "exe": "gradus_tests",
+     "name": "Audition: each note of a chord glides from the nearest note of the chord before",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_slide_test.cpp:281: FAILED:\n  CHECK( heard == nearest[i] )\nwith expansion:\n  65 == 64\nwith message:\n  note 65: from 60: 0.011575  from 64: 0.026841  from 67: 0.016121  from 65: 0.\n  127682  \n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_slide_test.cpp:281: FAILED:\n  CHECK( heard == nearest[i] )",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "42eae8e5a12b1c0f92cc46382afda4b6f9a7650a"
+     }
+    },
+    {
+     "task": "T4.2",
+     "findings": [
+      "GRA-075"
+     ],
+     "exe": "gradus_tests",
+     "name": "Audition: Slide Time changes the audition only, and without a click",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/audition_slide_test.cpp:290: FAILED:\n  CHECK_FALSE( sameAudio )\nwith expansion:\n  !true\n\n===============================================================================\ntest cases:   1 |   0 passed | 1 failed\nassertions: 532 | 531 passed | 1 failed\n\n",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "945162fc6090f09b200a258f333d844a6b76fbda"
+     }
+    },
+    {
+     "task": "T4.2",
+     "findings": [
+      "GRA-080"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the two parameters without an effect are hidden from the host",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:266: FAILED:\n  CHECK( (param->getInfo().flags & ParameterInfo::kIsHidden) != 0 )\nwith expansion:\n  0 != 0\nwith message:\n  parameter 3000\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/arpeggiator_params_test.cpp:267: FAILED:\n  CHECK( (param->getInfo().flags & ParameterInfo::kCanAutomate) == 0 )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "453e98936bcd285edc97dfe3478e4a16592c3fd3"
+     }
+    },
+    {
+     "task": "T4.3",
+     "findings": [
+      "GRA-017"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus factory presets: every enabled speed curve is not flat",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:81: FAILED:\n  CHECK( *high - *low > 0.1f )\nwith expansion:\n  0.00000003f > 0.100000001f\nwith message:\n  Accelerando_Rush, lane 0, curve preset 4\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:83: FAILED:\n  CHECK( curve.points == Gradus::generatePreset(static_cast<Gradus::SpeedCurvePreset>(curve.presetIndex)) )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "b5c8a9a1eb19dd5143adcc75713ad23e5f9d94f7"
+     }
+    },
+    {
+     "task": "T4.3",
+     "findings": [
+      "GRA-018"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus factory presets: Markov preset matches its cells",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:101: FAILED:\n  CHECK( wrong == 0u )\nwith expansion:\n  49 == 0\nwith message:\n  Jazz_Improv, Markov preset 1: cells that are not its own\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:101: FAILED:\n  CHECK( wrong == 0u )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "fe43eca87d1c04660bd13991adba29f01813fe05"
+     }
+    },
+    {
+     "task": "T4.3",
+     "findings": [
+      "GRA-038"
+     ],
+     "exe": "gradus_tests",
+     "name": "Factory presets Bass Register Lock and Evolving Haze hold their scale",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/preset_browser_load_test.cpp:445: FAILED:\n  CHECK( held.scaleType.load() == static_cast<int>(expected.scale) )\nwith expansion:\n  5 == 6\nwith message:\n  Bass_Register_Lock.vstpreset\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/preset_browser_load_test.cpp:445: FAILED:\n  CHECK( held.scaleType.load() == static_cast<int>(expected.scale) )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "05d264762d52310e4fdffae800948a67f7967b79"
+     }
+    },
+    {
+     "task": "T4.3",
+     "findings": [
+      "GRA-U02"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus factory presets: an inactive delay step holds gate scale 1.0x",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:119: FAILED:\n  CHECK( wrong == 0u )\nwith expansion:\n  32 == 0\nwith message:\n  Prime_Cascade_3x7x11: inactive delay steps at another gate scale, the last of\n  them at 0.473684\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:119: FAILED:\n  CHECK( wrong == 0u )",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "5322a44bad95961bcd5c418cf2f0c99a36342d87"
+     }
+    },
+    {
+     "task": "T4.4",
+     "findings": [
+      "GRA-F101"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus factory presets: pitch lanes written for a scale hold scale degrees",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:502: FAILED:\n  CHECK( pitchLaneOf(lane.file) == lane.steps )\nwith expansion:\n  { 0, 0, 3, 0, -12, 0, 5, 0, 0, 3, 0, 7, -12, 0, 0, 5 }\n  ==\n  { 0, 0, 1, 0, -5, 0, 2, 0, 0, 1, 0, 3, -5, 0, 0, 2 }\nwith message:\n  Arp Acid/Acid_Bass_303.vstpreset\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:502: FAILED:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "382befc1a8a0d36e4276728df50e2e383e97f65f"
+     }
+    },
+    {
+     "task": "T4.4",
+     "findings": [
+      "GRA-F104"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Chaos Matrix plays every step of its pitch lane",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:532: FAILED:\n  CHECK( pitches.size() == lane.size() )\nwith expansion:\n  5 == 11\nwith message:\n  pitches: 52 62 70 74 79 \n\n===============================================================================\ntest cases:    1 |    0 passed | 1 failed\nassertions: 3215 | 3214 passed | 1 failed",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "097d84406a9e87513d93d221f9f98ca28a260fc5"
+     }
+    },
+    {
+     "task": "T4.4",
+     "findings": [
+      "GRA-F105"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the octave jumps of Acid Stab are on its accented steps",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:557: FAILED:\n  CHECK( jump.velocity == loudest )\nwith expansion:\n  30 == 127\nwith message:\n  jump on step 1, velocity 30 of 127, 8.04167 ms\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:558: FAILED:\n  CHECK( jump.ms > 9.0 )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "8de3548df025bd28c52f1d1c072cf373d0187186"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-045"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Falling Legato walks the whole chord",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:568: FAILED:\n  CHECK( classes == std::set<int>{0, 4, 7, 11} )\nwith expansion:\n  { 0 } == { 0, 4, 7, 11 }\nwith message:\n  pitch classes: 0 \n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:573: FAILED:\n  CHECK( accented >= 14 )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "939f9b4e1c9b68d80f8f4107dd32d40b47fc5fbd"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-050"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus factory presets: a programmed chord lane is reachable",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:137: FAILED:\n  CHECK( preset.params->mode.load() != static_cast<int>(Krate::DSP::ArpMode::Chord) )\nwith expansion:\n  9 != 9\nwith message:\n  Euclidean_Chord_Maze\n\n/home/user/krate-audio/plugins/gradus/tests/unit/parameters/factory_preset_data_test.cpp:137: FAILED:\n  CHECK( preset.params->mode.load() != static_cast<int>(Krate::DSP::ArpMode::Chord) )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "b23deb8423f8a92c5e49421bcae8355650989c6c"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-050"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the presets with a chord lane play chords from one key",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:583: FAILED:\n  CHECK( classes.size() >= 4u )\nwith expansion:\n  1 >= 4\nwith messages:\n  Arp Advanced/Euclidean_Chord_Maze.vstpreset\n  pitch classes: 7 \n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:583: FAILED:\n  CHECK( classes.size() >= 4u )",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "478516760e7d8e1b3ef01fcf419bb1e48a5b3c5b"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-072"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Build and Drop plays more than one note of a chord before Fill",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:592: FAILED:\n  CHECK( classes.size() >= 3u )\nwith expansion:\n  1 >= 3\nwith message:\n  pitch classes: 11 \n\n===============================================================================\ntest cases:    1 |    0 passed | 1 failed\nassertions: 1609 | 1608 passed | 1 failed",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "de18b5533bf28734a4184ce35ca364088b9a3f32"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-F102"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Tresillo plays all four keys of a chord and more than three notes",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:601: FAILED:\n  CHECK( pitchClassesOf(notes) == std::set<int>{0, 4, 7, 11} )\nwith expansion:\n  { 0, 7, 11 } == { 0, 4, 7, 11 }\nwith message:\n  pitches: 48 59 67 \n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:602: FAILED:\n  CHECK( pitches.size() >= 6u )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "fcfda89a0dea5a7d41b4102fc2f547b2e11ab171"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-F103"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: the three hits of Tresillo are strong in every bar",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:621: FAILED:\n  CHECK( ghosts == \"\" )\nwith expansion:\n  \"step 3 at 35, step 6 at 40, step 8 at 69, step 11 at 75, step 16 at 75, step\n  38 at 71, step 43 at 70, step 46 at 74, step 48 at 35, step 51 at 40, step 56\n  at 76, step 78 at 35, step 83 at 71, step 86 at 75, step 88 at 70, step 91 at\n  75, step 96 at 40, step 118 at 70, step 123 at 35, step 126 at 40, \"\n  ==\n  \"\"\n",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "b6561e55ee4b581757ad2ee1fc92ec49ac53a89c"
+     }
+    },
+    {
+     "task": "T4.5",
+     "findings": [
+      "GRA-U08"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Fading Canon plays its echoes",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:640: FAILED:\n  CHECK( tooShort == 0 )\nwith expansion:\n  208 == 0\nwith message:\n  1 keys at 97 BPM: 128 played notes, 208 echoes\n\n/home/user/krate-audio/plugins/gradus/tests/unit/vst/factory_preset_load_test.cpp:640: FAILED:\n  CHECK( tooShort == 0 )\nwith expansion:",
+      "head": "ce8d555332b3e9e7a2da5668230c1946c4a28b7d",
+      "body": "37f6fa56a8166c5f81e7918ae8f45a838f910a34"
+     }
+    }
+   ],
+   "closed": null
   }
  ]
 }

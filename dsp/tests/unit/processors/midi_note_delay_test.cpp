@@ -2094,4 +2094,74 @@ TEST_CASE("MidiNoteDelay: two strikes of one pitch at one sample keep the note's
     CHECK(echoes == 6);  // three repeats on each pitch
 }
 
+// Gradus audit GRA-U09: the step edge lost its rounding rest and the delay was a float in ms, so an echo that belongs
+// on a step could fall one sample beside it. One sample early on the pitch that is played there, it was a click: the
+// played note ended it at once.
+TEST_CASE("MidiNoteDelay: a synced echo that belongs on a step lands on its sample", "[MidiNoteDelay][sync]")
+{
+    constexpr double kRate = 48000.0;
+    constexpr size_t kSteps = 750;
+    constexpr int kTempi = 121;  // 60 to 180 BPM
+    const size_t blockSize = GENERATE(size_t{512}, size_t{64});
+    const int delayValue = GENERATE(kEighthDelay, kQuarterDelay);
+    INFO("block size " << blockSize << ", an echo every " << (delayValue == kEighthDelay ? "1/8" : "1/4"));
+
+    std::string shortAt;   // the tempi with a note under 3 ms, and how many
+    std::string besideAt;  // the tempi with an echo that is not on the sample of a step
+    size_t echoes = 0;
+    for (int i = 0; i < kTempi; ++i) {
+        const double tempo = 60.0 + i;
+        ArpeggiatorCore arp;
+        arp.prepare(kRate, blockSize);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setOctaveRange(2);  // one key: its two octaves in turn
+        arp.setNoteValue(NoteValue::Eighth, NoteModifier::None);
+        arp.setGateLength(50.0f);
+        arp.noteOn(60, 100);
+        MidiNoteDelay delay;
+        auto config = echoesEvery(delayValue, 1.0f, 0);
+        config.feedbackCount = 6;
+        delay.setStepConfig(0, config);
+
+        ArpWithEchoes played;
+        std::array<ArpEvent, 128> arpEvents{};
+        std::array<ArpEvent, 512> output{};
+        const auto ctx = makeCtx(kRate, blockSize, tempo);
+        const auto total = static_cast<int64_t>(static_cast<double>(kSteps) * kRate * 30.0 / tempo);
+        for (int64_t start = 0; start < total; start += static_cast<int64_t>(blockSize)) {
+            const auto append = [start](std::vector<ArpEvent>& stream, std::span<const ArpEvent> events) {
+                for (ArpEvent e : events) {
+                    e.sampleOffset += static_cast<int32_t>(start);
+                    stream.push_back(e);
+                }
+            };
+            const size_t arpCount = arp.processBlock(ctx, arpEvents);
+            append(played.arp, std::span<const ArpEvent>(arpEvents).first(arpCount));
+            const size_t count =
+                delay.process(ctx, std::span<const ArpEvent>(arpEvents), arpCount, std::span<ArpEvent>(output));
+            append(played.out, std::span<const ArpEvent>(output).first(count));
+        }
+
+        std::vector<int64_t> steps;
+        for (const auto& note : notesOf(played.arp)) steps.push_back(note.on);
+        REQUIRE(steps.size() >= kSteps);
+        const auto notes = notesOf(played.out);
+        echoes += notes.size() - steps.size();
+        const auto tooShort = std::count_if(notes.begin(), notes.end(), [](const NoteSpan& n) {
+            return n.off >= 0 && n.length() < 144;  // 3 ms
+        });
+        const auto beside = std::count_if(notes.begin(), notes.end(), [&steps](const NoteSpan& n) {
+            return n.on <= steps.back() && !std::binary_search(steps.begin(), steps.end(), n.on);
+        });
+        const std::string bpm = std::to_string(60 + i) + " BPM: ";
+        if (tooShort > 0) shortAt += bpm + std::to_string(tooShort) + ", ";
+        if (beside > 0) besideAt += bpm + std::to_string(beside) + ", ";
+    }
+    CHECK(shortAt == "");
+    CHECK(besideAt == "");
+    // Every second 1/8 echo falls on the other octave and sounds; a 1/4 echo always gives way to the played note.
+    if (delayValue == kEighthDelay) CHECK(echoes > kSteps * static_cast<size_t>(kTempi) / 2);
+}
+
 }} // namespace KRATE_UNITY_ID

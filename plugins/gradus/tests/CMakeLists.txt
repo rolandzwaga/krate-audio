@@ -49,6 +49,9 @@ add_executable(gradus_tests
     # Arp param save/load round-trip guardrail over the shared 3000-3372 range (D3)
     unit/parameters/arpeggiator_params_test.cpp
 
+    # What the factory presets hold: curves, Markov cells, delay steps, chord lanes (Gradus audit T4.3, T4.5)
+    unit/parameters/factory_preset_data_test.cpp
+
     # VST3 validation and parameter tests
     unit/vst/gradus_vst_tests.cpp
 
@@ -139,6 +142,9 @@ add_executable(gradus_tests
 
     # Audition voices render between events with a smoothed gain (block-rate T3.24: BR-073, BR-195, BR-197)
     unit/processor/audition_segmented_render_test.cpp
+
+    # The audition glides on a Slide step in Slide Time (Gradus audit GRA-075)
+    unit/processor/audition_slide_test.cpp
 
     # The audition voice keeps its level and spectrum at every rate (block-rate T5.40: BR-200)
     unit/processor/audition_rate_level_test.cpp
