@@ -29,12 +29,16 @@ constexpr float kLaneAdvanceTolerance = 1e-4f;
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                                std::span<ArpEvent> outputEvents) noexcept {
     size_t consumed = 0;
-    return processBlockImpl(ctx, outputEvents, false, consumed);
+    const size_t written = processBlockImpl(ctx, outputEvents, false, consumed);
+    countStrikes(outputEvents.first(written));
+    return written;
 }
 
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
                                      size_t& consumedSamples) noexcept {
-    return processBlockImpl(ctx, outputEvents, true, consumedSamples);
+    const size_t written = processBlockImpl(ctx, outputEvents, true, consumedSamples);
+    countStrikes(outputEvents.first(written));
+    return written;
 }
 
 size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
@@ -1254,6 +1258,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     if ((std::find(newNotes, newEnd, old) != newEnd) != struckAgain) continue;
                     // An old note whose own strum has not reached it yet does not start in this step.
                     dropUnsoundedNoteOns(old, humanizedSampleOffset, samplesProcessed);
+                    if (!needsNoteOff(old, outputEvents.first(eventCount))) continue;
                     if (!emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = old, .velocity = 0,
                                               .sampleOffset = releaseOffset},
                                      samplesProcessed, outputEvents, eventCount, maxEvents) &&

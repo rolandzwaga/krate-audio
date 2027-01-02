@@ -293,13 +293,19 @@ public:
     }
 
     /// @brief The activation reset: the core starts as a fresh one does (the PRNGs from their construction seeds,
-    /// then reset()), keeping only an outstanding panic note-off obligation, which the next `processBlock` discharges.
+    /// then reset()), keeping only an outstanding panic note-off obligation, which the next `processBlock` discharges:
+    /// every note that sounds, and every NoteOff still waiting in either queue (GRA-028). Waiting NoteOns are dropped.
     /// reset() alone keeps the continuous randomness of FR-035 (bar, loop and transport restarts call it).
     void resetRetainingPanicNoteOff() noexcept {
         const bool panic = panicRequested_;
         const bool disableNoteOff = needsDisableNoteOff_;
         const auto savedNotes = currentArpNotes_;
         const size_t savedCount = currentArpNoteCount_;
+        const auto savedNoteOffs = pendingNoteOffs_;
+        const size_t savedNoteOffCount = pendingNoteOffCount_;
+        const auto savedDeferred = deferredEvents_;
+        const size_t savedDeferredCount = deferredEventCount_;
+        const auto savedStrikes = soundingStrikes_;
 
         reseedRandomState();
         reset();
@@ -307,6 +313,14 @@ public:
         if (panic) {
             currentArpNotes_ = savedNotes;
             currentArpNoteCount_ = savedCount;
+            pendingNoteOffs_ = savedNoteOffs;
+            pendingNoteOffCount_ = savedNoteOffCount;
+            for (size_t i = 0; i < savedDeferredCount; ++i) {
+                if (savedDeferred[i].event.type == ArpEvent::Type::NoteOff) {
+                    deferredEvents_[deferredEventCount_++] = savedDeferred[i];
+                }
+            }
+            soundingStrikes_ = savedStrikes;
             panicRequested_ = true;
             needsDisableNoteOff_ = disableNoteOff;
         }
@@ -329,6 +343,7 @@ public:
         pendingNoteOffCount_ = 0;
         deferredEventCount_ = 0;
         deferredOverflowCount_ = 0;
+        soundingStrikes_.fill(0);
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
         physicalKeysHeld_ = 0;
@@ -1486,15 +1501,55 @@ private:
         return true;
     }
 
+    /// @brief NoteOns of `note` sent without a NoteOff after them, `written` (this call's events so far) included.
+    [[nodiscard]] size_t strikesSounding(uint8_t note, std::span<const ArpEvent> written) const noexcept {
+        size_t strikes = soundingStrikes_[note];
+        for (const ArpEvent& e : written) {
+            if (e.note != note) continue;
+            if (e.type == ArpEvent::Type::NoteOn) {
+                ++strikes;
+            } else if (e.type == ArpEvent::Type::NoteOff && strikes > 0) {
+                --strikes;
+            }
+        }
+        return strikes;
+    }
+
+    /// @brief Take a finished call's events into soundingStrikes_.
+    void countStrikes(std::span<const ArpEvent> written) noexcept {
+        for (const ArpEvent& e : written) {
+            uint8_t& strikes = soundingStrikes_[e.note];
+            if (e.type == ArpEvent::Type::NoteOn) {
+                if (strikes < UINT8_MAX) ++strikes;
+            } else if (e.type == ArpEvent::Type::NoteOff && strikes > 0) {
+                --strikes;
+            }
+        }
+    }
+
+    /// @brief Whether `note` has a strike, sent or waiting, that no waiting release ends: only then is a NoteOff due.
+    [[nodiscard]] bool needsNoteOff(uint8_t note, std::span<const ArpEvent> written) const noexcept {
+        size_t strikes = strikesSounding(note, written);
+        size_t releases = 0;
+        for (size_t i = 0; i < deferredEventCount_; ++i) {
+            const ArpEvent& e = deferredEvents_[i].event;
+            if (e.note != note) continue;
+            if (e.type == ArpEvent::Type::NoteOn) ++strikes;
+            if (e.type == ArpEvent::Type::NoteOff) ++releases;
+        }
+        return strikes > releases;
+    }
+
     /// @brief Release a tracked note at `offset` (>= position). A NoteOn of that
     /// note still deferred to the release sample or later has not sounded and
     /// is dropped, so a release can never precede its own NoteOn and strand the
-    /// note; the NoteOff is sent regardless (the pitch may also be sounding from
-    /// an earlier strike, and a NoteOff for a silent pitch is harmless).
+    /// note. It takes its NoteOff with it: one is sent only when the pitch also
+    /// sounds from an earlier strike (GRA-076).
     /// @return false when the NoteOff was dropped (the output span is full).
     bool releaseArpNote(uint8_t note, int32_t offset, size_t position, std::span<ArpEvent> outputEvents,
                         size_t& eventCount, size_t maxEvents) noexcept {
         dropUnsoundedNoteOns(note, offset, position);
+        if (!needsNoteOff(note, outputEvents.first(eventCount))) return true;
         return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
                            position, outputEvents, eventCount, maxEvents);
     }
@@ -1731,13 +1786,15 @@ private:
 
     /// @brief Emit NoteOffs at sampleOffset 0 for every sounding arp note and
     /// every still-pending NoteOff, then clear both trackers and the running
-    /// step's remaining ratchet hits.
+    /// step's remaining ratchet hits. A note whose NoteOn still waits gets no
+    /// NoteOff: flushDeferredEvents drops that NoteOn (GRA-076).
     /// Shared by the disabled path, the empty-held-buffer path and the
     /// unconditional panic discharge -- they had three copies of this loop.
     void emitPanicNoteOffs(std::span<ArpEvent> outputEvents,
                                   size_t& eventCount,
                                   size_t maxEvents) noexcept {
         for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
+            if (strikesSounding(currentArpNotes_[i], outputEvents.first(eventCount)) == 0) continue;
             outputEvents[eventCount++] = ArpEvent{
                 .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i],
                 .velocity = 0, .sampleOffset = 0};
@@ -1745,7 +1802,7 @@ private:
         // Pending NoteOffs track notes that are also in currentArpNotes_, so
         // skip any we just emitted (FR-027, 082-presets-polish).
         for (size_t i = 0; i < pendingNoteOffCount_ && eventCount < maxEvents; ++i) {
-            bool alreadyEmitted = false;
+            bool alreadyEmitted = strikesSounding(pendingNoteOffs_[i].note, outputEvents.first(eventCount)) == 0;
             for (size_t j = 0; j < currentArpNoteCount_; ++j) {
                 if (pendingNoteOffs_[i].note == currentArpNotes_[j]) {
                     alreadyEmitted = true;
@@ -1762,6 +1819,7 @@ private:
         flushDeferredEvents(outputEvents, eventCount, maxEvents);
         currentArpNoteCount_ = 0;
         pendingNoteOffCount_ = 0;
+        soundingStrikes_.fill(0);
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
         // The running step's ratchet hits end with its notes: left armed, they played before the next key's first
@@ -2185,6 +2243,9 @@ private:
     std::array<DeferredArpEvent, kMaxPendingNoteOffs> deferredEvents_{};
     size_t deferredEventCount_ = 0;
     size_t deferredOverflowCount_ = 0;
+    /// Per pitch: NoteOns sent without a NoteOff after them, up to the end of the last processBlock. A note in
+    /// currentArpNotes_ may still wait for its NoteOn; this tells whether it sounds (GRA-076).
+    std::array<uint8_t, 256> soundingStrikes_{};
 
     // =========================================================================
     // Disable Transition (FR-008)
