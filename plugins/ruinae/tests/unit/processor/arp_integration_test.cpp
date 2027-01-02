@@ -4757,6 +4757,75 @@ TEST_CASE("ArpDice_TriggerSurvivesOnOffPairInOneBlock", "[arp][params]") {
 }
 
 // =============================================================================
+// Ruling of 2027-01-02: a load puts the starting Spice pattern back
+// =============================================================================
+// The roll of a Dice is not in the state. A load in a running instance has to play like the same load in a fresh one; a
+// plain deactivate / activate keeps the roll, and a Dice that arrives with the block of the load comes after it.
+TEST_CASE("ArpDice_LoadPutsTheStartingPatternBack", "[arp][integration][spice-dice-humanize][state]") {
+    using NoteSeq = std::vector<std::pair<int, float>>;
+    enum class After { Nothing, Load, LoadWithDice, Reactivation };
+
+    auto render = [](bool diced, After after) {
+        ArpIntegrationFixture f;
+        ArpTestEventList out;
+        f.data.outputEvents = &out;
+        const auto dice = [&f] {
+            ArpTestParamChanges params;
+            params.addChange(Ruinae::kArpDiceTriggerId, 1.0);
+            f.processBlockWithParams(params);
+        };
+
+        f.enableArp();
+        {
+            ArpTestParamChanges params;
+            params.addChange(Ruinae::kArpMidiOutId, 1.0);
+            params.addChange(Ruinae::kArpSpiceId, 1.0);
+            f.processBlockWithParams(params);
+        }
+        if (diced) dice();
+
+        if (after == After::Load || after == After::LoadWithDice) {
+            auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+            REQUIRE(f.processor.getState(stream) == Steinberg::kResultTrue);
+            stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+            REQUIRE(f.processor.setState(stream) == Steinberg::kResultTrue);
+            if (after == After::LoadWithDice) dice();
+        } else if (after == After::Reactivation) {
+            f.processor.setActive(static_cast<Steinberg::TBool>(false));
+            f.processor.setActive(static_cast<Steinberg::TBool>(true));
+        }
+        f.processBlock();
+        out.clear();
+
+        f.events.addNoteOn(60, 0.8f);
+        f.events.addNoteOn(64, 0.8f);
+        f.events.addNoteOn(67, 0.8f);
+        NoteSeq seq;
+        for (int b = 0; b < 180; ++b) {
+            f.processBlock();
+            f.clearEvents();
+            for (Steinberg::int32 i = 0; i < out.getEventCount(); ++i) {
+                Steinberg::Vst::Event e{};
+                if (out.getEvent(i, e) == Steinberg::kResultTrue && e.type == Steinberg::Vst::Event::kNoteOnEvent) {
+                    seq.emplace_back(e.noteOn.pitch, e.noteOn.velocity);
+                }
+            }
+            out.clear();
+        }
+        return seq;
+    };
+
+    const NoteSeq starting = render(false, After::Nothing);
+    const NoteSeq rolled = render(true, After::Nothing);
+    REQUIRE(starting.size() >= 4);
+    REQUIRE(rolled != starting);
+
+    CHECK(render(true, After::Load) == starting);
+    CHECK(render(false, After::LoadWithDice) == rolled);
+    CHECK(render(true, After::Reactivation) == rolled);
+}
+
+// =============================================================================
 // R-068: Retrigger Beat without host musical time
 // =============================================================================
 // Without kProjectTimeMusicValid the arp context's transport position stayed
