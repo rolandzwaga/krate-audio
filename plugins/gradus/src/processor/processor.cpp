@@ -139,6 +139,9 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         // on a fresh instance.
         auditionAllocator_.reset();
     } else {
+        // A continuous value that still waits for its cell tick goes to the parameters and the arp now: the reset of
+        // the next activation drops what waits (GRA-051).
+        slicer_->flushPending(*this);
         // Gradus emits its own arp and echo NoteOns to a MIDI *output* bus that
         // the host cannot recall, so deactivating mid-note would strand them
         // downstream. VST3 does not call process() after setActive(false)
