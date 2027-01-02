@@ -90,11 +90,12 @@ const FIX_SCHEMA = {
 
 const REVIEW_SCHEMA = {
   type: 'object',
-  required: ['all_done', 'open', 'problems', 'summary'],
+  required: ['all_done', 'open', 'problems', 'decisions', 'summary'],
   properties: {
     all_done: { type: 'boolean', description: 'the all_done field the status command printed' },
     open: texts('"<task>: <missing>" for every task the status command calls open, verbatim; empty when none'),
     problems: texts('"<task>: <file:line> <problem>"; empty when every commit holds up'),
+    decisions: texts('"<task>: <file:line> <question>, the numbers, your recommended answer": what only the user can decide and no code change inside the task settles; empty when nothing'),
     summary: text('one line per task'),
   },
 }
@@ -203,7 +204,7 @@ You REVIEW batch ${t.batch} (${t.tasks.join(', ')}; base ${t.base}). You change 
    e. a changed shared function whose callers are not covered (quick check: grep -rlw <name> over dsp/ and plugins/); behaviour of another plugin that changes without a ruling;
    f. an allocation, lock, exception or I/O on the audio thread; a macOS fast-math trap (std::isnan, infinity constants, a truncating cast of musical time); a saved state that older versions or older presets cannot load;
    g. an obligation of a flag that was not met (PRESET-IMPACT is measured later, by the closing agent); a missing CHANGELOG line.
-   Report what is wrong, not what you would have written differently.
+   Report what is wrong, not what you would have written differently. What is right as far as the code goes but needs the user's word (a test that had to change because of a ruling, a side effect of a ruled fix, a block already recorded) goes into decisions, with its numbers, and not into problems: problems go back to the implementer for repair, decisions go to the user and do not hold up the batch. A defect, a loosened test without a compelling reason or an unmet brief is always a problem.
 
 The implementer reported, round by round:
 ${JSON.stringify(fixes, null, 1)}`
@@ -257,6 +258,7 @@ async function finishBatch(t) {
   const fixes = []
   let problems = []
   let reviewed = false
+  let decisions = []
   const listed = () => (problems.length ? `- ${problems.join('\n- ')}` : '')
   for (const [round, { model, phase: phaseName }] of ROUNDS.entries()) {
     const tag = `b${t.batch}:r${round + 1}`
@@ -274,14 +276,15 @@ async function finishBatch(t) {
       continue
     }
     reviewed = true
+    decisions = [...new Set([...decisions, ...review.decisions])]
     problems = [...review.open, ...review.problems]
     if (!problems.length && !review.all_done) problems = ['the status command does not call every task done']
     if (problems.length) continue
     const close = await ask(closePrompt(t, fixes), `close:${tag}`, 'Close', 'sonnet', CLOSE_SCHEMA)
-    if (close && close.closed) return { closed: true, rounds: round + 1, fixes, close }
+    if (close && close.closed) return { closed: true, rounds: round + 1, fixes, close, decisions }
     problems = close && close.problems.length ? close.problems : ['the closing agent did not close the batch: see what it left uncommitted']
   }
-  return { closed: false, problems, fixes }
+  return { closed: false, problems, fixes, decisions }
 }
 
 for (let i = 0; i < BATCHES; i++) {
@@ -293,11 +296,12 @@ for (let i = 0; i < BATCHES; i++) {
   if (closed.some(c => c.batch === t.batch)) return report(`batch ${t.batch} was reported as closed, but the script still calls it open`)
   log(`Batch ${t.batch}: ${t.tasks.join(', ')}`)
   const r = await finishBatch(t)
-  if (!r.closed) return report(`batch ${t.batch} (${t.tasks.join(', ')}) is not finished after ${ROUNDS.length} rounds`, { open_batch: t.batch, problems: r.problems, blocked: r.fixes.flatMap(f => f.blocked) })
+  if (!r.closed) return report(`batch ${t.batch} (${t.tasks.join(', ')}) is not finished after ${ROUNDS.length} rounds`, { open_batch: t.batch, problems: r.problems, decisions: r.decisions, blocked: r.fixes.flatMap(f => f.blocked) })
   closed.push({
     batch: t.batch,
     tasks: t.tasks,
     done: r.close.done,
+    decisions: r.decisions,
     blocked: r.fixes.flatMap(f => f.blocked),
     passes_before: t.passes_before,
     commits: r.fixes.flatMap(f => f.commits),
