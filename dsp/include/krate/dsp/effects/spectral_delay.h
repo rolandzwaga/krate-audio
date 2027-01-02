@@ -360,7 +360,6 @@ public:
         // Reset freeze state
         wasFrozen_ = false;
         havePreviousInput_ = false;
-        frozenAdvancePending_ = false;
         freezeCrossfade_ = 0.0f;
 
         // Re-seed, then re-draw the stereo phase state (random walk values), so a
@@ -1324,21 +1323,6 @@ private:
         }
     }
 
-    /// @brief The phase each bin of @p frozen turns by per hop: what it turned from
-    ///        @p previous to @p current, its frequency times the hop up to whole turns,
-    ///        which change nothing. The bins of a partial keep turning together: a small
-    ///        difference between their own estimates would pull them apart during a long
-    ///        freeze. @p mag is scratch.
-    void estimateFrozenAdvance(const SpectralBuffer& current, const SpectralBuffer& previous,
-                               const SpectralBuffer& frozen, std::vector<float>& mag,
-                               std::vector<float>& advance, std::size_t numBins) noexcept {
-        for (std::size_t bin = 0; bin < numBins; ++bin) {
-            advance[bin] = current.getPhase(bin) - previous.getPhase(bin);
-            mag[bin] = frozen.getMagnitude(bin);
-        }
-        lockAdvanceToPeaks(mag, advance, numBins);
-    }
-
     /// @brief Turn each bin of a frozen spectrum by its phase advance per hop
     static void advanceFrozenPhases(SpectralBuffer& frozen, const std::vector<float>& advance,
                                     std::size_t numBins) noexcept {
@@ -1413,25 +1397,28 @@ private:
             }
         }
 
-        // Handle freeze transition. Without a previous frame (the spectra were cleared) a
-        // freeze starts anew, whatever it held before
-        const bool freezing = freezeEnabled_;
-        if (freezing && (!wasFrozen_ || !havePreviousInput_)) {
+        // Handle freeze transition. The first frame after the spectra were cleared (reset,
+        // prepare, FFT size switch) cannot be frozen: without a frame before it nothing says
+        // how far its partials turn per hop. With Freeze on, the second one is.
+        const bool freezing = freezeEnabled_ && havePreviousInput_;
+        if (freezing && !wasFrozen_) {
             // Just entered freeze: capture current spectrum, and the phase each bin turned
-            // by in the last hop
+            // by in the last hop: its frequency times the hop, up to whole turns, which
+            // change nothing
             for (std::size_t i = 0; i < numBins; ++i) {
                 frozenSpectrumL_.setMagnitude(i, inputL.getMagnitude(i));
                 frozenSpectrumL_.setPhase(i, inputL.getPhase(i));
                 frozenSpectrumR_.setMagnitude(i, inputR.getMagnitude(i));
                 frozenSpectrumR_.setPhase(i, inputR.getPhase(i));
+                frozenAdvanceL_[i] = inputL.getPhase(i) - previousInputL_.getPhase(i);
+                frozenAdvanceR_[i] = inputR.getPhase(i) - previousInputR_.getPhase(i);
+                delayedL_.mag[i] = inputL.getMagnitude(i);  // scratch here, read anew below
+                delayedR_.mag[i] = inputR.getMagnitude(i);
             }
-            // The first frame after the spectra were cleared has no frame before it: its
-            // turn is the one to the next frame, taken there
-            frozenAdvancePending_ = !havePreviousInput_;
-            if (!frozenAdvancePending_) {
-                estimateFrozenAdvance(inputL, previousInputL_, frozenSpectrumL_, delayedL_.mag, frozenAdvanceL_, numBins);
-                estimateFrozenAdvance(inputR, previousInputR_, frozenSpectrumR_, delayedR_.mag, frozenAdvanceR_, numBins);
-            }
+            // The bins of a partial keep turning together: a small difference between
+            // their own estimates would pull them apart during a long freeze
+            lockAdvanceToPeaks(delayedL_.mag, frozenAdvanceL_, numBins);
+            lockAdvanceToPeaks(delayedR_.mag, frozenAdvanceR_, numBins);
             freezeCrossfade_ = 0.0f;
             freezePhaseDrift_ = 0.0f;  // Reset phase drift when entering freeze
         } else if (freezeCrossfade_ > 0.0f) {
@@ -1441,15 +1428,10 @@ private:
             // whatever was frozen (Laroche and Dolson, "New phase-vocoder techniques for
             // pitch-shifting, harmonizing and other exotic effects", IEEE WASPAA 1999,
             // sections 3.1 and 3.5).
-            if (frozenAdvancePending_) {
-                frozenAdvancePending_ = false;
-                estimateFrozenAdvance(inputL, previousInputL_, frozenSpectrumL_, delayedL_.mag, frozenAdvanceL_, numBins);
-                estimateFrozenAdvance(inputR, previousInputR_, frozenSpectrumR_, delayedR_.mag, frozenAdvanceR_, numBins);
-            }
             advanceFrozenPhases(frozenSpectrumL_, frozenAdvanceL_, numBins);
             advanceFrozenPhases(frozenSpectrumR_, frozenAdvanceR_, numBins);
         }
-        // Kept as complex values: only a frame whose turn a freeze takes needs its phases
+        // Kept as complex values: only the frame that enters freeze needs its phases
         std::copy_n(std::as_const(inputL).data(), numBins, previousInputL_.data());
         std::copy_n(std::as_const(inputR).data(), numBins, previousInputR_.data());
         havePreviousInput_ = true;
@@ -1736,8 +1718,7 @@ private:
 
     // Freeze State
     bool wasFrozen_ = false;
-    bool havePreviousInput_ = false;     ///< previousInputL_ / R_ hold a frame
-    bool frozenAdvancePending_ = false;  ///< frozen without a previous frame: the next one tells the advance
+    bool havePreviousInput_ = false;  ///< previousInputL_ / R_ hold a frame
     float freezeCrossfade_ = 0.0f;
     static constexpr float kFreezeCrossfadeTimeMs = 75.0f;  // 50-100ms per spec
     float freezeCrossfadeIncrement_ = 0.0f;
