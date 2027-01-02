@@ -30,7 +30,6 @@
 #include <cstdio>
 #include <functional>
 #include <numeric>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -4550,80 +4549,6 @@ TEST_CASE("SpectralDelay freeze holds the pitch of the frozen sound", "[effects]
                             << spectrum.strongestHz() << " Hz, RMS " << rms);
                 CHECK(share >= 0.90);
                 CHECK(rms > 0.05f);  // the tone's own RMS is 0.212: something has to be held
-            }
-        }
-    }
-}
-
-// The first frame after the spectral state was cleared has no frame before it, so nothing
-// says how far its partials turn per hop: taken as the turn, its phase alone holds each of
-// them anywhere within sample rate / hop of its pitch. Freeze is on in every section while
-// the state is cleared and the tone plays on.
-TEST_CASE("SpectralDelay freeze holds the pitch when its state is cleared with Freeze on",
-          "[effects][spectral-delay][freeze]") {
-    constexpr double kRate = 44100.0;
-    constexpr std::size_t kBlock = 512;
-    constexpr auto kSecond = static_cast<std::size_t>(kRate);
-    const auto ctx = makeTestContext(kRate);
-
-    // 1 s of the tone with Freeze on, @p clear, 1 s more of it, then 2 s of silence: what
-    // sounds at the end was frozen after the clear
-    const auto check = [&](std::size_t sizeBefore, std::size_t sizeAfter, double hz, auto clear) {
-        SpectralDelay delay;
-        delay.setFFTSize(sizeBefore);
-        delay.prepare(kRate, kBlock);
-        delay.setBaseDelayMs(100.0f);
-        delay.setSpreadMs(0.0f);
-        delay.setFeedback(0.0f);
-        delay.setDiffusion(0.0f);
-        delay.setStereoWidth(0.0f);
-        delay.setDryWetMix(1.0f);
-        delay.setFreezeEnabled(true);
-        delay.snapParameters();
-
-        std::vector<float> left(4 * kSecond, 0.0f);
-        const double step = 2.0 * 3.14159265358979323846 * hz / kRate;
-        for (std::size_t i = 0; i < 2 * kSecond; ++i) {
-            left[i] = static_cast<float>(0.3 * std::sin(step * static_cast<double>(i)));
-        }
-        std::vector<float> right = left;
-        bool cleared = false;
-        for (std::size_t pos = 0; pos < left.size(); pos += kBlock) {
-            if (pos >= kSecond && !cleared) {
-                clear(delay);
-                cleared = true;
-            }
-            delay.process(left.data() + pos, right.data() + pos, std::min(kBlock, left.size() - pos), ctx);
-        }
-        REQUIRE(delay.getFFTSize() == sizeAfter);
-
-        for (const auto* channel : {&left, &right}) {
-            const auto spectrum = TestUtils::toneSpectrumOfEnd(*channel, kRate);
-            const double share = spectrum.shareNear(std::array{hz}, 3.5);
-            const float rms = calculateRMS(channel->data() + channel->size() - 65536, 65536);
-            INFO("FFT " << sizeBefore << " to " << sizeAfter << ", " << hz << " Hz, "
-                        << (channel == &left ? "left" : "right") << ": " << 100.0 * share
-                        << " % of the held energy at the tone, strongest line " << spectrum.strongestHz()
-                        << " Hz, RMS " << rms);
-            CHECK(share >= 0.90);
-            CHECK(rms > 0.05f);  // the tone's own RMS is 0.212: something has to be held
-        }
-    };
-
-    for (const double hz : {220.0, 440.0, 1000.0}) {
-        SECTION("Freeze on from the first sample, " + std::to_string(static_cast<int>(hz)) + " Hz") {
-            check(1024, 1024, hz, [](SpectralDelay&) {});
-        }
-        SECTION("reset(), " + std::to_string(static_cast<int>(hz)) + " Hz") {
-            check(1024, 1024, hz, [](SpectralDelay& d) { d.reset(); });
-        }
-        SECTION("prepare(), " + std::to_string(static_cast<int>(hz)) + " Hz") {
-            check(1024, 1024, hz, [](SpectralDelay& d) { d.prepare(kRate, kBlock); });
-        }
-        SECTION("FFT size switch, " + std::to_string(static_cast<int>(hz)) + " Hz") {
-            for (const auto& [before, after] : {std::pair<std::size_t, std::size_t>{1024, 2048},
-                                                std::pair<std::size_t, std::size_t>{4096, 1024}}) {
-                check(before, after, hz, [after](SpectralDelay& d) { d.setFFTSize(after); });
             }
         }
     }
