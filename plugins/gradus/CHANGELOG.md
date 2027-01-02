@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Markov presets Jazz and Classical move like melodies** — Their tables are the progressions of chord roots, so on a scale they leapt as much as Ambient, the preset for wide jumps. They now move mostly to the neighbouring degrees and keep the cadences (ii to V, V to I) as their strongest leaps. Saved projects and presets carry their own table and play as before; one with the old Jazz or Classical table now shows Custom in the matrix editor.
 - **The manual says which way Rotation turns a Euclidean pattern** — It moves the hits earlier. The manual now also lists the settings of the tresillo, the cinquillo, the bossa nova and the West African bell.
 - **Humanize drifts like a player** — Every note was late by a random time of its own, so single late notes stood out of a rigid pattern. Neighbouring notes now drift together, later and back to the grid, with a smaller random part on top. The range stays 20 ms at 100 %, no note is early, and the velocity and gate variation are as before. Patterns and presets with Humanize play with other timings.
+- **The Speed Curve shapes Sine, Triangle, Saw Up and Saw Down are what their names say** — The Sine was flat where a sine is steepest, and the straight lines of the others were S-curves. Choose the shape again to get the new one: curves in saved projects and presets stay as they are.
 
 ## [1.12.2] - 2026-12-28
 

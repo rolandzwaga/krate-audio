@@ -9,7 +9,7 @@
 
 #include "speed_curve_data.h"
 
-#include <cmath>
+#include <algorithm>
 #include <vector>
 #include <cstdint>
 
@@ -47,7 +47,7 @@ inline const char* speedCurvePresetName(SpeedCurvePreset p) {
 // Preset Generators
 // =============================================================================
 
-/// Create a point with linear handles (no curvature).
+/// Create a point with level handles: the curve is flat there.
 inline SpeedCurvePoint makeLinearPoint(float x, float y,
                                         float handleSpan = 0.1f) {
     SpeedCurvePoint p;
@@ -56,6 +56,20 @@ inline SpeedCurvePoint makeLinearPoint(float x, float y,
     p.cpLeftY  = y;
     p.cpRightX = std::min(1.0f, x + handleSpan);
     p.cpRightY = y;
+    return p;
+}
+
+/// Create a point with handles along the slope the curve has on each side of it. With a span of a third of the
+/// distance to the next point, x runs evenly through the segment: two points on one slope make a straight line.
+inline SpeedCurvePoint makeSlopedPoint(float x, float y, float slopeLeft, float slopeRight, float span) {
+    const float left = std::min(span, x);
+    const float right = std::min(span, 1.0f - x);
+    SpeedCurvePoint p;
+    p.x = x; p.y = y;
+    p.cpLeftX  = x - left;
+    p.cpLeftY  = y - slopeLeft * left;
+    p.cpRightX = x + right;
+    p.cpRightY = y + slopeRight * right;
     return p;
 }
 
@@ -74,61 +88,43 @@ inline std::vector<SpeedCurvePoint> generateFlatPreset() {
     return {p0, p1};
 }
 
-/// Sine: half-cycle sine wave from 0 to 1 and back to 0.
-/// Uses bezier kappa ≈ 0.5524 for quarter-circle approximation.
+/// Sine: one cycle around 0.5, a quarter per segment, with the slope of 0.5 + 0.5 sin(2 pi x) at every point: pi
+/// where it crosses 0.5, 0 at the peak and the trough. Within 0.006 of that sine everywhere.
 inline std::vector<SpeedCurvePoint> generateSinePreset() {
-    constexpr float kappa = 0.5524f;
-
-    SpeedCurvePoint p0;
-    p0.x = 0.0f; p0.y = 0.5f;
-    p0.cpLeftX = 0.0f; p0.cpLeftY = 0.5f;
-    p0.cpRightX = 0.25f * kappa; p0.cpRightY = 0.5f;
-
-    SpeedCurvePoint p1;
-    p1.x = 0.25f; p1.y = 1.0f;
-    p1.cpLeftX = 0.25f - 0.25f * kappa; p1.cpLeftY = 1.0f;
-    p1.cpRightX = 0.25f + 0.25f * kappa; p1.cpRightY = 1.0f;
-
-    SpeedCurvePoint p2;
-    p2.x = 0.5f; p2.y = 0.5f;
-    p2.cpLeftX = 0.5f - 0.25f * kappa; p2.cpLeftY = 0.5f;
-    p2.cpRightX = 0.5f + 0.25f * kappa; p2.cpRightY = 0.5f;
-
-    SpeedCurvePoint p3;
-    p3.x = 0.75f; p3.y = 0.0f;
-    p3.cpLeftX = 0.75f - 0.25f * kappa; p3.cpLeftY = 0.0f;
-    p3.cpRightX = 0.75f + 0.25f * kappa; p3.cpRightY = 0.0f;
-
-    SpeedCurvePoint p4;
-    p4.x = 1.0f; p4.y = 0.5f;
-    p4.cpLeftX = 1.0f - 0.25f * kappa; p4.cpLeftY = 0.5f;
-    p4.cpRightX = 1.0f; p4.cpRightY = 0.5f;
-
-    return {p0, p1, p2, p3, p4};
+    constexpr float kPi = 3.14159265f;
+    constexpr float kSpan = 0.25f / 3.0f;
+    return {
+        makeSlopedPoint(0.0f, 0.5f, kPi, kPi, kSpan),
+        makeSlopedPoint(0.25f, 1.0f, 0.0f, 0.0f, kSpan),
+        makeSlopedPoint(0.5f, 0.5f, -kPi, -kPi, kSpan),
+        makeSlopedPoint(0.75f, 0.0f, 0.0f, 0.0f, kSpan),
+        makeSlopedPoint(1.0f, 0.5f, kPi, kPi, kSpan),
+    };
 }
 
 /// Triangle: linear ramp up to peak at center, then back down.
 inline std::vector<SpeedCurvePoint> generateTrianglePreset() {
+    constexpr float kSpan = 0.5f / 3.0f;
     return {
-        makeLinearPoint(0.0f, 0.0f, 0.17f),
-        makeLinearPoint(0.5f, 1.0f, 0.17f),
-        makeLinearPoint(1.0f, 0.0f, 0.17f),
+        makeSlopedPoint(0.0f, 0.0f, 2.0f, 2.0f, kSpan),
+        makeSlopedPoint(0.5f, 1.0f, 2.0f, -2.0f, kSpan),
+        makeSlopedPoint(1.0f, 0.0f, -2.0f, -2.0f, kSpan),
     };
 }
 
 /// Sawtooth Up: linear ramp from bottom to top.
 inline std::vector<SpeedCurvePoint> generateSawtoothUpPreset() {
     return {
-        makeLinearPoint(0.0f, 0.0f, 0.33f),
-        makeLinearPoint(1.0f, 1.0f, 0.33f),
+        makeSlopedPoint(0.0f, 0.0f, 1.0f, 1.0f, 1.0f / 3.0f),
+        makeSlopedPoint(1.0f, 1.0f, 1.0f, 1.0f, 1.0f / 3.0f),
     };
 }
 
 /// Sawtooth Down: linear ramp from top to bottom.
 inline std::vector<SpeedCurvePoint> generateSawtoothDownPreset() {
     return {
-        makeLinearPoint(0.0f, 1.0f, 0.33f),
-        makeLinearPoint(1.0f, 0.0f, 0.33f),
+        makeSlopedPoint(0.0f, 1.0f, -1.0f, -1.0f, 1.0f / 3.0f),
+        makeSlopedPoint(1.0f, 0.0f, -1.0f, -1.0f, 1.0f / 3.0f),
     };
 }
 
