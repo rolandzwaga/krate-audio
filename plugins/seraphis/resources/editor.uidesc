@@ -484,7 +484,7 @@
         <view class="CTextLabel" title="Spec Diff" origin="558, 130" size="100, 12" font="small-font" font-color="text-dim" transparent="true" text-alignment="center" mouse-enabled="false"/>
         <view class="ArcKnob" control-tag="AetherSpectralDiffusion" origin="580, 146" size="56, 56" arc-color="accent" guide-color="track" tooltip="Smears the tail spectrally for an underwater character"/>
         <view class="CTextLabel" title="Breath" origin="668, 130" size="100, 12" font="small-font" font-color="text-dim" transparent="true" text-alignment="center" mouse-enabled="false"/>
-        <view class="ArcKnob" control-tag="AetherSizeBreathDepth" origin="690, 146" size="56, 56" arc-color="accent" guide-color="track" tooltip="Depth of the slow breathing of the space: its decay and density"/>
+        <view class="ArcKnob" control-tag="AetherSizeBreathDepth" origin="690, 146" size="56, 56" arc-color="accent" guide-color="track" tooltip="Depth of the slow breathing of the space size"/>
         <view class="CTextLabel" title="Tide" origin="778, 130" size="100, 12" font="small-font" font-color="text-dim" transparent="true" text-alignment="center" mouse-enabled="false"/>
         <view class="ArcKnob" control-tag="AetherTideDepth" origin="800, 146" size="56, 56" arc-color="accent" guide-color="track" tooltip="Depth of the very slow tidal drift through the space"/>
         <view class="CTextLabel" title="Width" origin="888, 130" size="100, 12" font="small-font" font-color="text-dim" transparent="true" text-alignment="center" mouse-enabled="false"/>

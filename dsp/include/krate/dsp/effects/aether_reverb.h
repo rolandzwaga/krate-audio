@@ -470,8 +470,6 @@
 // constants; there is deliberately NO rate setter on AetherReverb for either.
 // Both modulators keep their own kDefaultDepth = 1.0f, so setSizeBreathDepth and
 // setDimensionalityTideDepth are the ONLY depths and nothing is scaled twice.
-// What the breath moves is PrepareConfig::pitchStableBreath: Size (off), or decay
-// and density with at most 10 cents of line length (on, Seraphis).
 //
 // The modulators are advanced UNCONDITIONALLY, once per control chunk, whether or
 // not the input is silent (FR-074): "the space engine breathes at idle".
@@ -1737,15 +1735,14 @@ public:
         /// sample across the control chunk instead of stepping it once per
         /// chunk. See renderSlice step 1 for the measurement that motivates it.
         /// DEFAULT OFF, deliberately: turning it on changes every modulated
-        /// render. `CavernVerb` and Seraphis (since its audit, SER-005) set it.
+        /// render, so Seraphis 1.0's shipped output stays bit-identical until
+        /// that flip is made as its own decision. `CavernVerb` sets it true.
         bool glideGeometryPerSample = false;
-        /// Size Breath without a pitch change (Seraphis audit SER-001, SER-F203,
-        /// SER-103; ruling 2027-01-01). Off: the breath is added to Size and moves
-        /// every line length by up to four octaves, which bends the whole tail
-        /// with it. On: the breath moves the decay time and the density, and the
-        /// line lengths by at most 10 cents; its mean is taken out, a changed
-        /// depth is slewed, and a live setSeed() does not rewind the modulators.
-        /// DEFAULT OFF, so Vorago's reverb stays bit-identical; Seraphis sets it.
+        /// Seraphis audit T1.11 (SER-001, SER-F203, SER-103): Size Breath moves
+        /// the decay and the density, and the line lengths by at most 10 cents,
+        /// instead of the common delay scale.
+        /// STUB: read by nothing until T1.11 is fixed. Default off, so Vorago's
+        /// reverb stays bit-identical; Seraphis switches it on in its own config.
         bool pitchStableBreath = false;
     };
 
@@ -1807,9 +1804,6 @@ public:
         // RA-6: below 44.1 kHz the shimmer taps are not prepared at all.
         shimmerAllocated_ = config.shimmerEnabled && (sampleRate_ >= kShimmerMinSampleRate);
         glideGeometryPerSample_ = config.glideGeometryPerSample;
-        pitchStableBreath_ = config.pitchStableBreath;
-        breathSlewCoeff_ = 1.0 - std::exp(-static_cast<double>(kControlChunkSamples) /
-                                          (kBreathSlewSeconds * sampleRate_));
 
         seed_ = config.seed;
 
@@ -1831,9 +1825,7 @@ public:
         // The longest line must fit its own modulation excursion plus the four
         // spare samples cubic Hermite's y[-1] .. y[+2] window needs.
         const double maxDelaySamples = static_cast<double>(maxDelaySeconds_) * sampleRate_;
-        const double excursionFactor =
-            1.0 + static_cast<double>(kModExcursionFraction) +
-            (pitchStableBreath_ ? static_cast<double>(kBreathLengthExcursion) : 0.0);
+        const double excursionFactor = 1.0 + static_cast<double>(kModExcursionFraction);
         const double longestHeadroom =
             static_cast<double>(refDelaySamples_[numChannels_ - 1u]) * excursionFactor;
         double scale = static_cast<double>(kSizeScaleMax);
@@ -2546,9 +2538,7 @@ public:
     /// Scales the owned BreathingModulator's [-1,+1] output, which is then ADDED
     /// to the smoothed Size and the COMBINED value clamped to [0,1] BEFORE
     /// FR-012's S(v) mapping. The modulator's own depth stays at 1.0f, so this is
-    /// the only depth in the path. With PrepareConfig::pitchStableBreath the breath
-    /// leaves Size alone and moves decay and density instead (advanceBreath()), and
-    /// a changed depth is slewed over kBreathSlewSeconds.
+    /// the only depth in the path.
     void setSizeBreathDepth(float v) noexcept {
         sizeBreathDepth_ = std::clamp(isFinite(v) ? v : kDefaultSizeBreathDepth, 0.0f, 1.0f);
     }
@@ -2590,20 +2580,10 @@ public:
     /// (processors/brownian_drift.h:212-214) and by the geometry's own control
     /// smoothing - which Edge case 23 accepts as the documented consequence.
     ///
-    /// Not with PrepareConfig::pitchStableBreath: a tide or breath that jumps steps
-    /// the feedback matrix or the loop gain, which is a pop in a ringing tail
-    /// (SER-F203). There, once audio has run, the streams only change seed and every
-    /// modulator carries on from where it is: the drift walks and the smear draw from
-    /// the new seed at once, the tide's start phases follow at the next reset().
-    ///
     /// @note Real-time safe. Allocates nothing.
     void setSeed(std::uint32_t seed) noexcept {
         seed_ = seed;
-        if (pitchStableBreath_ && anySamplesProcessed_) {
-            seedStreams();
-        } else {
-            reseedStreams();
-        }
+        reseedStreams();
     }
 
     /// @brief OPT-IN live rebuild of the Dimensionality matrix endpoint M2 from
@@ -3087,21 +3067,6 @@ private:
     /// BreathingModulator's [kMinRate 0.01, kMaxRate 0.5]
     /// (processors/breathing_modulator.h:108-110). NOT the class default 0.1f.
     static constexpr float kBreathRateHz = 0.05f;
-    // PrepareConfig::pitchStableBreath. The breath curve (breathing_modulator.h,
-    // 40 % inhale with exponent 0.8, exhale 1.3) averages +0.1437 over a cycle;
-    // taken out, a breathing room is on average no larger than a still one.
-    static constexpr float kBreathMean = 0.143718f;
-    /// Line-length excursion at depth 1. Recirculating sound follows the RATIO of the
-    /// lengths, so its pitch moves by the full swing from exhale to inhale:
-    /// 1200 * log2((1 + 0.0028 * 0.856) / (1 - 0.0028 * 1.144)) = 9.7 cents, inside
-    /// the ruling's 10.
-    static constexpr float kBreathLengthExcursion = 0.0028f;
-    static constexpr float kBreathDecayOctaves = 0.5f;   ///< T60 swing at depth 1
-    /// Density swing at depth 1. A partly open diffuser stage is a comb, so density
-    /// also moves the level: at 0.25 a frozen pad rose by 1.46 dB, at 0.12 by 0.5 dB.
-    static constexpr float kBreathDensitySwing = 0.12f;
-    /// Slew of depth * breath: a loaded preset changes the depth in one step.
-    static constexpr double kBreathSlewSeconds = 1.0;
     /// FR-071's PINNED tide rate, NORMALIZED (TidalModulator::setRate takes 0..1,
     /// processors/tidal_modulator.h:202-205). 1.0 == the fastest setting, giving
     /// getBasePeriodSeconds() == kMinPeriod == 30 s and layer periods
@@ -3333,20 +3298,13 @@ private:
     /// Every drift slot is re-seeded, not only the numChannels_/2 that are in
     /// use, so a later prepare() at N = 16 cannot inherit a stale stream.
     void reseedStreams() noexcept {
-        seedStreams();
-        breath_.reset();
-        tide_.reset();
-        for (auto& drift : drift_) {
-            drift.reset();
-        }
-    }
-
-    /// @brief The seeds alone: every modulator keeps its current value.
-    void seedStreams() noexcept {
         breath_.setSeed(deriveStreamSeed(seed_, kBreathSalt));
+        breath_.reset();
         tide_.setSeed(deriveStreamSeed(seed_, kTideSalt));
+        tide_.reset();
         for (std::size_t j = 0; j < (kMaxChannels / 2u); ++j) {
             drift_[j].setSeed(deriveStreamSeed(seed_, kDriftSaltBase + j));
+            drift_[j].reset();
         }
         smearRngL_.seed(deriveStreamSeed(seed_, kSmearSaltL));
         smearRngR_.seed(deriveStreamSeed(seed_, kSmearSaltR));
@@ -3388,11 +3346,6 @@ private:
     /// Size = 0.5 the clamp is genuinely active and the reachable span is the
     /// whole S in [0.25, 4.0].
     ///
-    /// With PrepareConfig::pitchStableBreath the breath stays out of S and moves each
-    /// length by at most kBreathLengthExcursion: sound that recirculates in a line is
-    /// repitched by the ratio of its lengths, so a breathing S bent the whole tail by
-    /// semitones (SER-001).
-    ///
     /// FR-072: only the LONGEST HALF of the channels are jittered (i >= N/2), as
     /// FDNReverb does (fdn_reverb.h:191-196), each by its OWN BrownianDrift and
     /// by a fraction of its OWN current length - see banner item (8). Channel 0
@@ -3401,15 +3354,8 @@ private:
     ///
     /// @note NOT CALLED WHILE FROZEN - see refreshControlState() and FR-034.
     void updateGeometry() noexcept {
-        float breathLength = 1.0f;
-        if (pitchStableBreath_) {
-            advanceBreath();
-            sizeCombined_ = std::clamp(sizeSm_.getCurrentValue(), 0.0f, 1.0f);
-            breathLength += kBreathLengthExcursion * breathOffset_;
-        } else {
-            const float breath = sizeBreathDepth_ * breath_.getCurrentValue();
-            sizeCombined_ = std::clamp(sizeSm_.getCurrentValue() + breath, 0.0f, 1.0f);
-        }
+        const float breath = sizeBreathDepth_ * breath_.getCurrentValue();
+        sizeCombined_ = std::clamp(sizeSm_.getCurrentValue() + breath, 0.0f, 1.0f);
         currentSizeScale_ = sizeScale(sizeCombined_);
 
         const float modDepth = std::clamp(modDepthSm_.getCurrentValue(), 0.0f, 1.0f);
@@ -3420,7 +3366,7 @@ private:
                 continue;
             }
             const float base = refDelaySamples_[i] * currentSizeScale_;
-            float length = base * breathLength;
+            float length = base;
             if (i >= firstModulated) {
                 length += modDepth * kModExcursionFraction * base *
                           drift_[i - firstModulated].getCurrentValue();
@@ -3438,17 +3384,6 @@ private:
                 latchedDelay_[i] = std::round(std::max(1.0f, effectiveDelay_[i]));
             }
         }
-    }
-
-    /// @brief One control chunk of the pitch-stable breath: depth * (breath - mean),
-    ///        slewed. The first chunk after a reset() starts on the value itself.
-    void advanceBreath() noexcept {
-        const double target =
-            static_cast<double>(sizeBreathDepth_ * (breath_.getCurrentValue() - kBreathMean));
-        breathState_ = (sampleCounter_ == 0u)
-                           ? target
-                           : breathState_ + (breathSlewCoeff_ * (target - breathState_));
-        breathOffset_ = static_cast<float>(breathState_);
     }
 
     // -------------------------------------------------------------------------
@@ -3507,11 +3442,8 @@ private:
         if (!prepared_ || (sampleRate_ <= 0.0)) {
             return;
         }
-        // The breath (0 unless pitchStableBreath): longer on the inhale.
-        const float breathing =
-            (breathOffset_ == 0.0f) ? 1.0f : std::exp2(kBreathDecayOctaves * breathOffset_);
-        const float decaySeconds = std::clamp(decaySm_.getCurrentValue() * breathing,
-                                              kDecayMinSeconds, kDecayMaxSeconds);
+        const float decaySeconds =
+            std::clamp(decaySm_.getCurrentValue(), kDecayMinSeconds, kDecayMaxSeconds);
         const float damping = std::clamp(dampSm_.getCurrentValue(), 0.0f, 1.0f);
 
         // 16*N powf calls; skip entirely unless an input actually moved.
@@ -3614,18 +3546,7 @@ private:
             return;
         }
         diffuser_.setSize(sizeCombined_ * 100.0f);
-        float density = std::clamp(densitySm_.getCurrentValue(), 0.0f, 1.0f);
-        if (breathOffset_ != 0.0f) {
-            // The breath opens and closes no stage of the diffuser: a closed stage keeps
-            // its old sound and would replay it when it opens again. The room left to the
-            // nearest stage limits both directions, so a moving Density makes no step.
-            constexpr auto kStages = static_cast<float>(kNumDiffusionStages);
-            const float open = density * kStages;
-            const float room =
-                0.95f * std::min(open - std::floor(open), std::ceil(open) - open) / kStages;
-            density += std::clamp(kBreathDensitySwing * breathOffset_, -room, room);
-        }
-        diffuser_.setDensity(density * 100.0f);
+        diffuser_.setDensity(std::clamp(densitySm_.getCurrentValue(), 0.0f, 1.0f) * 100.0f);
         diffuser_.snapSmoothers();
     }
 
@@ -5217,12 +5138,7 @@ private:
     /// FR-070/FR-071/FR-072 depths. Unsmoothed (FR-009's table says "none"):
     /// they scale modulators whose own output is already slew-limited by a 20 ms
     /// (breath, tide) or 150 ms (drift) internal smoother.
-    /// With pitchStableBreath the breath's depth is slewed as well (breathOffset_).
     float sizeBreathDepth_ = kDefaultSizeBreathDepth;
-    bool pitchStableBreath_ = false;  ///< PrepareConfig::pitchStableBreath
-    double breathState_ = 0.0;        ///< advanceBreath()'s slew
-    double breathSlewCoeff_ = 0.0;    ///< per control chunk, prepare()
-    float breathOffset_ = 0.0f;       ///< breathState_; stays 0 with the option off
     float tideDepth_ = kDefaultTideDepth;
     /// Mirrored here so prepare() can push FR-009's 0.6 default onto every
     /// BrownianDrift (whose own default is 0.5) without a setter call ordering

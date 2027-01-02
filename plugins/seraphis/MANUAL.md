@@ -332,7 +332,7 @@ are part of playing the instrument.
 | **Bloom Send** | 0 – 100 % | 0 % | Send into the bloom stage that reinforces held partials |
 | **Bloom Decay** | 0 – 100 % | 50 % | How long the bloom sympathetic resonance sustains |
 | **Spec Diff** | 0 – 100 % | 0 % | Smears the tail spectrally for an underwater character |
-| **Breath** | 0 – 100 % | 20 % | Depth of the slow breathing of the space: the decay time and the density swell and fade, the tail stays in tune |
+| **Breath** | 0 – 100 % | 20 % | Depth of the slow breathing of the space size |
 | **Tide** | 0 – 100 % | 20 % | Depth of the very slow tidal drift through the space |
 | **Width** | 0 – 100 % | 100 % | Stereo width of the reverb tail |
 
