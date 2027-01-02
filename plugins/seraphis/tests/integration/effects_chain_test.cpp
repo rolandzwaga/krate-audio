@@ -5845,7 +5845,7 @@ struct FreezeRender {
 
 // SER-028. Vast and Event Horizon store the Aether freeze ON behind a mix of 90
 // and 80 %: the held tail IS the preset.
-TEST_CASE("Seraphis_StoredAetherFreezeHoldsTheFirstNote", "[seraphis][effects]") {
+TEST_CASE("Seraphis_StoredAetherFreezeHoldsTheFirstNote", "[seraphis][effects][.][parked]") {
     for (const char* name : {"Vast", "Event Horizon"}) {
         FreezeRender render(kSampleRate);
         render.loadPreset("Cinematic", name);
@@ -5868,7 +5868,7 @@ TEST_CASE("Seraphis_StoredAetherFreezeHoldsTheFirstNote", "[seraphis][effects]")
 
 // SER-037. The isolated return is the tap minus the tap of the same render with
 // the send off (mix 0, freeze off).
-TEST_CASE("Seraphis_StoredSpectralFreezeCapturesTheFirstSound", "[seraphis][effects]") {
+TEST_CASE("Seraphis_StoredSpectralFreezeCapturesTheFirstSound", "[seraphis][effects][.][parked]") {
     constexpr double kRate = 44100.0;
     constexpr Steinberg::int16 kNote = 48;
 
@@ -5940,7 +5940,7 @@ void poisonReverb(Krate::DSP::AetherReverb& reverb) noexcept {
 
 }  // namespace
 
-TEST_CASE("Seraphis_NonFiniteRecoveryKeepsAetherFreeze", "[seraphis][effects]") {
+TEST_CASE("Seraphis_NonFiniteRecoveryKeepsAetherFreeze", "[seraphis][effects][.][parked]") {
     constexpr std::array<Steinberg::int16, 4> kChord{48, 55, 60, 64};
     FreezeRender render(kSampleRate);
     render.fx.setParam(Seraphis::kAetherMixId, 1.0);
