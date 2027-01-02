@@ -1396,6 +1396,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 }
             };
 
+            if (isSlide && !slideReleasesPrevious_) holdSlideReplacedNotes(humanizedSampleOffset, samplesProcessed);
+
             // =================================================================
             // 074-ratcheting: Ratchet subdivision (FR-007 through FR-013)
             // =================================================================

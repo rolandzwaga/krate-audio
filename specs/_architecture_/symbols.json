@@ -785,7 +785,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1241
+      "line": 1246
     },
     {
       "name": "DelayedSpectrum",
@@ -1753,7 +1753,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 2320
+      "line": 2392
     },
     {
       "name": "LaneRng",
@@ -2513,7 +2513,7 @@
       "scope": "Krate::DSP::ArpeggiatorCore",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/arpeggiator_core.h",
-      "line": 1233
+      "line": 1238
     },
     {
       "name": "PeriodLine",
