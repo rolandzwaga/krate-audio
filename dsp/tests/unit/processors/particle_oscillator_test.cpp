@@ -1590,12 +1590,14 @@ TEST_CASE("ParticleOscillator: a burst cycle starts the whole swarm once per lif
         return osc;
     };
 
-    SECTION("a lifetime of 1468.53 samples does not drift, and no particle is lost at the seam") {
-        auto osc = makeOsc(64.0f, 33.3f);
-        constexpr double kLifetime = 33.3 * 44.1;
+    SECTION("a lifetime of 983.43 samples does not drift, and no particle is lost at the seam") {
+        auto osc = makeOsc(64.0f, 22.3f);
+        constexpr double kLifetime = 22.3 * 44.1;
         size_t at = 0;
+        // Every burst after the first is due at least 0.01 samples from a whole one; an ulp of the float lifetime
+        // adds up to 0.006 in 99 bursts.
         for (int burst = 0; burst < 100; ++burst) {
-            const auto start = static_cast<size_t>(std::ceil(burst * kLifetime - 1e-2));
+            const auto start = static_cast<size_t>(std::ceil(burst * kLifetime));
             while (at < start) {
                 (void)osc->process();
                 ++at;
