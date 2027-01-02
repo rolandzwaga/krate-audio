@@ -597,9 +597,10 @@ private:
             sounding.noteOnEmitted = true;
 
             // The next repeat; one that is overdue too gives way on the pitch just struck
-            do {
+            skipRepeat(echo);
+            while (!echo.noteOnEmitted && echo.noteOnRemaining <= t && echo.note == sounding.note) {
                 skipRepeat(echo);
-            } while (!echo.noteOnEmitted && echo.noteOnRemaining <= t && echo.note == sounding.note);
+            }
 
             if (sounding.noteOffRemaining <= t && outCount < outputLimit) {
                 outputEvents[outCount++] = ArpEvent{
