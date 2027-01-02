@@ -314,7 +314,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(2.1023, 55, 0.8f, 0.6)
             .param(2.3001, G::kArpRetriggerId, 1.0);
     } else if (key == "ev-cap") {
-        // The fixed event caps (arpEvents_[128], combinedEvents_[512], MidiNoteDelay 256 pending echoes): a 32-note
+        // The fixed event caps (arpEvents_[128], combinedEvents_[512], MidiNoteDelay 1024 echo chains): a 32-note
         // chord in Chord mode at 1/64, gate 150 %, every step echoed 16 times at 1/64 with no velocity decay.
         s.lasting(1.0)
             .param(0.0, G::kArpModeId, listN(kChord, kModeCount))
