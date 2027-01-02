@@ -1704,6 +1704,15 @@ private:
         deferredEventCount_ = 0;
     }
 
+    /// @brief Whether a deferred NoteOn of `note` has still to go out.
+    [[nodiscard]] bool strikeWaits(uint8_t note) const noexcept {
+        for (size_t i = 0; i < deferredEventCount_; ++i) {
+            const auto& e = deferredEvents_[i].event;
+            if (e.type == ArpEvent::Type::NoteOn && e.note == note) return true;
+        }
+        return false;
+    }
+
     /// @brief Emit all pending NoteOffs whose samplesRemaining == 0.
     /// Removes them from the array by compacting.
     void emitDuePendingNoteOffs(int32_t sampleOffset,
@@ -1720,8 +1729,9 @@ private:
                     .velocity = 0,
                     .sampleOffset = sampleOffset};
 
-                // Remove from currentArpNotes_ tracking
-                removeFromCurrentArpNotes(pendingNoteOffs_[i].note);
+                // Remove from currentArpNotes_ tracking. A pitch that a later ratchet hit strikes again stays: a Tie
+                // or Slide step cancels that hit's NoteOff and releases the pitch by its tracking (GRA-U03)
+                if (!strikeWaits(pendingNoteOffs_[i].note)) removeFromCurrentArpNotes(pendingNoteOffs_[i].note);
 
                 // Compact: move last element to this slot
                 pendingNoteOffs_[i] = pendingNoteOffs_[pendingNoteOffCount_ - 1];
@@ -1747,7 +1757,7 @@ private:
                     .note = pendingNoteOffs_[0].note,
                     .velocity = 0,
                     .sampleOffset = 0};
-                removeFromCurrentArpNotes(pendingNoteOffs_[0].note);
+                if (!strikeWaits(pendingNoteOffs_[0].note)) removeFromCurrentArpNotes(pendingNoteOffs_[0].note);
             }
             // Compact: shift everything down
             for (size_t i = 1; i < pendingNoteOffCount_; ++i) {

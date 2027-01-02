@@ -1154,6 +1154,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // explicit target and should not be folded/clamped.
             // Spec 142 FR-022: Range Mapping is inert in Sequencer mode — the
             // pattern is the source, not held-input mapping.
+            bool folded = false;
             if (!isPinnedStep && !seqMode && (rangeLow_ > 0 || rangeHigh_ < 127)) {
                 const int lo = std::min(rangeLow_, rangeHigh_);
                 const int hi = std::max(rangeLow_, rangeHigh_);
@@ -1175,6 +1176,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     if (note < lo || note > hi) {
                         switch (rangeMode_) {
                             case 0: { // Wrap: by octaves, which keeps the pitch class (GRA-011)
+                                folded = true;
                                 const int original = note;
                                 while (note > hi) note -= 12;
                                 while (note < lo) note += 12;
@@ -1246,6 +1248,17 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                 }
                 result.count = kept;
+            }
+
+            // The strum runs by index, so from low to high: Wrap moves notes past each other (GRA-U04)
+            if (folded) {
+                for (size_t i = 1; i < result.count; ++i) {
+                    for (size_t j = i; j > 0 && result.notes[j - 1] > result.notes[j]; --j) {
+                        std::swap(result.notes[j - 1], result.notes[j]);
+                        std::swap(result.velocities[j - 1], result.velocities[j]);
+                        std::swap(preAccentVelocities[j - 1], preAccentVelocities[j]);
+                    }
+                }
             }
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)
