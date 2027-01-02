@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
 - **The harmonizer's Pitch Sync mode is in tune at an octave and above** — Notes from about C4 to E4 came out up to more than a semitone off with intervals from +11 semitones up. Every other shifted note was up to 6 cents off and is now exact.
 - **Freeze in the Spectral delay holds the sound you froze** *(shared spectral delay)* — It turned every note and chord into a buzz at multiples of 86 Hz (FFT Size 1024 at 44.1 kHz), and a held A4 came out 37 cents flat. The frozen sound now keeps its pitches and its level.
+- **Spectral Morph plays OSC B at the OSC B end of the pad** — With the oscillators at different pitches it gave a rough buzz there, with most of the energy away from OSC B's notes. Positions between the two are clean now as well, and a Shift no longer clicks. Patches that use Spectral Morph with differently tuned oscillators change their sound, older ones included.
 
 ## [1.3.2] - 2026-12-28
 

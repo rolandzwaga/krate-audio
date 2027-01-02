@@ -2665,7 +2665,7 @@ Spectral morphing processor that blends two audio signals by interpolating their
 - Phase source selection: A, B, or Blend (complex vector interpolation)
 - Spectral pitch shift (+/-24 semitones) via bin rotation
 - Spectral tilt (+/-12 dB/octave) with 1 kHz pivot for brightness control
-- COLA-compliant overlap-add synthesis (50% overlap with Hann window)
+- COLA-compliant overlap-add synthesis (50% overlap, sqrt-Hann window at analysis and synthesis)
 - Parameter smoothing (50ms) for click-free automation
 - Real-time safe processing (noexcept, pre-allocated buffers)
 

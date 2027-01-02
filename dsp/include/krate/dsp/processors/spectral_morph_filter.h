@@ -130,14 +130,19 @@ public:
 
         sampleRate_ = sampleRate;
         fftSize_ = fftSize;
-        hopSize_ = fftSize / 2;  // 50% overlap for COLA with Hann
+        hopSize_ = fftSize / 2;  // 50% overlap for COLA with sqrt-Hann^2 = Hann
 
+        // sqrt-Hann at analysis AND synthesis (the pair of SpectralDelay). A morphed or
+        // shifted frame no longer tapers to zero at its ends; the synthesis window tapers
+        // it, so the output does not step at every hop (J. O. Smith, "Spectral Audio Signal
+        // Processing", Weighted Overlap Add). An unmodified frame still reconstructs.
         // Prepare STFT analyzers (FR-009: reuse existing STFT)
-        stftA_.prepare(fftSize, hopSize_, WindowType::Hann);
-        stftB_.prepare(fftSize, hopSize_, WindowType::Hann);
+        stftA_.prepare(fftSize, hopSize_, WindowType::SqrtHann);
+        stftB_.prepare(fftSize, hopSize_, WindowType::SqrtHann);
 
         // Prepare overlap-add synthesizer
-        overlapAdd_.prepare(fftSize, hopSize_, WindowType::Hann);
+        overlapAdd_.prepare(fftSize, hopSize_, WindowType::SqrtHann,
+                            kDefaultKaiserBeta, /*applySynthesisWindow=*/true);
 
         // Prepare spectral buffers (FR-010: reuse existing SpectralBuffer)
         spectrumA_.prepare(fftSize);

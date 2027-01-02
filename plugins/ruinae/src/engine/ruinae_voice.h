@@ -161,6 +161,10 @@ public:
         // (BR-046).
         spectralMorph_ = std::make_unique<SpectralMorphFilter>();
         spectralMorph_->prepare(sampleRate, rateScaledPow2(kSpectralMorphFftSizeAt44k1, sampleRate));
+        // Phases follow the morph like the magnitudes do: position 0 is OSC A, 1 is OSC B.
+        // With the filter's default (A's phases throughout) OSC B's partials sounded at
+        // OSC A's frequencies.
+        spectralMorph_->setPhaseSource(PhaseSource::Blend);
         spectralMorph_->setMorphAmount(mixPosition_);
         spectralMorph_->setSpectralShift(mixShiftSemitones_);
         morphPad_.prepare(sampleRate, spectralMorph_->getLatencySamples(), kSpectralMorphFftSizeAt44k1);
