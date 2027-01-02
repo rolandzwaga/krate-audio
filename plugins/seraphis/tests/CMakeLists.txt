@@ -75,6 +75,7 @@ add_executable(seraphis_tests
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
     unit/tail_samples_test.cpp         # block-rate T6.12: getTailSamples (BR-136)
+    unit/reverb_config_test.cpp        # audit T1.11: the reverb in makeSeraphisReverbConfig()'s configuration
     integration/automation_reconfigure_attribution_test.cpp  # block-rate T9.18: the reconfigure leftover (BR-213)
 
     # The plugin's own TUs come from seraphis_core, linked below; the SDK MemoryStream is a source, as in the plugin.

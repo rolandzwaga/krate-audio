@@ -43,6 +43,7 @@
 #include <krate/dsp/core/random.h>
 #include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/aether_reverb.h>
+#include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/processors/breathing_modulator.h>
 
 #include <algorithm>
@@ -51,6 +52,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -4529,6 +4531,215 @@ TEST_CASE("AetherReverb: per-band decay time is the same in Hz at every rate (BR
             INFO("rate " << sr << " Hz, " << kBr044BandsHz[b] << " Hz octave: T60 " << t60[b]
                          << " s vs " << ref[b] << " s at 44.1 kHz");
             CHECK(std::abs(t60[b] - ref[b]) <= 0.10 * ref[b]);
+        }
+    }
+}
+
+// ==============================================================================
+// Seraphis audit T1.11 - Size Breath breathes without moving the pitch of the
+// tail (SER-001, SER-103)
+// ==============================================================================
+// PrepareConfig::pitchStableBreath is what Seraphis switches on; it is off by
+// default, so Vorago's reverb and every render pinned above stay as they are.
+
+namespace {
+
+/// The strongest spectral peak of a Hann-windowed segment between 80 Hz and
+/// 3 kHz, zero-padded to 65536 points with parabolic interpolation on the log
+/// magnitude: the grid is 2.9 cents at 440 Hz before the interpolation.
+[[nodiscard]] double strongestPeakHz(const float* x, std::size_t count, double sampleRate) {
+    constexpr std::size_t kFftSize = 65536;
+    std::vector<float> frame(kFftSize, 0.0f);
+    for (std::size_t i = 0; i < count; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * kPiD * static_cast<double>(i)
+                                              / static_cast<double>(count));
+        frame[i] = static_cast<float>(w * static_cast<double>(x[i]));
+    }
+    Krate::DSP::FFT fft;
+    fft.prepare(kFftSize);
+    std::vector<Krate::DSP::Complex> spectrum(fft.numBins());
+    fft.forward(frame.data(), spectrum.data());
+
+    const double binHz = sampleRate / static_cast<double>(kFftSize);
+    const auto lo = static_cast<std::size_t>(80.0 / binHz);
+    const auto hi = static_cast<std::size_t>(3000.0 / binHz);
+    std::size_t best = lo;
+    for (std::size_t b = lo; b <= hi; ++b) {
+        if (spectrum[b].magnitude() > spectrum[best].magnitude()) {
+            best = b;
+        }
+    }
+    const auto logMag = [&spectrum](std::size_t b) {
+        return std::log(static_cast<double>(spectrum[b].magnitude()) + 1.0e-30);
+    };
+    const double m0 = logMag(best - 1);
+    const double m1 = logMag(best);
+    const double m2 = logMag(best + 1);
+    const double denom = m0 - 2.0 * m1 + m2;
+    const double delta =
+        (std::abs(denom) > 1.0e-30) ? std::clamp(0.5 * (m0 - m2) / denom, -0.5, 0.5) : 0.0;
+    return (static_cast<double>(best) + delta) * binHz;
+}
+
+}  // namespace
+
+// SER-001: a 440 Hz burst must still ring at 440 Hz one second later, wherever
+// in the breath it was played. Today the tail is up to 440 cents (depth 0.20,
+// the shipped default) and 1950 cents (depth 0.80) away.
+TEST_CASE("AetherReverb_SizeBreath_KeepsTailInTune", "[effects][aether]") {
+    constexpr double kBurstHz = 440.0;
+    constexpr double kBurstSeconds = 0.5;
+    constexpr double kBreathPeriodSeconds = 20.0;  // kBreathRateHz = 0.05
+    constexpr int kBursts = 10;
+    constexpr std::size_t kBlock = 512;
+    constexpr double kLimitCents = 30.0;
+
+    for (const float depth : {0.20f, 0.80f}) {
+        double worst = 0.0;
+        double worstStart = 0.0;
+        for (int b = 0; b < kBursts; ++b) {
+            const double startSeconds = kBreathPeriodSeconds * b / kBursts;
+            AetherReverb::PrepareConfig cfg;
+            cfg.maxBlockSamples = kBlock;
+            cfg.pitchStableBreath = true;
+            auto reverb = std::make_unique<AetherReverb>();
+            reverb->prepare(kTestSampleRate, cfg);
+            reverb->setMix(1.0f);
+            reverb->setModDepth(0.0f);
+            reverb->setDimensionalityTideDepth(0.0f);
+            reverb->setSizeBreathDepth(depth);
+
+            const auto burstAt = static_cast<std::size_t>(startSeconds * kTestSampleRate);
+            const auto burstLen = static_cast<std::size_t>(kBurstSeconds * kTestSampleRate);
+            const std::size_t readAt =
+                burstAt + burstLen + static_cast<std::size_t>(kTestSampleRate);
+            const auto readLen = static_cast<std::size_t>(0.2 * kTestSampleRate);
+            const std::size_t total = readAt + readLen;
+            std::vector<float> in(total, 0.0f);
+            for (std::size_t i = 0; i < burstLen; ++i) {
+                in[burstAt + i] = static_cast<float>(
+                    0.5 * std::sin(2.0 * kPiD * kBurstHz * static_cast<double>(i) / kTestSampleRate));
+            }
+            std::vector<float> outL(total, 0.0f);
+            std::vector<float> outR(total, 0.0f);
+            for (std::size_t at = 0; at < total; at += kBlock) {
+                const std::size_t n = std::min(kBlock, total - at);
+                reverb->processStereoBlock(in.data() + at, in.data() + at, outL.data() + at,
+                                           outR.data() + at, n);
+            }
+            const double heardHz = strongestPeakHz(outL.data() + readAt, readLen, kTestSampleRate);
+            const double cents = 1200.0 * std::log2(heardHz / kBurstHz);
+            if (std::abs(cents) > std::abs(worst)) {
+                worst = cents;
+                worstStart = startSeconds;
+            }
+        }
+        INFO("breath depth " << depth << ": the tail of the burst at " << worstStart << " s is "
+                             << worst << " cents from 440 Hz one second later");
+        CHECK(std::abs(worst) <= kLimitCents);
+    }
+}
+
+// SER-103: the breath curve has a mean of +0.144, so raising Size Breath also
+// enlarges the room for good. Over whole breaths the line length must average
+// what it is without breath. The bar is 0.5 cents because the excursion itself
+// may only be a few cents (SER-001): a curve that keeps its mean still sits
+// about 1.5 cents high. Read at 8 kHz, where 200 s of reverb cost little; the
+// breath is defined in seconds.
+TEST_CASE("AetherReverb_SizeBreath_KeepsTheMeanSize", "[effects][aether]") {
+    constexpr double kRate = 8000.0;
+    constexpr std::size_t kChunk = AetherReverb::kControlChunkSamples;
+    constexpr std::size_t kPeriodChunks = 2500;  // 20 s
+    constexpr std::size_t kSettlePeriods = 2;
+    constexpr std::size_t kMeasuredPeriods = 8;
+
+    const auto meanLength = [&](float depth) {
+        AetherReverb::PrepareConfig cfg;
+        cfg.maxBlockSamples = kChunk;
+        cfg.shimmerEnabled = false;
+        cfg.bloomEnabled = false;
+        cfg.spectralDiffusionEnabled = false;
+        cfg.pitchStableBreath = true;
+        auto reverb = std::make_unique<AetherReverb>();
+        reverb->prepare(kRate, cfg);
+        reverb->setModDepth(0.0f);
+        reverb->setDimensionalityTideDepth(0.0f);
+        reverb->setSizeBreathDepth(depth);
+        const std::array<float, kChunk> silence{};
+        std::array<float, kChunk> outL{};
+        std::array<float, kChunk> outR{};
+        double sum = 0.0;
+        for (std::size_t c = 0; c < kPeriodChunks * (kSettlePeriods + kMeasuredPeriods); ++c) {
+            reverb->processStereoBlock(silence.data(), silence.data(), outL.data(), outR.data(),
+                                       kChunk);
+            if (c >= kPeriodChunks * kSettlePeriods) {
+                sum += std::log2(static_cast<double>(reverb->getEffectiveDelayLengthSamples(0)));
+            }
+        }
+        return std::exp2(sum / static_cast<double>(kPeriodChunks * kMeasuredPeriods));
+    };
+    const double still = meanLength(0.0f);
+    REQUIRE(still > 0.0);
+    for (const float depth : {0.2f, 1.0f}) {
+        const double breathing = meanLength(depth);
+        const double cents = 1200.0 * std::log2(breathing / still);
+        INFO("breath depth " << depth << ": mean line length " << breathing << " samples against "
+                             << still << " without breath (" << cents << " cents)");
+        CHECK(std::abs(cents) <= 0.5);
+    }
+}
+
+// ==============================================================================
+// Seraphis audit T1.12, SER-002 - every voice gets its share of the bloom
+// resonators
+// ==============================================================================
+// The pool used to go to whoever came first: one note with 32 partials took all
+// 32 slots, every later note got none, and releasing the first note silenced the
+// bloom while the others were still held. Sixteen voices, because the engine
+// plays up to sixteen.
+TEST_CASE("AetherReverb_Bloom_EveryHeldNoteGetsResonators", "[effects][aether]") {
+    constexpr int kBriefVoices = 8;
+    constexpr int kVoices = 16;
+    constexpr std::size_t kHarmonics = 32;
+    constexpr std::size_t kMinShare = 4;
+
+    auto reverb = std::make_unique<AetherReverb>();
+    reverb->prepare(kTestSampleRate, AetherReverb::PrepareConfig{});
+    REQUIRE(reverb->getActiveBloomResonatorCount() == std::size_t{0});
+
+    const auto noteOn = [&](int voice) {
+        const double f0 = 55.0 * std::exp2(static_cast<double>(voice) * 3.0 / 12.0);
+        std::array<float, kHarmonics> partials{};
+        for (std::size_t h = 0; h < kHarmonics; ++h) {
+            partials[h] = static_cast<float>(f0 * static_cast<double>(h + 1));
+        }
+        reverb->bloomNoteOn(voice, partials.data(), partials.size());
+    };
+
+    std::size_t before = 0;
+    for (int voice = 0; voice < kBriefVoices; ++voice) {
+        noteOn(voice);
+        const std::size_t after = reverb->getActiveBloomResonatorCount();
+        INFO("voice " << voice << " of 8: " << before << " -> " << after << " driven resonators");
+        CHECK(after >= before + kMinShare);
+        before = after;
+    }
+
+    SECTION("releasing the first note leaves the others blooming") {
+        reverb->bloomNoteOff(0);
+        INFO("driven resonators after voice 0 was released: "
+             << reverb->getActiveBloomResonatorCount());
+        CHECK(reverb->getActiveBloomResonatorCount() > std::size_t{0});
+    }
+
+    SECTION("the full polyphony of sixteen voices blooms") {
+        for (int voice = kBriefVoices; voice < kVoices; ++voice) {
+            noteOn(voice);
+            const std::size_t after = reverb->getActiveBloomResonatorCount();
+            INFO("voice " << voice << " of 16: " << before << " -> " << after
+                          << " driven resonators");
+            CHECK(after >= before + kMinShare);
+            before = after;
         }
     }
 }

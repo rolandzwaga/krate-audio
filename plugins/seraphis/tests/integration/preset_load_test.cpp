@@ -45,8 +45,10 @@
 #include <public.sdk/source/vst/hosting/hostclasses.h>
 #include <public.sdk/source/vst/vstpresetfile.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -467,6 +469,185 @@ TEST_CASE("Seraphis_PresetLoad_BrowserLoadKeepsEditedSlotsLikeHostLoad",
           == 0);
 
     pair.down();
+}
+
+// =============================================================================
+// 4. A LOAD UNDER SOUND DOES NOT CLICK (Seraphis audit T1.3 and T1.11)
+// =============================================================================
+// No VST3 host silences notes for setState(), and the reverb tail always
+// outlives a preset change. The click measure is the largest second difference
+// |x[n] - 2x[n-1] + x[n-2]| of the pre-output tap: in the 50 ms after the load
+// (which spans the 23 ms latency) against the larger of its maximum in the 1 s
+// before and in 0.5 to 2 s after, i.e. against the music on both sides.
+namespace {
+
+struct LoadUnderSound {
+    static constexpr double kRate = 48000.0;
+    static constexpr Steinberg::int32 kBlock = 512;
+    static constexpr double kAfterSeconds = 2.2;
+
+    ProcessorFixture fx;
+    std::array<std::vector<float>, 2> tap;  // the pre-output tap, left and right
+
+    void renderSeconds(double seconds) {
+        const auto blocks = static_cast<std::size_t>(std::ceil(seconds * kRate / kBlock));
+        for (std::size_t b = 0; b < blocks; ++b) {
+            REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+            const auto l = fx.proc->preOutputTapLForTest();
+            const auto r = fx.proc->preOutputTapRForTest();
+            REQUIRE(l.size() == static_cast<std::size_t>(kBlock));
+            REQUIRE(r.size() == static_cast<std::size_t>(kBlock));
+            tap[0].insert(tap[0].end(), l.begin(), l.end());
+            tap[1].insert(tap[1].end(), r.begin(), r.end());
+        }
+    }
+
+    void notes(Steinberg::uint16 type) {
+        for (const Steinberg::int16 pitch : {48, 55, 60, 64}) {
+            fx.pushEvent(type, pitch, 0.8f);
+        }
+    }
+
+    void load(const std::vector<std::uint8_t>& comp) {
+        std::vector<std::uint8_t> bytes = comp;  // MemoryStream wants a mutable pointer
+        auto stream = Steinberg::owned(new Steinberg::MemoryStream(
+            bytes.data(), static_cast<Steinberg::TSize>(bytes.size())));
+        REQUIRE(fx.proc->setState(stream) == Steinberg::kResultOk);
+    }
+
+    /// The largest second difference over [from, to) seconds around sample `origin`.
+    [[nodiscard]] double steepest(std::size_t channel, std::size_t origin, double from,
+                                  double to) const {
+        const std::vector<float>& x = tap[channel];
+        const auto at = [&](double seconds) {
+            return static_cast<std::size_t>(static_cast<double>(origin) + seconds * kRate);
+        };
+        REQUIRE(at(to) <= x.size());
+        double worst = 0.0;
+        for (std::size_t i = std::max<std::size_t>(at(from), 2); i < at(to); ++i) {
+            const double d2 = static_cast<double>(x[i]) - 2.0 * static_cast<double>(x[i - 1])
+                              + static_cast<double>(x[i - 2]);
+            worst = std::max(worst, std::abs(d2));
+        }
+        return worst;
+    }
+
+    /// Asserts the load at sample `loadAt` stays below 2x the sound around it.
+    void checkNoClick(std::size_t loadAt) const {
+        for (std::size_t ch = 0; ch < tap.size(); ++ch) {
+            const double after = steepest(ch, loadAt, 0.0, 0.05);
+            const double around =
+                std::max(steepest(ch, loadAt, -1.0, 0.0), steepest(ch, loadAt, 0.5, 2.0));
+            REQUIRE(around > 0.0);
+            INFO((ch == 0 ? "left" : "right")
+                 << ": largest second difference in the 50 ms after the load " << after
+                 << ", around it " << around << ", ratio " << after / around);
+            CHECK(after < 2.0 * around);
+        }
+    }
+};
+
+[[nodiscard]] std::vector<std::uint8_t> factoryComp(const char* category, const char* name) {
+    const auto preset = SeraphisTest::parseVstPreset(
+        SeraphisTest::factoryPresetRoot() / category / (std::string(name) + ".vstpreset"));
+    INFO(name << ": " << preset.parseError);
+    REQUIRE(preset.parseError.empty());
+    REQUIRE(preset.comp.size() == SeraphisTest::kSeraphisStateBytes);
+    return preset.comp;
+}
+
+}  // namespace
+
+// T1.3, SER-F201: the same preset with another Seed, over a held chord. Setting
+// the seed of a sounding cloud redrew the phases of all 64 partials at once.
+TEST_CASE("Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick", "[preset_load]") {
+    constexpr std::size_t kSeedIndexOffset = 36;  // [version] 4 + [global] 12 + [macro] 20
+    std::vector<std::uint8_t> comp = factoryComp("Drones", "Deep Well");
+    std::uint32_t seedIndex = 0;
+    REQUIRE(SeraphisTest::detail::readLE32(comp, kSeedIndexOffset, seedIndex));
+    REQUIRE(seedIndex == 4u);
+
+    LoadUnderSound render;
+    REQUIRE(render.fx.prepare(LoadUnderSound::kRate, LoadUnderSound::kBlock) == Steinberg::kResultOk);
+    render.load(comp);
+    render.renderSeconds(1.0);
+    render.notes(Steinberg::Vst::Event::kNoteOnEvent);
+    render.renderSeconds(8.0);
+
+    comp[kSeedIndexOffset] = 15u;  // little-endian int32 4 -> 15, nothing else
+    const std::size_t loadAt = render.tap[0].size();
+    render.load(comp);
+    render.renderSeconds(LoadUnderSound::kAfterSeconds);
+    render.checkNoClick(loadAt);
+}
+
+// T1.11, SER-F203: only the reverb tail still rings when the next state loads. A
+// new Seed restarts the breath curve, a new Breath depth rescales it, and either
+// went unsmoothed into the length of every delay line.
+//
+// Blue Hour with a 50 ms release, 20 s of decay and a fully wet reverb, and loads
+// that change one word: the audit's own isolated case (13.9x for the seed, 6.6x
+// and 10.4x for the depth). NOT the pair Stone Circle to Warm Static (9.4x),
+// because that one also loads a smaller room: Size glides from 0.9 to 0.5 over
+// 300 ms and sweeps the tail (second difference 0.084 for the Size word alone,
+// breath untouched). Today the breath holds the lines at their cap for the 50 ms
+// read here and so hides the sweep; without the breath in Size it shows at once.
+TEST_CASE("Seraphis_PresetLoad_ReverbTailDoesNotPop", "[preset_load]") {
+    constexpr std::size_t kSeedIndexOffset = 36;       // [version] 4 + [global] 12 + [macro] 20
+    constexpr std::size_t kSizeBreathDepthOffset = 2516;  // the 15th float of [aether] at 2460
+
+    std::vector<std::uint8_t> ringing;  // what a user saves after turning the three knobs
+    {
+        LoadUnderSound author;
+        REQUIRE(author.fx.prepare(LoadUnderSound::kRate, LoadUnderSound::kBlock)
+                == Steinberg::kResultOk);
+        author.load(factoryComp("Pads", "Blue Hour"));
+        author.fx.setParam(Seraphis::kEnvReleaseMsId, std::log10(50.0) / 4.0);  // log [1, 1e4] ms
+        author.fx.setParam(Seraphis::kAetherDecayId, std::log(40.0) / std::log(120.0));  // 20 s
+        author.fx.setParam(Seraphis::kAetherMixId, 1.0);
+        author.renderSeconds(0.1);
+        auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+        REQUIRE(author.fx.proc->getState(stream) == Steinberg::kResultOk);
+        const auto* bytes = reinterpret_cast<const std::uint8_t*>(stream->getData());
+        ringing.assign(bytes, bytes + stream->getSize());
+    }
+    std::uint32_t seedIndex = 0;
+    float storedDepth = 0.0f;
+    REQUIRE(SeraphisTest::detail::readLE32(ringing, kSeedIndexOffset, seedIndex));
+    REQUIRE(seedIndex < 16u);
+    std::memcpy(&storedDepth, ringing.data() + kSizeBreathDepthOffset, sizeof(storedDepth));
+    REQUIRE(storedDepth == 0.2f);
+
+    const auto withDepth = [&ringing](float depth) {
+        std::vector<std::uint8_t> comp = ringing;
+        std::memcpy(comp.data() + kSizeBreathDepthOffset, &depth, sizeof(depth));
+        return comp;
+    };
+    std::vector<std::uint8_t> otherSeed = ringing;
+    otherSeed[kSeedIndexOffset] = static_cast<std::uint8_t>((seedIndex + 11u) % 16u);
+
+    struct Load {
+        const char* what;
+        std::vector<std::uint8_t> comp;
+    };
+    for (const Load& next : {Load{.what = "another Seed", .comp = otherSeed},
+                             Load{.what = "Breath depth 0.2 to 0.8", .comp = withDepth(0.8f)},
+                             Load{.what = "Breath depth 0.2 to 0", .comp = withDepth(0.0f)}}) {
+        INFO("the load changes: " << next.what);
+        LoadUnderSound render;
+        REQUIRE(render.fx.prepare(LoadUnderSound::kRate, LoadUnderSound::kBlock)
+                == Steinberg::kResultOk);
+        render.load(ringing);
+        render.notes(Steinberg::Vst::Event::kNoteOnEvent);
+        render.renderSeconds(6.0);
+        render.notes(Steinberg::Vst::Event::kNoteOffEvent);
+        render.renderSeconds(2.0);
+
+        const std::size_t loadAt = render.tap[0].size();
+        render.load(next.comp);
+        render.renderSeconds(LoadUnderSound::kAfterSeconds);
+        render.checkNoClick(loadAt);
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

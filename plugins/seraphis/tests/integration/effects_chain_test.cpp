@@ -82,6 +82,7 @@
 // ==============================================================================
 
 #include "processor/processor.h"
+#include "preset_test_support.h"
 #include "seraphis_test_fixture.h"
 
 #include "parameters/effects_params.h"
@@ -93,6 +94,7 @@
 #include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/rate_reference.h>  // block-rate T5.4: the send lateness in ms
+#include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/effects/spectral_delay.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/processors/brownian_drift.h>
@@ -108,7 +110,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 // =============================================================================
@@ -5753,4 +5757,218 @@ TEST_CASE("Seraphis_SendFirstEchoEqualInMsAcrossRates", "[seraphis][integration]
             REQUIRE(std::abs(lagMs - expectedMs) <= hopMs);
         }
     }
+}
+
+// =============================================================================
+// Seraphis audit T1.17 - a stored Freeze waits until there is sound to freeze
+// =============================================================================
+// Two freezes can be stored as ON: the Aether freeze (ID 1204) and the spectral
+// freeze of the delay send (ID 1430). Both used to engage milliseconds after the
+// load, on silence, and a frozen stage takes no input: every later note reached
+// the dry path only (SER-028, SER-037).
+namespace {
+
+constexpr double kStoredFreezeFloor = 1.0e-3;  // -60 dBFS
+
+/// Renders seconds at a time and keeps the whole pre-output tap.
+struct FreezeRender {
+    Fixture fx;
+    double rate = kSampleRate;
+    std::vector<float> left, right;
+
+    explicit FreezeRender(double fs) : rate(fs) {
+        REQUIRE(fx.prepare(fs, kBlock) == Steinberg::kResultOk);
+    }
+
+    void loadPreset(const char* category, const char* name) {
+        auto preset = SeraphisTest::parseVstPreset(
+            SeraphisTest::factoryPresetRoot() / category / (std::string(name) + ".vstpreset"));
+        INFO(name << ": " << preset.parseError);
+        REQUIRE(preset.parseError.empty());
+        auto stream = Steinberg::owned(new Steinberg::MemoryStream(
+            preset.comp.data(), static_cast<Steinberg::TSize>(preset.comp.size())));
+        REQUIRE(fx.proc->setState(stream) == Steinberg::kResultOk);
+    }
+
+    void seconds(double s) {
+        const auto blocks = static_cast<std::size_t>(std::llround(s * rate / kBlock));
+        renderTapBlocks(
+            fx, blocks, [](std::size_t, Fixture&) {},
+            [this](std::size_t, std::span<const float> l, std::span<const float> r) {
+                left.insert(left.end(), l.begin(), l.end());
+                right.insert(right.end(), r.begin(), r.end());
+            });
+    }
+
+    void noteOn(Steinberg::int16 pitch) {
+        fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, pitch, 0.8f);
+    }
+    void noteOff(Steinberg::int16 pitch) {
+        fx.pushEvent(Steinberg::Vst::Event::kNoteOffEvent, pitch, 0.0f);
+    }
+
+    /// RMS of both channels, minus `reference` when given, over [from, to) seconds after `origin`.
+    [[nodiscard]] double rms(std::size_t origin, double from, double to,
+                             const FreezeRender* reference = nullptr) const {
+        const auto begin = origin + static_cast<std::size_t>(from * rate);
+        const auto end = origin + static_cast<std::size_t>(to * rate);
+        REQUIRE(end <= left.size());
+        double acc = 0.0;
+        for (std::size_t i = begin; i < end; ++i) {
+            double l = left[i];
+            double r = right[i];
+            if (reference != nullptr) {
+                l -= static_cast<double>(reference->left[i]);
+                r -= static_cast<double>(reference->right[i]);
+            }
+            acc += l * l + r * r;
+        }
+        return std::sqrt(acc / static_cast<double>(2u * (end - begin)));
+    }
+};
+
+[[nodiscard]] double dbfs(double linear) {
+    return 20.0 * std::log10(linear + 1.0e-12);
+}
+
+}  // namespace
+
+// SER-028. Vast and Event Horizon store the Aether freeze ON behind a mix of 90
+// and 80 %: the held tail IS the preset.
+TEST_CASE("Seraphis_StoredAetherFreezeHoldsTheFirstNote", "[seraphis][effects]") {
+    for (const char* name : {"Vast", "Event Horizon"}) {
+        FreezeRender render(kSampleRate);
+        render.loadPreset("Cinematic", name);
+        render.seconds(1.0);  // no notes: nothing to freeze yet
+        render.noteOn(57);
+        render.seconds(12.0);
+        render.noteOff(57);
+        const std::size_t released = render.left.size();
+        render.seconds(20.0);
+
+        // The envelope release is over after 5 s; what sounds here is the reverb.
+        const double held = render.rms(released, 12.0, 14.0);
+        const double later = render.rms(released, 16.0, 18.0);
+        INFO(name << ": " << dbfs(held) << " dBFS 12 to 14 s after the release, " << dbfs(later)
+                  << " dBFS 16 to 18 s after it");
+        CHECK(held > kStoredFreezeFloor);
+        CHECK(std::abs(dbfs(held) - dbfs(later)) <= 2.0);
+    }
+}
+
+// SER-037. The isolated return is the tap minus the tap of the same render with
+// the send off (mix 0, freeze off).
+TEST_CASE("Seraphis_StoredSpectralFreezeCapturesTheFirstSound", "[seraphis][effects]") {
+    constexpr double kRate = 44100.0;
+    constexpr Steinberg::int16 kNote = 48;
+
+    const auto render = [&](bool signalLost, bool sendOn) {
+        auto out = std::make_unique<FreezeRender>(kRate);
+        if (signalLost) {
+            out->loadPreset("Cinematic", "Signal Lost");  // stores freeze ON, mix 40 %
+        } else {
+            out->fx.setParam(Seraphis::kFxDelayMixId, 0.4);
+            out->fx.setParam(Seraphis::kFxSpectralFreezeId, 1.0);
+        }
+        if (!sendOn) {  // the last value of a block wins
+            out->fx.setParam(Seraphis::kFxDelayMixId, 0.0);
+            out->fx.setParam(Seraphis::kFxSpectralFreezeId, 0.0);
+        }
+        out->seconds(1.0);
+        out->noteOn(kNote);
+        out->seconds(4.0);
+        out->noteOff(kNote);
+        out->seconds(6.0);
+        return out;
+    };
+
+    for (const bool signalLost : {false, true}) {
+        const auto frozen = render(signalLost, true);
+        const auto dry = render(signalLost, false);
+        REQUIRE(frozen->left.size() == dry->left.size());
+        REQUIRE(frozen->fx.proc->sendChunkCountForTest() > std::size_t{0});
+        REQUIRE(dry->fx.proc->sendChunkCountForTest() == std::size_t{0});
+
+        const auto released = static_cast<std::size_t>(std::llround(1.0 * kRate / kBlock)
+                                                       + std::llround(4.0 * kRate / kBlock))
+                              * kBlockSamples;
+        const double held = frozen->rms(released, 3.0, 5.0, dry.get());
+        const double earlier = frozen->rms(released, 2.0, 4.0, dry.get());
+        INFO((signalLost ? "Signal Lost" : "default patch, mix 0.4")
+             << ": isolated return " << dbfs(held) << " dBFS 3 to 5 s after the release, "
+             << dbfs(earlier) << " dBFS one second earlier");
+        CHECK(held > kStoredFreezeFloor);
+        CHECK(std::abs(dbfs(held) - dbfs(earlier)) <= 2.0);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// SER-096 - after a non-finite recovery the reverb is what the controls say
+// -----------------------------------------------------------------------------
+// The recovery drops the freeze latch and every bloom note, and the processor
+// pushed Freeze only when an Aether parameter moved: the button stayed lit over
+// a reverb that was not frozen, and held notes had lost their bloom.
+namespace {
+
+/// AetherReverb's one-pole loop state, the array its recovery sweep tests. No
+/// legal call can make it non-finite (see injectNonFiniteStateForTest(), which
+/// only dsp_effects_tests compiles in), so the fault is written directly. An
+/// explicit instantiation may name a private member; the class stays the one
+/// seraphis_core was built with.
+template <typename Member, Member kMember>
+struct ReverbFilterStateAccess {
+    friend Member reverbFilterStateMember() noexcept { return kMember; }
+};
+using ReverbFilterState = float (Krate::DSP::AetherReverb::*)[16];
+ReverbFilterState reverbFilterStateMember() noexcept;
+template struct ReverbFilterStateAccess<ReverbFilterState, &Krate::DSP::AetherReverb::filterState_>;
+
+void poisonReverb(Krate::DSP::AetherReverb& reverb) noexcept {
+    const std::uint32_t quietNanBits = 0x7FC00000u;
+    std::memcpy(&(reverb.*reverbFilterStateMember())[0], &quietNanBits, sizeof(float));
+}
+
+}  // namespace
+
+TEST_CASE("Seraphis_NonFiniteRecoveryKeepsAetherFreeze", "[seraphis][effects]") {
+    constexpr std::array<Steinberg::int16, 4> kChord{48, 55, 60, 64};
+    FreezeRender render(kSampleRate);
+    render.fx.setParam(Seraphis::kAetherMixId, 1.0);
+    render.fx.setParam(Seraphis::kEnvReleaseMsId, 0.6);  // log [1, 1e4] ms -> 251 ms
+    for (const Steinberg::int16 pitch : kChord) {
+        render.noteOn(pitch);
+    }
+    render.seconds(4.0);
+
+    // Pressed during a note, the freeze acts at once.
+    render.fx.setParam(Seraphis::kAetherFreezeId, 1.0);
+    render.seconds(0.5);
+    Krate::DSP::AetherReverb& reverb = *render.fx.proc->reverbForTest();
+    REQUIRE(reverb.isFrozen());
+    REQUIRE(reverb.getActiveBloomResonatorCount() > std::size_t{0});
+
+    // Between two process() calls, which is a reverb control-chunk boundary.
+    const std::size_t recoveries = reverb.getNonFiniteRecoveryCount();
+    poisonReverb(reverb);
+    render.seconds(0.1);
+    REQUIRE(reverb.getNonFiniteRecoveryCount() == recoveries + 1u);
+
+    // The chord is still held: 5 s is ample for the recovery (about 0.2 s) and
+    // for any wait until the emptied reverb holds sound again.
+    render.seconds(5.0);
+    REQUIRE_FALSE(reverb.isRecovering());
+    CHECK(reverb.isFrozen());
+    CHECK(reverb.getActiveBloomResonatorCount() > std::size_t{0});
+
+    for (const Steinberg::int16 pitch : kChord) {
+        render.noteOff(pitch);
+    }
+    const std::size_t released = render.left.size();
+    render.seconds(14.0);
+    const double held = render.rms(released, 8.0, 10.0);
+    const double later = render.rms(released, 12.0, 14.0 - 0.1);
+    INFO("Freeze is on: " << dbfs(held) << " dBFS 8 to 10 s after the release, " << dbfs(later)
+                          << " dBFS 12 to 14 s after it");
+    CHECK(held > kStoredFreezeFloor);
+    CHECK(std::abs(dbfs(held) - dbfs(later)) <= 2.0);
 }

@@ -17,6 +17,9 @@ using namespace Krate::DSP;
 // R2 collision probe: the namespace-scope analysis constant that must NOT move.
 #include <krate/dsp/processors/harmonic_types.h>
 
+// Seraphis audit T1.1: the factory spectra (Organ, Shimmer) as spectral targets.
+#include <krate/dsp/processors/spectral_state.h>
+
 // T-DRIFT-EQUIV ONLY (FR-031, plan §6.4). The cloud's drift lanes are an SoA
 // transposition of this class's recurrence, not instances of it, so the
 // equivalence has to be measured against the real component. No other test in
@@ -5282,4 +5285,202 @@ TEST_CASE("HarmonicCloud_MovingTargetHoldsOrbitEnergyAt192k", "[systems][harmoni
     }
     INFO("worst partial amplitude drift over 60 s: " << worstDb << " dB");
     REQUIRE(worstDb < 0.05);
+}
+
+// =============================================================================
+// Seraphis audit T1.1 - the fundamental plays the written note, and every
+// partial uses its own ratio (SER-015, SER-024)
+// =============================================================================
+// The stiff-string law f_n = n * f0 * sqrt(1 + B * n^2) (J. O. Smith, Physical
+// Audio Signal Processing, "Dispersion Filter-Design"; Fletcher and Rossing,
+// The Physics of Musical Instruments) takes f0 as the string WITHOUT stiffness.
+// A synthesizer is handed the pitch of partial 1, so the law is divided by its
+// value at n = 1 (ruling 2027-01-01): the written note stays in tune for every
+// B, and the ratios between the partials stay what the law says.
+
+namespace {
+
+/// Signed distance of `a` above `b` in cents, in double.
+[[nodiscard]] double signedCents(double a, double b) noexcept {
+    return 1200.0 * std::log2(a / b);
+}
+
+}  // namespace
+
+// SER-015: today partial 1 is 25.6, 66.6 and 82.5 cents sharp at these B.
+TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune") {
+    constexpr double kFundamentalHz = 440.0;
+    for (const double b : {0.03, 0.08, 0.1}) {
+        HarmonicCloud cloud;
+        cloud.prepare(48000.0);
+        cloud.setSpectralGravity(0.0f);
+        cloud.setDriftDepthCents(0.0f);
+        cloud.setMutation(0.0f);
+        cloud.setFundamentalHz(static_cast<float>(kFundamentalHz));
+        cloud.setInharmonicity(static_cast<float>(b));
+        cloud.noteOn();
+        std::array<float, 64> left{};
+        std::array<float, 64> right{};
+        cloud.processStereoBlock(left.data(), right.data(), left.size());
+
+        const double first = cloud.getPartialFrequencyHz(0);
+        const double tenth = cloud.getPartialFrequencyHz(9);
+        REQUIRE(first > 0.0);
+        const double fundamentalCents = signedCents(first, kFundamentalHz);
+        const double expectedRatio = 10.0 * std::sqrt((1.0 + 100.0 * b) / (1.0 + b));
+        const double ratioCents = signedCents(tenth / first, expectedRatio);
+        INFO("B = " << b << ": partial 1 at " << first << " Hz, " << fundamentalCents
+                    << " cents from the played 440 Hz; partial 10 / partial 1 is " << ratioCents
+                    << " cents from the law");
+        CHECK(std::abs(fundamentalCents) < 0.1);
+        CHECK(std::abs(ratioCents) < 0.1);
+    }
+}
+
+// SER-024: with a spectral target, the law's n is the partial's own ratio, not
+// its position in the array. Organ stores 0.5, 1, 1.5, 2 ... and Shimmer
+// 1, 8.13, 12.3 ..., so today the 8' rank of the Organ (ratio 1, its loudest
+// partial) sounds 122 cents above the played note, and Shimmer's second partial,
+// three octaves up, is tilted as if it were one octave up.
+TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio") {
+    constexpr double kFundamentalHz = 200.0;
+    std::array<float, 64> left{};
+    std::array<float, 64> right{};
+
+    SECTION("Organ: gravity and stretch follow the ratio of each rank") {
+        constexpr double kB = 0.03;
+        constexpr double kGravity = 0.2;
+        const SpectralState organ = makeFactoryState(SpectralStateId::Organ);
+        REQUIRE(organ.numPartials == 9);
+
+        HarmonicCloud cloud;
+        cloud.prepare(48000.0);
+        cloud.setFundamentalHz(static_cast<float>(kFundamentalHz));
+        cloud.setRichness(0.6f);
+        cloud.setMutation(0.0f);
+        cloud.setDriftDepthCents(0.0f);
+        cloud.setInharmonicity(static_cast<float>(kB));
+        cloud.setSpectralGravity(static_cast<float>(kGravity));
+        cloud.setSpectralTarget(organ.ratios.data(), organ.amplitudes.data(),
+                                HarmonicCloud::kMaxPartials);
+        cloud.noteOn();
+        cloud.processStereoBlock(left.data(), right.data(), left.size());
+
+        for (std::size_t i = 0; i < 9; ++i) {
+            const double r = organ.ratios[i];
+            const double expected = kFundamentalHz * r
+                                    * std::exp2(kGravity * 0.1 * std::log2(r))
+                                    * std::sqrt((1.0 + kB * r * r) / (1.0 + kB));
+            const double actual = cloud.getPartialFrequencyHz(i);
+            const double cents = signedCents(actual, expected);
+            INFO("Organ rank " << i << ", ratio " << r << ": " << actual << " Hz, the law says "
+                               << expected << " Hz (" << cents << " cents)");
+            CHECK(std::abs(cents) < 0.5);
+        }
+    }
+
+    SECTION("Shimmer: tilt follows the distance in octaves") {
+        constexpr float kTiltDbPerOct = -12.0f;
+        const SpectralState shimmer = makeFactoryState(SpectralStateId::Shimmer);
+        // Level of partial 1 over partial 0: the shared normalizer cancels.
+        const auto secondOverFirstDb = [&](float tiltDbPerOct) {
+            HarmonicCloud cloud;
+            cloud.prepare(48000.0);
+            cloud.setFundamentalHz(static_cast<float>(kFundamentalHz));
+            cloud.setRichness(0.6f);
+            cloud.setMutation(0.0f);
+            cloud.setDriftDepthCents(0.0f);
+            cloud.setInharmonicity(0.0f);
+            cloud.setSpectralGravity(0.0f);
+            cloud.setSpectralTiltDb(tiltDbPerOct);
+            cloud.setSpectralTarget(shimmer.ratios.data(), shimmer.amplitudes.data(),
+                                    HarmonicCloud::kMaxPartials);
+            cloud.noteOn();
+            cloud.processStereoBlock(left.data(), right.data(), left.size());
+            const double a0 = cloud.getPartialUnmutatedTargetAmplitude(0);
+            const double a1 = cloud.getPartialUnmutatedTargetAmplitude(1);
+            REQUIRE(a0 > 0.0);
+            REQUIRE(a1 > 0.0);
+            return 20.0 * std::log10(a1 / a0);
+        };
+        const double changeDb = secondOverFirstDb(kTiltDbPerOct) - secondOverFirstDb(0.0f);
+        const double octaves = std::log2(static_cast<double>(shimmer.ratios[1]));
+        const double expectedDb = static_cast<double>(kTiltDbPerOct) * octaves;
+        INFO("Shimmer partial 1 is " << octaves << " octaves above partial 0; a tilt of -12 dB/oct "
+                                     << "changes its relative level by " << changeDb
+                                     << " dB, expected " << expectedDb << " dB");
+        CHECK(std::abs(changeDb - expectedDb) < 0.5);
+    }
+}
+
+// =============================================================================
+// Seraphis audit T1.3 - a seed change does not redraw the phases of sounding
+// partials (SER-F201)
+// =============================================================================
+// A preset load sets the seed of all sixteen voices. Overwriting the oscillator
+// state of a partial that sounds is a full-band step: the click of every preset
+// change over a held chord.
+TEST_CASE("HarmonicCloud_SeedChangeKeepsTheSoundingPhases") {
+    constexpr std::uint32_t kSeedA = 0x5E15D0A9u;
+    constexpr std::uint32_t kSeedB = 0x1234ABCDu;
+    constexpr std::size_t kBlock = 512;
+    std::vector<float> left(kBlock, 0.0f);
+    std::vector<float> right(kBlock, 0.0f);
+
+    SECTION("sounding: every sine and cosine state survives setSeed") {
+        HarmonicCloud cloud;
+        cloud.prepare(48000.0);
+        cloud.setSeed(kSeedA);
+        cloud.setFundamentalHz(110.0f);
+        cloud.noteOn();
+        for (int b = 0; b < 100; ++b) {  // about 1 s: past the attack
+            cloud.processStereoBlock(left.data(), right.data(), kBlock);
+        }
+        REQUIRE_FALSE(cloud.isQuiescent());
+
+        std::array<float, HarmonicCloud::kMaxPartials> sinBefore{};
+        std::array<float, HarmonicCloud::kMaxPartials> cosBefore{};
+        for (std::size_t i = 0; i < HarmonicCloud::kMaxPartials; ++i) {
+            sinBefore[i] = cloud.getPartialSinState(i);
+            cosBefore[i] = cloud.getPartialCosState(i);
+        }
+        cloud.setSeed(kSeedB);
+        REQUIRE(cloud.getSeed() == kSeedB);
+
+        std::size_t moved = 0;
+        double worst = 0.0;
+        for (std::size_t i = 0; i < HarmonicCloud::kMaxPartials; ++i) {
+            const double step =
+                std::max(std::abs(static_cast<double>(cloud.getPartialSinState(i)) - sinBefore[i]),
+                         std::abs(static_cast<double>(cloud.getPartialCosState(i)) - cosBefore[i]));
+            worst = std::max(worst, step);
+            if (step != 0.0) {
+                ++moved;
+            }
+        }
+        INFO(moved << " of 64 oscillators jumped in the seed change, the worst by " << worst);
+        CHECK(moved == std::size_t{0});
+    }
+
+    // The guard must not disarm the seed: from silence the next note still draws
+    // its phases from the new one.
+    SECTION("silent: the next note draws its phases from the new seed") {
+        const auto onsetPhases = [&](std::uint32_t first, std::uint32_t second) {
+            HarmonicCloud cloud;
+            cloud.prepare(48000.0);
+            cloud.setSeed(first);
+            cloud.setSeed(second);
+            cloud.noteOn();
+            std::array<float, HarmonicCloud::kMaxPartials> phases{};
+            for (std::size_t i = 0; i < HarmonicCloud::kMaxPartials; ++i) {
+                phases[i] = cloud.getPartialSinState(i);
+            }
+            return phases;
+        };
+        const auto viaA = onsetPhases(kSeedA, kSeedB);
+        const auto viaB = onsetPhases(kSeedB, kSeedB);
+        const auto other = onsetPhases(kSeedB, kSeedA);
+        CHECK(viaA == viaB);
+        CHECK(viaA != other);
+    }
 }

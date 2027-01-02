@@ -1,0 +1,216 @@
+{
+ "version": 1,
+ "blocked": {},
+ "batches": [
+  {
+   "n": 1,
+   "tasks": [
+    "T1.1",
+    "T1.3",
+    "T1.11",
+    "T1.12",
+    "T1.17"
+   ],
+   "base": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+   "cases": [
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-015"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_InharmonicityKeepsTheFundamentalInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )\nwith expansion:\n  25.58652348055367298 < 0.10000000000000001\nwith message:\n  B = 0.03: partial 1 at 446.551 Hz, 25.5865 cents from the played 440 Hz;\n  partial 10 / partial 1 is -0.000113156 cents from the law\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5335: FAILED:\n  CHECK( std::abs(fundamentalCents) < 0.1 )",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "0b3a9380aa3e24328ec4b49a5ccd1d6491ff8b16"
+     }
+    },
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-024"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_TargetStretchFollowsPartialRatio",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:\n  68.70528183049145809 < 0.5\nwith message:\n  Organ rank 0, ratio 0.5: 101.489 Hz, the law says 97.5401 Hz (68.7053 cents)\n\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5378: FAILED:\n  CHECK( std::abs(cents) < 0.5 )\nwith expansion:",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "3f8da3c8e1e937e882bf547ca1194a46b8dbf174"
+     }
+    },
+    {
+     "task": "T1.1",
+     "findings": [
+      "SER-044"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "SeraphisEngine_PlayedNoteIsInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5111: FAILED:\n  CHECK( std::abs(defaultCents) <= kToleranceCents )\nwith expansion:\n  29.40149759866789836 <= 5.0\nwith message:\n  default engine, note 45 (110 Hz): 29.4015 cents from the written pitch\n\n/home/user/krate-audio/dsp/tests/unit/systems/seraphis_engine_test.cpp:5132: FAILED:\n  CHECK( cents <= allowedCents + kToleranceCents )\nwith expansion:",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "05ca99fbbd94f3c9ef87fcb27a522523c98392d5"
+     }
+    },
+    {
+     "task": "T1.3",
+     "findings": [
+      "SER-F201"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_PresetLoad_SeedChangeUnderHeldChordDoesNotClick",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:545: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.06357839703559875 < 0.02522140741348267\nwith message:\n  left: largest second difference in the 50 ms after the load 0.0635784, around\n  it 0.0126107, ratio 5.04162\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:545: FAILED:\n  CHECK( after < 2.0 * around )",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "e1f41d5753f275dd086472082b916ba3dcba87d7"
+     }
+    },
+    {
+     "task": "T1.3",
+     "findings": [
+      "SER-F201"
+     ],
+     "exe": "dsp_systems_tests",
+     "name": "HarmonicCloud_SeedChangeKeepsTheSoundingPhases",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/systems/harmonic_cloud_test.cpp:5462: FAILED:\n  CHECK( moved == std::size_t{0} )\nwith expansion:\n  64 == 0\nwith message:\n  64 of 64 oscillators jumped in the seed change, the worst by 2.24189\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 5 | 4 passed | 1 failed",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "d901e48ef379cdd1106ea8da552396e67c51ee84"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-001"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "AetherReverb_SizeBreath_KeepsTailInTune",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4639: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  442.14966320948036582 <= 30.0\nwith message:\n  breath depth 0.2: the tail of the burst at 2 s is -442.15 cents from 440 Hz\n  one second later\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4639: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "49c73d876ff53336c0edaf6a6fcbfb837045977a"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-001"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_ReverbTail_StaysInTuneWhileItBreathes",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:148: FAILED:\n  CHECK( std::abs(worst) <= kLimitCents )\nwith expansion:\n  443.43122657522718555 <= 30.0\nwith message:\n  the tail of the burst at 2 s is -443.431 cents from 440 Hz one second later\n\n===============================================================================\ntest cases: 1 | 1 failed\nassertions: 1 | 1 failed",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "d66dc8452571c192aad88cf3b9216de6ad70ab8c"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-F203"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_PresetLoad_ReverbTailDoesNotPop",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:545: FAILED:\n  CHECK( after < 2.0 * around )\nwith expansion:\n  0.02530838549137115 < 0.00876715034246445\nwith messages:\n  the load changes: another Seed\n  left: largest second difference in the 50 ms after the load 0.0253084, around\n  it 0.00438358, ratio 5.77346\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/preset_load_test.cpp:545: FAILED:",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "8a7addd989e5ecc051264e7b9d439d5864363dfc"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-103"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "AetherReverb_SizeBreath_KeepsTheMeanSize",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4688: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )\nwith expansion:\n  137.96440724300697411 <= 0.5\nwith message:\n  breath depth 0.2: mean line length 174.536 samples against 161.167 without\n  breath (137.964 cents)\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4688: FAILED:\n  CHECK( std::abs(cents) <= 0.5 )",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "0b996e7a5fd9f273ef915762fa1a48b82eebe948"
+     }
+    },
+    {
+     "task": "T1.11",
+     "findings": [
+      "SER-005"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_ReverbTail_HasNoControlRateStaircase",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/unit/reverb_config_test.cpp:115: FAILED:\n  CHECK( meanDb < kLimitDb )\nwith expansion:\n  -37.91855535145226241 < -50.0\nwith message:\n  energy more than 250 Hz away from the 440 Hz tone: mean -37.9186 dB, worst -\n  30.937 dB over 17 windows\n\n===============================================================================\ntest cases:  1 |  0 passed | 1 failed",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "be2a65f0df4632de0a52c931914760f8f093248f"
+     }
+    },
+    {
+     "task": "T1.12",
+     "findings": [
+      "SER-002"
+     ],
+     "exe": "dsp_effects_tests",
+     "name": "AetherReverb_Bloom_EveryHeldNoteGetsResonators",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4724: FAILED:\n  CHECK( after >= before + kMinShare )\nwith expansion:\n  32 >= 36\nwith message:\n  voice 1 of 8: 32 -> 32 driven resonators\n\n/home/user/krate-audio/dsp/tests/unit/effects/aether_reverb_test.cpp:4724: FAILED:\n  CHECK( after >= before + kMinShare )\nwith expansion:",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "065f405608351405e6c78f6fd87b2124635639df"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-028"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_StoredAetherFreezeHoldsTheFirstNote",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5854: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  Vast: -240 dBFS 12 to 14 s after the release, -240 dBFS 16 to 18 s after it\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5854: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "1cf3e245e869f14555fbab25950c29e3291bd760"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-037"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_StoredSpectralFreezeCapturesTheFirstSound",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5900: FAILED:\n  CHECK( held > kStoredFreezeFloor )\nwith expansion:\n  0.0 > 0.001\nwith message:\n  default patch, mix 0.4: isolated return -240 dBFS 3 to 5 s after the release,\n  -240 dBFS one second earlier\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5900: FAILED:\n  CHECK( held > kStoredFreezeFloor )",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "99df8c8701c8279a3f994331aaaf97ee5ff945aa"
+     }
+    },
+    {
+     "task": "T1.17",
+     "findings": [
+      "SER-096"
+     ],
+     "exe": "seraphis_tests",
+     "name": "Seraphis_NonFiniteRecoveryKeepsAetherFreeze",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5960: FAILED:\n  CHECK( reverb.isFrozen() )\nwith expansion:\n  false\n\n/home/user/krate-audio/plugins/seraphis/tests/integration/effects_chain_test.cpp:5961: FAILED:\n  CHECK( reverb.getActiveBloomResonatorCount() > std::size_t{0} )\nwith expansion:\n  0 > 0\n",
+      "head": "8f6ae72a865cd2cdff3dc157e8b81a0af89bffff",
+      "body": "ba12c38f24f263a6e6410d1a652defed66b83547"
+     }
+    }
+   ],
+   "closed": null
+  }
+ ]
+}

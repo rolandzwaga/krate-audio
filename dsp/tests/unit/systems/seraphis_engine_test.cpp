@@ -39,6 +39,7 @@
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/processors/growth_envelope.h>
+#include <krate/dsp/processors/spectral_state.h>
 #include <krate/dsp/processors/true_peak_limiter.h>
 #include <krate/dsp/systems/harmonic_cloud.h>
 #include <krate/dsp/systems/seraphis_engine.h>
@@ -5070,4 +5071,65 @@ TEST_CASE("SeraphisEngine_SilenceRendersAsFresh", "[seraphis][engine]") {
     // The allocation serials restart with the pool, as prepare() leaves them.
     REQUIRE(live->getVoiceAllocationSerial(0) == fresh->getVoiceAllocationSerial(0));
     REQUIRE(firstDiff == kHalfSecond);
+}
+
+// =============================================================================
+// Seraphis audit T1.1, SER-044 - a played note sounds at the written pitch
+// =============================================================================
+//
+// Every other pitch check in this suite compares the audio with the cloud's OWN
+// fundamental, which already contains any error the cloud makes. This one
+// compares it with the equal-tempered pitch of the key that was pressed.
+
+TEST_CASE("SeraphisEngine_PlayedNoteIsInTune", "[seraphis][engine]") {
+    using Krate::DSP::makeFactoryState;
+    using Krate::DSP::SpectralStateId;
+    constexpr double kSeconds = 3.0;
+    constexpr double kToleranceCents = 5.0;
+
+    /// The sounding fundamental over [2 s, 3 s) of a held note, in cents from `targetHz`.
+    const auto centsFromTarget = [&](SeraphisEngine& engine, int note, double targetHz) {
+        const auto total = static_cast<std::size_t>(kSeconds * kSr);
+        std::vector<float> l(total, 0.0f);
+        std::vector<float> r(total, 0.0f);
+        engine.noteOn(midi(note), kVel);
+        renderInto(engine, l.data(), r.data(), total, std::size_t{512});
+        const auto begin = static_cast<std::size_t>(2.0 * kSr);
+        const std::vector<float> segment = monoWindow(l, r, begin, total - begin);
+        // +-7 %: 120 cents either way, far from the octave and the fifth.
+        const double heardHz = estimateFundamentalHz(segment, kSr, targetHz, 0.07);
+        return (heardHz > 0.0) ? 1200.0 * std::log2(heardHz / targetHz) : 1.0e9;
+    };
+
+    for (const int note : {45, 60, 72}) {
+        const double writtenHz = 440.0 * std::exp2((note - 69) / 12.0);
+
+        auto engine = makeEngine();  // the shipped voice defaults, nothing set
+        const double defaultCents = centsFromTarget(*engine, note, writtenHz);
+        INFO("default engine, note " << note << " (" << writtenHz << " Hz): " << defaultCents
+                                     << " cents from the written pitch");
+        CHECK(std::abs(defaultCents) <= kToleranceCents);
+
+        for (std::size_t s = 0; s < Krate::DSP::kSpectralStateCount; ++s) {
+            const auto id = static_cast<SpectralStateId>(s);
+            const auto state = makeFactoryState(id);
+            // Bell and Glass store a first ratio of their own that is not 1 (+34 and +7 cents):
+            // SER-034, task T1.2. The voice glides from ratio 1 to it in the first seconds and the
+            // atmosphere layer replays the start, so until T1.2 lands a right pitch lies anywhere
+            // from the written one up to that ratio. With ratios[0] = 1 this is the written pitch.
+            const bool ownFirstRatio = id == SpectralStateId::Bell || id == SpectralStateId::Glass;
+            const double allowedCents =
+                ownFirstRatio ? 1200.0 * std::log2(static_cast<double>(state.ratios[0])) : 0.0;
+
+            auto spectral = makeEngine();
+            for (std::size_t v = 0; v < SeraphisEngine::kMaxVoices; ++v) {
+                mutableVoice(*spectral, v).setSpectralState(0, state);
+            }
+            const double cents = centsFromTarget(*spectral, note, writtenHz);
+            INFO("spectrum " << s << ", note " << note << " (" << writtenHz << " Hz): " << cents
+                             << " cents from the written pitch, allowed 0 to " << allowedCents);
+            CHECK(cents >= -kToleranceCents);
+            CHECK(cents <= allowedCents + kToleranceCents);
+        }
+    }
 }
