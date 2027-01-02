@@ -6,7 +6,8 @@
 // NoteOn into a voice glide. Gradus writes plain MIDI, so there the old notes
 // need their NoteOff: right after the new NoteOn at the same sample (a mono synth
 // sees an overlapping legato change), or right before it when the same pitch is
-// struck again. Without it every slide strands a note.
+// struck again. Without it every slide strands a note. With strum the new notes
+// start one after the other and the old ones end with the last of them.
 // ==============================================================================
 
 #include "processor/processor.h"
@@ -174,7 +175,6 @@ TEST_CASE("Gradus slide step releases the previous note", "[gradus][processor][s
 
     std::vector<int16> keys{60, 64};
     size_t notesPerStep = 1;
-    bool strummed = false;
 
     SECTION("single note") {}
     SECTION("triad on the chord lane (the two chords share E4)") {
@@ -199,7 +199,20 @@ TEST_CASE("Gradus slide step releases the previous note", "[gradus][processor][s
         d.params.add(kArpChordLaneStep0Id, 2.0 / 4.0);
         d.params.add(kArpStrumTimeId, 0.1);                 // 10 ms = 480 samples
         notesPerStep = 3;
-        strummed = true;
+    }
+    SECTION("strummed triad, highest note first") {
+        d.params.add(kArpChordLaneStep0Id, 2.0 / 4.0);
+        d.params.add(kArpStrumTimeId, 0.1);
+        d.params.add(kArpStrumDirectionId, 1.0 / 3.0);      // Down
+        notesPerStep = 3;
+    }
+    SECTION("strummed triad with ratchet 3 on the slide step") {
+        d.params.add(kArpChordLaneStep0Id, 2.0 / 4.0);
+        d.params.add(kArpStrumTimeId, 0.1);
+        d.params.add(kArpRatchetLaneLengthId, 1.0 / 31.0);
+        d.params.add(kArpRatchetLaneStep0Id, 0.0);
+        d.params.add(kArpRatchetLaneStep1Id, 2.0 / 3.0);
+        notesPerStep = 3;
     }
 
     for (const int16 key : keys) d.inEvents.addNoteOn(key, 0.8f);
@@ -233,12 +246,10 @@ TEST_CASE("Gradus slide step releases the previous note", "[gradus][processor][s
                                          [=](const MidiEvent& e) { return e.on == on && e.pitch == pitch; });
             return static_cast<size_t>(it - onset.begin());
         };
-        size_t firstOn = onset.size();
         size_t lastOn = 0;
         size_t newNotes = 0;
         for (size_t i = 0; i < onset.size(); ++i) {
             if (!onset[i].on) continue;
-            firstOn = std::min(firstOn, i);
             lastOn = i;
             ++newNotes;
         }
@@ -253,15 +264,49 @@ TEST_CASE("Gradus slide step releases the previous note", "[gradus][processor][s
                 // Struck again: the NoteOff first, or it would end the new note.
                 CHECK(off < on);
                 CHECK(onset[off].sample <= onset[on].sample);
-            } else if (strummed) {
-                // The new notes start one after the other: the old one does not end before the first of them.
-                CHECK(off > firstOn);
             } else {
+                // With strum too: the old note lasts until the last new one has started.
                 CHECK(off > lastOn);
                 CHECK(onset[off].sample == onset[lastOn].sample);
             }
         }
     }
+}
+
+TEST_CASE("Gradus slide step with a strum longer than the step does not cut the next step's notes",
+          "[gradus][processor][slide][strum]")
+{
+    using namespace Gradus;
+    Driver d;
+    d.params.add(kArpSourceModeId, 0.0);                    // Live
+    d.params.add(kArpModeId, 0.0);                          // Up
+    d.params.add(kArpTempoSyncId, 1.0);
+    d.params.add(kArpNoteValueId, 4.0 / 29.0);              // 1/32: 3000 samples
+    d.params.add(kArpModifierLaneLengthId, 1.0 / 31.0);     // 2 steps
+    d.params.add(kArpModifierLaneStep0Id, 1.0 / 255.0);     // Active
+    d.params.add(kArpModifierLaneStep1Id, 5.0 / 255.0);     // Active | Slide
+    d.params.add(kArpChordLaneStep0Id, 2.0 / 4.0);          // triads
+    d.params.add(kArpStrumTimeId, 1.0);                     // 100 ms = 4800 samples
+
+    // C4 opens every even step and is in no odd one: it sounds until the slide step ends, when it is struck again. A
+    // release held back for the whole strum would fall 1800 samples into the new C4.
+    d.inEvents.addNoteOn(60, 0.8f);
+    d.inEvents.addNoteOn(64, 0.8f);
+    d.runBlocks(kBlocks);
+
+    std::vector<int64_t> strikes;
+    int64_t shortest = d.position;
+    for (const auto& e : d.midi) {
+        if (e.pitch != 60) continue;
+        if (e.on) {
+            strikes.push_back(e.sample);
+        } else if (!strikes.empty()) {
+            shortest = std::min(shortest, e.sample - strikes.back());
+        }
+    }
+    REQUIRE(strikes.size() == 16);
+    for (size_t i = 0; i < strikes.size(); ++i) CHECK(strikes[i] == static_cast<int64_t>(i) * 6000);
+    CHECK(shortest >= 3000);
 }
 
 }} // namespace KRATE_UNITY_ID
