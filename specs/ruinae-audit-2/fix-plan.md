@@ -77,6 +77,7 @@ Rulings given while the plan was worked off
 
 - T1.11 (user, 2027-01-02): the 20 rows of Iterum's nightly block-rate tests that fail with the fix (Shimmer presets, Freeze preset Harmonic Bed, Freeze drones) may be added to `plugins/iterum/tests/block_rate_baseline.txt`, each marked as ruled; the 19 rows that then pass come off.
 - T1.12 (user, 2027-01-02, second ruling; it replaces the first, which named 9 echo_ms rows): with the complete fix (851acd88, 54aa9e63 and 2683b528 together) 4 rows of Iterum's preset Spectral Freeze may be added to the same file, marked as ruled (BR-165): peak_db at 48, 96 and 192 kHz and release_ms at 48 kHz. The 9 echo_ms rows are not listed, and the 3 correlation rows of that preset that then pass come off.
+- T2.23 (user, 2027-01-02): three rows may be added to `plugins/disrumpo/tests/block_rate_baseline.txt`, marked as ruled, so that RUI-086 (a first value for Random and Sample & Hold) can land: preset Lo-Fi/Quantize_Dirt peak_db at 96 and 192 kHz and preset Experimental/Stochastic_Burst release_ms at 192 kHz, all against 44.1 kHz. The six listed rows that then pass come off.
 - Ruinae's own nightly preset rows (`Ruinae_BlockRate_Presets_Rate_0` to `_15`) may stay red until phase 4 (user, 2027-01-02). Their rows are updated once, after the presets are re-levelled.
 
 ## Phase 1 — Critical and high defects
