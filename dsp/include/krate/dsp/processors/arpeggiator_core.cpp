@@ -1195,16 +1195,28 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
             // setSlideReleasesPrevious: the notes a Slide step slides from. A pitch this step strikes again is released
             // before the new NoteOns (after them its NoteOff would end the new note), every other one after them, so a
-            // mono synth sees an overlapping legato change (GRA-001).
+            // mono synth sees an overlapping legato change (GRA-001). With strum that is at the last new NoteOn, but
+            // inside this step: the next one may strike the old pitch again.
             const std::array<uint8_t, 32> slidFromNotes = currentArpNotes_;
             const size_t slidFromCount = (isSlide && slideReleasesPrevious_) ? currentArpNoteCount_ : 0;
             const auto releaseSlidFromNotes = [&](bool struckAgain) noexcept {
                 const auto newEnd = result.notes.begin() + static_cast<std::ptrdiff_t>(result.count);
+                int32_t releaseOffset = humanizedSampleOffset;
+                if (!struckAgain && result.count > 1) {  // the strum offsets are this chord's only then
+                    for (size_t i = 0; i < result.count; ++i) {
+                        releaseOffset = std::max(releaseOffset, humanizedSampleOffset + strumOffsetFor(i));
+                    }
+                    const int32_t stepEnd = sampleOffset + static_cast<int32_t>(currentStepDuration_) - 1;
+                    releaseOffset = std::max(std::min(releaseOffset, stepEnd), humanizedSampleOffset);
+                }
                 for (size_t i = 0; i < slidFromCount; ++i) {
                     const uint8_t old = slidFromNotes[i];
                     if ((std::find(result.notes.begin(), newEnd, old) != newEnd) != struckAgain) continue;
-                    if (!releaseArpNote(old, humanizedSampleOffset, samplesProcessed, outputEvents, eventCount,
-                                        maxEvents) &&
+                    // An old note whose own strum has not reached it yet does not start in this step.
+                    dropUnsoundedNoteOns(old, humanizedSampleOffset, samplesProcessed);
+                    if (!emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = old, .velocity = 0,
+                                              .sampleOffset = releaseOffset},
+                                     samplesProcessed, outputEvents, eventCount, maxEvents) &&
                         currentArpNoteCount_ < 32) {
                         // The span cap stopped the release: keep the note tracked.
                         currentArpNotes_[currentArpNoteCount_++] = old;

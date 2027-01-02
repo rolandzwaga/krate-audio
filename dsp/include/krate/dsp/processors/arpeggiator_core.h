@@ -1494,6 +1494,13 @@ private:
     /// @return false when the NoteOff was dropped (the output span is full).
     bool releaseArpNote(uint8_t note, int32_t offset, size_t position, std::span<ArpEvent> outputEvents,
                         size_t& eventCount, size_t maxEvents) noexcept {
+        dropUnsoundedNoteOns(note, offset, position);
+        return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
+                           position, outputEvents, eventCount, maxEvents);
+    }
+
+    /// @brief Drop every NoteOn of `note` that is still deferred to `offset` (>= position) or later.
+    void dropUnsoundedNoteOns(uint8_t note, int32_t offset, size_t position) noexcept {
         const auto at = static_cast<size_t>(std::max(offset, int32_t{0}));
         const size_t delay = (at > position) ? at - position : 0;
         size_t kept = 0;
@@ -1504,8 +1511,6 @@ private:
             if (!unsounded) deferredEvents_[kept++] = d;
         }
         deferredEventCount_ = kept;
-        return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
-                           position, outputEvents, eventCount, maxEvents);
     }
 
     /// @brief Emit at offset 0 every deferred release whose note was not just
