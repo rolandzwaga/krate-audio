@@ -1,3 +1,60 @@
+# The task of each row that the ruling of 2027-01-02 allows (specs/seraphis-audit/fix-plan.md, "Rulings made during the
+# fixes"). A row's own label cannot name a task (tools/lint-block-rate-probe.js). "a+b": the row passes when any one of them is
+# taken out; "a and b together": only when both are. Delete the line here when its row goes.
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Cinematic/Signal Lost|rate|192k vs 44.1k|centroid_pct
+# T1.17 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Cinematic/Signal Lost|rate|48k vs 44.1k|band_distance_db
+# T1.17 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Cinematic/Signal Lost|rate|96k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Cinematic/Signal Lost|rate|96k vs 44.1k|centroid_pct
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Cinematic/Signal Lost|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Motion/Orbit Study|rate|96k vs 44.1k|centroid_pct
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Pads/Distant Choir|rate|192k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_0|preset:Textures/Slow Snow|rate|192k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_1|preset:Choirs/Ghost Choir|rate|48k vs 44.1k|band_distance_db
+# T1.1+T1.11+T1.17 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_1|preset:Cinematic/Vast|rate|96k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|48k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_1|preset:Motion/Restless|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_1|preset:Pads/First Light|rate|192k vs 44.1k|centroid_pct
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Bells/Frost Bell|rate|192k vs 44.1k|centroid_pct
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Bells/Frost Bell|rate|192k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Bells/Frost Bell|rate|48k vs 44.1k|band_distance_db
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Bells/Frost Bell|rate|96k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Drones/Continuum|rate|192k vs 44.1k|centroid_pct
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Motion/Slow Weather|rate|48k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Pads/Long Exhale|rate|192k vs 44.1k|rms_db
+# T1.1 and T1.11 together ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_2|preset:Pads/Long Exhale|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Choirs/Whispered Mass|rate|192k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Choirs/Whispered Mass|rate|48k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Choirs/Whispered Mass|rate|96k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Motion/Spiral Arms|rate|96k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Pads/Warm Static|rate|192k vs 44.1k|centroid_pct
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Pads/Warm Static|rate|48k vs 44.1k|band_distance_db
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_3|preset:Pads/Warm Static|rate|96k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_4|preset:Motion/Tide Pool|rate|96k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_5|preset:Bells/Temple Rim|rate|96k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_5|preset:Cinematic/Approach Vector|rate|48k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_5|preset:Cinematic/Approach Vector|rate|96k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_5|preset:Motion/Wander Lamp|rate|192k vs 44.1k|peak_db
+# T1.1+T1.11+T1.17 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_6|preset:Cinematic/Event Horizon|rate|192k vs 44.1k|peak_db
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_6|preset:Pads/Blue Hour|rate|192k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_6|preset:Pads/Blue Hour|rate|48k vs 44.1k|band_distance_db
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_6|preset:Pads/Blue Hour|rate|48k vs 44.1k|peak_db
+# T1.1 and T1.11 together ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_6|preset:Pads/Blue Hour|rate|96k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_7|preset:Choirs/Angelic Drift|rate|48k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_7|preset:Cinematic/Rising Dread|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_7|preset:Textures/Sea Glass|rate|192k vs 44.1k|rms_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Presets_Rate_7|preset:Textures/Sea Glass|rate|96k vs 44.1k|rms_db
+# T1.1 and T1.11 together ruled 2027-01-02: Seraphis_BlockRate_Rate_automation_192k|automation|rate|192k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_default_88k|default|rate|88.2k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_default_96k|default|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_evolve-default_88k|evolve-default|rate|88.2k vs 44.1k|peak_db
+# T1.11 ruled 2027-01-02: Seraphis_BlockRate_Rate_evolve-life_48k|evolve-life|rate|48k vs 44.1k|peak_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Rate_seed-7_192k|seed-7|rate|192k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_seed-7_192k|seed-7|rate|192k vs 44.1k|rms_db
+# T1.1+T1.11 ruled 2027-01-02: Seraphis_BlockRate_Rate_seed-7_96k|seed-7|rate|96k vs 44.1k|peak_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_seed-7_96k|seed-7|rate|96k vs 44.1k|rms_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_sweep-cloud_176k|sweep-cloud|rate|176.4k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_sweep-cloud_192k|sweep-cloud|rate|192k vs 44.1k|band_distance_db
+# T1.1 ruled 2027-01-02: Seraphis_BlockRate_Rate_sweep-macros_192k|sweep-macros|rate|192k vs 44.1k|peak_db
 Seraphis_BlockRate_Presets_Rate_0|preset:Choirs/Breath Chorus|rate|192k vs 44.1k|band_distance_db  # BR-099
 Seraphis_BlockRate_Presets_Rate_0|preset:Choirs/Breath Chorus|rate|192k vs 44.1k|centroid_pct  # BR-099
 Seraphis_BlockRate_Presets_Rate_0|preset:Choirs/Breath Chorus|rate|192k vs 44.1k|peak_db  # unassigned
