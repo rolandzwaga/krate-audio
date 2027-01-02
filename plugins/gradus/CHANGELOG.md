@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 - **Echoes no longer strike or cut a note that is still sounding** — An echo on a pitch the arp was playing struck that note again at the echo's velocity, and its note-off cut the next arp note short. The arp note now wins: an echo that falls on a pitch the arp is holding is left out, and an arp note ends an echo that still sounds on its pitch. Of two echoes on one pitch the later one takes over, at the same moment the louder one. With one held key and a delay on the grid, most echoes fall on the arp's own notes and are left out; a Pitch shift or an off-grid time keeps them apart.
+- **Markov mode keeps the character of its matrix on any chord** — A degree you do not hold was played as the nearest held key, so Jazz and Classical on a triad in the default scale played the top key 85 % of the time, and Uniform was far from equal. The chain now runs on silently until it reaches a note you hold, so the held notes keep their proportions.
+- **Markov mode plays every held note** — Of notes with the same scale degree, such as an octave doubling, only the lowest sounded, and the eighth and later keys in Chromatic and the eighth degree of the diminished scales never did.
 
 ## [1.12.2] - 2026-12-28
 

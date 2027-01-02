@@ -643,9 +643,14 @@ private:
         }
     }
 
-    /// @brief Markov mode: sample next scale degree from a 7x7 transition
-    /// matrix, then emit the held note matching (or nearest to) that degree.
-    /// Falls back to held-note-index indexing when scale is Chromatic.
+    /// @brief Markov mode: walk the 7x7 transition matrix over the scale
+    /// degrees and emit a held note of the degree it reaches.
+    ///
+    /// The chain runs on silently through degrees that no held note has, so the
+    /// held notes keep the proportions they have in the full chain (a censored
+    /// Markov chain: Y. Q. Zhao, arXiv:2101.11657, Lemma 3.1). In Chromatic the
+    /// held notes take the degrees in pitch order, from the eighth on again from
+    /// the first. Notes that share a degree are drawn with equal chance.
     void advanceMarkov(std::span<const HeldNote> pitched, size_t size,
                        ArpNoteResult& result) noexcept {
         if (size == 0) {
@@ -659,31 +664,19 @@ private:
             return;
         }
 
-        // Build degree → held-note-index mapping.
-        // Chromatic fallback: treat held notes as degrees 0..N-1 directly,
-        // clamped to the matrix dimension.
-        std::array<int, kMarkovMatrixDim> heldNotesByDegree{};
-        heldNotesByDegree.fill(-1);
-
-        const bool chromatic = (markovScale_ == ScaleType::Chromatic);
-        if (chromatic) {
-            const size_t n = std::min<size_t>(size, kMarkovMatrixDim);
-            for (size_t i = 0; i < n; ++i) {
-                heldNotesByDegree[i] = static_cast<int>(i);
+        // Every held note has a degree (modulo the matrix dimension: the
+        // diminished scales have eight).
+        const auto degreeOf = [this, pitched](size_t i) noexcept {
+            if (markovScale_ == ScaleType::Chromatic) {
+                return i % kMarkovMatrixDim;
             }
-        } else {
-            for (size_t i = 0; i < size; ++i) {
-                const int deg = ScaleHarmonizer::noteToScaleDegree(
-                    markovScale_, markovRoot_,
-                    static_cast<int>(pitched[i].note));
-                if (deg >= 0 && std::cmp_less(deg, kMarkovMatrixDim)) {
-                    // First-come wins on conflict (lowest pitch with that degree)
-                    if (heldNotesByDegree[static_cast<size_t>(deg)] < 0) {
-                        heldNotesByDegree[static_cast<size_t>(deg)] =
-                            static_cast<int>(i);
-                    }
-                }
-            }
+            const int degree = ScaleHarmonizer::noteToScaleDegree(
+                markovScale_, markovRoot_, static_cast<int>(pitched[i].note));
+            return static_cast<size_t>(degree) % kMarkovMatrixDim;
+        };
+        std::array<size_t, kMarkovMatrixDim> heldCount{};  // held notes per degree
+        for (size_t i = 0; i < size; ++i) {
+            ++heldCount[degreeOf(i)];
         }
 
         // Determine the current row (from lastMarkovDegree_). If no prior
@@ -693,23 +686,64 @@ private:
             std::cmp_greater_equal(currentDegree, kMarkovMatrixDim)) {
             currentDegree = 0;
             for (int d = 0; std::cmp_less(d, kMarkovMatrixDim); ++d) {
-                if (heldNotesByDegree[static_cast<size_t>(d)] >= 0) {
+                if (heldCount[static_cast<size_t>(d)] > 0) {
                     currentDegree = d;
                     break;
                 }
             }
         }
 
-        // Sample next degree from matrix row [currentDegree].
-        // Normalize on-the-fly (row sum may not equal 1.0 after user edits).
-        const size_t rowStart =
-            static_cast<size_t>(currentDegree) * kMarkovMatrixDim;
+        // Run the chain to the next degree that is held. With all seven degrees
+        // held this draws one number.
+        int nextDegree = currentDegree;
+        for (int draw = 0; draw < kMaxMarkovDraws; ++draw) {
+            nextDegree = sampleMarkovRow(nextDegree);
+            if (heldCount[static_cast<size_t>(nextDegree)] > 0) break;
+        }
+
+        // A matrix whose chain is caught in degrees that are not held: take the
+        // nearest held degree (prefer lower on ties).
+        if (heldCount[static_cast<size_t>(nextDegree)] == 0) {
+            const int targetDegree = nextDegree;
+            int bestDistance = static_cast<int>(kMarkovMatrixDim) + 1;
+            for (int d = 0; std::cmp_less(d, kMarkovMatrixDim); ++d) {
+                if (heldCount[static_cast<size_t>(d)] == 0) continue;
+                const int dist = std::abs(d - targetDegree);
+                if (dist < bestDistance) {
+                    bestDistance = dist;
+                    nextDegree = d;
+                }
+            }
+        }
+
+        // One of the held notes of that degree; a single one draws no number.
+        const auto degree = static_cast<size_t>(nextDegree);
+        size_t skip = heldCount[degree] > 1 ? rng_.next() % heldCount[degree] : 0;
+        size_t pickIdx = 0;
+        for (size_t i = 0; i < size; ++i) {
+            if (degreeOf(i) != degree) continue;
+            pickIdx = i;
+            if (skip == 0) break;
+            --skip;
+        }
+
+        const auto& picked = pitched[pickIdx];
+        result.notes[0] = applyOctave(picked.note, octaveOffset_);
+        result.velocities[0] = picked.velocity;
+        result.count = 1;
+        lastMarkovDegree_ = nextDegree;
+
+        advanceMarkovOctave();
+    }
+
+    /// @brief Draw the degree that follows `degree` from its matrix row.
+    /// Normalizes on the fly (row sum may not equal 1.0 after user edits).
+    [[nodiscard]] int sampleMarkovRow(int degree) noexcept {
+        const size_t rowStart = static_cast<size_t>(degree) * kMarkovMatrixDim;
         float rowSum = 0.0f;
         for (size_t i = 0; i < kMarkovMatrixDim; ++i) {
             rowSum += markovMatrix_[rowStart + i];
         }
-
-        int nextDegree = currentDegree;
         if (rowSum > kSilenceThreshold) {
             // 24-bit-mantissa uniform in [0, 1)
             const float r = (rng_.next() & 0x00FFFFFFu) / 16777216.0f;
@@ -718,43 +752,13 @@ private:
             for (size_t i = 0; i < kMarkovMatrixDim; ++i) {
                 cumulative += markovMatrix_[rowStart + i];
                 if (cumulative >= target) {
-                    nextDegree = static_cast<int>(i);
-                    break;
+                    return static_cast<int>(i);
                 }
             }
-        } else {
-            // Degenerate row (all zero) — fall back to uniform random degree
-            nextDegree = static_cast<int>(rng_.next() % kMarkovMatrixDim);
+            return degree;
         }
-
-        // Find a held note for nextDegree. If none at that degree, pick the
-        // nearest degree that has a held note (prefer lower on ties).
-        int pickIdx = heldNotesByDegree[static_cast<size_t>(nextDegree)];
-        if (pickIdx < 0) {
-            const int targetDegree = nextDegree;
-            int bestDistance = static_cast<int>(kMarkovMatrixDim) + 1;
-            int bestDegree = -1;
-            for (int d = 0; std::cmp_less(d, kMarkovMatrixDim); ++d) {
-                const int held = heldNotesByDegree[static_cast<size_t>(d)];
-                if (held < 0) continue;
-                const int dist = std::abs(d - targetDegree);
-                if (dist < bestDistance) {
-                    bestDistance = dist;
-                    pickIdx = held;
-                    bestDegree = d;
-                }
-            }
-            if (bestDegree >= 0) nextDegree = bestDegree;
-        }
-        pickIdx = std::max(pickIdx, 0);
-
-        const auto& picked = pitched[static_cast<size_t>(pickIdx)];
-        result.notes[0] = applyOctave(picked.note, octaveOffset_);
-        result.velocities[0] = picked.velocity;
-        result.count = 1;
-        lastMarkovDegree_ = nextDegree;
-
-        advanceMarkovOctave();
+        // Degenerate row (all zero) — fall back to uniform random degree
+        return static_cast<int>(rng_.next() % kMarkovMatrixDim);
     }
 
     /// @brief Octave advancement shared between Markov and similar modes.
@@ -806,6 +810,7 @@ private:
     int lastGravityNote_{-1};  ///< Last note emitted by Gravity mode (-1 = none)
 
     // v1.7 Markov mode state
+    static constexpr int kMaxMarkovDraws = 64;             ///< Draws per step until a held degree comes up
     std::array<float, kMarkovMatrixSize> markovMatrix_{};  ///< 7x7 row-major transition probs
     ScaleType markovScale_{ScaleType::Chromatic};          ///< Scale context (Chromatic = fallback)
     int markovRoot_{0};                                    ///< Root note 0=C..11=B

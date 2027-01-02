@@ -301,7 +301,9 @@ When the arp mode is set to **Markov**, note selection is driven by a probabilis
 
 ### How It Works
 
-The 7x7 matrix represents transition probabilities between scale degrees (I, ii, iii, IV, V, vi, vii). Each row determines the probability of moving to each degree FROM the current degree. Held notes are mapped to the nearest scale degree based on the active scale type and root note.
+The 7x7 matrix represents transition probabilities between scale degrees (I, ii, iii, IV, V, vi, vii). Each row determines the probability of moving to each degree FROM the current degree. Each held note has a scale degree, set by the active scale type and root note; a note outside the scale takes the degree of the nearest scale note. In Chromatic the held notes take the degrees in pitch order, starting again at I from the eighth note on.
+
+Degrees you do not hold stay silent: the chain runs on through them until it reaches a degree you hold, so the held notes keep the proportions the matrix gives them. When several held notes share a degree, such as an octave doubling, one of them is picked at random. If the matrix never leads to a held degree, the nearest held one plays.
 
 ### Matrix Editor
 
