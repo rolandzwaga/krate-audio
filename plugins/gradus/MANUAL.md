@@ -221,7 +221,8 @@ When the speed curve is enabled, a semi-transparent overlay appears on the lane 
 The speed curve uses a center+offset model:
 - The lane's existing speed multiplier (e.g., 1x) acts as the center
 - The curve offsets the speed above and below the center, scaled by the depth knob
-- For example: with a 1x speed and 100% depth, a curve that ramps from top to bottom would start at 2x speed and slow down to near 0x (clamped to 0.1x minimum)
+- The lane keeps its average speed: one loop takes as long as without the curve, which only moves the steps inside it (approximately, when the lane also has Swing)
+- For example: at 100% depth, a curve that ramps from top to bottom runs through the first steps quickly and slows down until it stays longest on the last one
 
 ---
 

@@ -766,8 +766,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     laneSpeedMultipliers_[laneIdx] * (curved ? laneCurveMean(laneIdx, lane.length(), curveDepth) : 1.0f);
                 const auto speedHere = [&]() noexcept {
                     if (!curved) return centerSpeed;
-                    const float factor = laneCurveFactor(laneIdx, lane.currentStep(), lane.length(), curveDepth);
-                    return std::clamp(centerSpeed * factor, 0.1f, 8.0f);
+                    // No limits here: they would move the mean at the slowest and fastest lane speeds (GRA-U07). The
+                    // factor is never below 0.1, so the speed stays above 0.
+                    return centerSpeed * laneCurveFactor(laneIdx, lane.currentStep(), lane.length(), curveDepth);
                 };
                 float speed = speedHere();
 
