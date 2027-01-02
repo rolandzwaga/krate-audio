@@ -19,6 +19,11 @@
 
 #include "controller/controller.h"
 #include "plugin_ids.h"
+#include "ui/arp_lane.h"
+#include "ui/arp_lane_header.h"
+#include "ui/detail_strip.h"
+#include "ui/lane_tab_bar.h"
+#include "ui/pin_flag_strip.h"
 #include "ui/preset_overlays.h"
 #include "ui/speed_curve_editor.h"
 #include "ui/toggle_button.h"
@@ -349,6 +354,127 @@ TEST_CASE("Gradus_EditedSpeedCurveSurvivesReopening", "[gradus][controller][ui][
     ProbeEditor window(controller, "editor", uidesc);
     CHECK(curvesOf(window)[4]->curveData().presetIndex == static_cast<int>(kPreset));
     CHECK(curvesOf(window)[3]->curveData().presetIndex != static_cast<int>(kPreset));
+    window.close();
+    controller.terminate();
+}
+
+namespace {
+
+/// The Speed Curve bar of the window: the container of the label that says so.
+VSTGUI::CViewContainer* speedCurveBarIn(VSTGUI::CViewContainer& container) {
+    VSTGUI::CViewContainer* found = nullptr;
+    container.forEachChild([&](VSTGUI::CView* child) {
+        if (found != nullptr) return;
+        if (const auto* label = dynamic_cast<VSTGUI::CTextLabel*>(child); label != nullptr && label->getText() == "Speed Curve")
+            found = &container;
+        else if (auto* sub = child->asViewContainer())
+            found = speedCurveBarIn(*sub);
+    });
+    return found;
+}
+
+/// Where the view lies in the frame. CView::translateToGlobal adds nothing in a test: this frame is never attached.
+VSTGUI::CRect frameRect(VSTGUI::CFrame& frame, const VSTGUI::CView* view) {
+    VSTGUI::CRect rect;
+    REQUIRE(Krate::TestSupport::detail::frameRectOf(&frame, view, {0, 0}, rect));
+    return rect;
+}
+
+/// The visible controls and the lane tabs that `area` (frame coordinates) lies over. `origin` is where the container's
+/// children start in the frame. `bar` itself is left out, and so are the curve editors, which lie over the lane on
+/// purpose. Of a lane editor only what is below its header row counts.
+void collectControlsUnder(VSTGUI::CViewContainer& container, const VSTGUI::CViewContainer* bar,
+                          const VSTGUI::CPoint& origin, const VSTGUI::CRect& area, std::vector<std::string>& out) {
+    container.forEachChild([&](VSTGUI::CView* child) {
+        if (child == bar || !child->isVisible() || dynamic_cast<::Gradus::SpeedCurveEditor*>(child) != nullptr) return;
+        VSTGUI::CRect rect = child->getViewSize();
+        rect.offset(origin.x, origin.y);
+        auto* const control = dynamic_cast<VSTGUI::CControl*>(child);
+        if (control == nullptr && dynamic_cast<::Gradus::LaneTabBar*>(child) == nullptr) {
+            if (auto* sub = child->asViewContainer()) collectControlsUnder(*sub, bar, rect.getTopLeft(), area, out);
+            return;
+        }
+        if (dynamic_cast<Krate::Plugins::IArpLane*>(child) != nullptr) rect.top += Krate::Plugins::ArpLaneHeader::kHeight;
+        rect.bound(area);
+        if (rect.isEmpty()) return;
+        if (const auto* label = dynamic_cast<VSTGUI::CTextLabel*>(child))
+            out.push_back("label " + std::string(label->getText().data()));
+        else
+            out.push_back(control != nullptr ? "control " + std::to_string(control->getTag()) : "lane tabs");
+    });
+}
+
+}  // namespace
+
+// Gradus audit GRA-005: the opaque Speed Curve bar lay over the left end of the pin strip, so the pins of the first steps
+// could be neither seen nor clicked (at 16 steps: 1 and part of 2, with the curve on 1 to 7).
+TEST_CASE("Gradus: pin strip cells are not covered by the speed curve bar", "[gradus][controller][ui]")
+{
+    using Krate::TestSupport::PresetBrowserProbeDetail::ProbeEditor;
+    constexpr int kPitchLane = 2;
+    constexpr int kSpeedCurveLanes = 8;  // every lane but MIDI Delay
+    Krate::TestSupport::ensureVstguiInitialized();
+    ::Gradus::Controller controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    ProbeEditor window(controller, "editor", std::string(GRADUS_RESOURCES_DIR) + "/editor.uidesc");
+    VSTGUI::CFrame& frame = window.frame();
+
+    std::vector<::Gradus::DetailStrip*> strips;
+    frame.getChildViewsOfType<::Gradus::DetailStrip>(strips, true);
+    REQUIRE(strips.size() == 1);
+    std::vector<::Gradus::PinFlagStrip*> pinStrips;
+    frame.getChildViewsOfType<::Gradus::PinFlagStrip>(pinStrips, true);
+    REQUIRE(pinStrips.size() == 1);
+    ::Gradus::PinFlagStrip* pins = pinStrips.front();
+    VSTGUI::CViewContainer* bar = speedCurveBarIn(frame);
+    REQUIRE(bar != nullptr);
+    std::vector<Krate::Plugins::ToggleButton*> switches;
+    bar->getChildViewsOfType<Krate::Plugins::ToggleButton>(switches);
+    REQUIRE(switches.size() == 1);
+    const auto turnCurve = [&switches](bool on) {
+        switches.front()->setValueNormalized(on ? 1.0F : 0.0F);
+        switches.front()->valueChanged();
+    };
+
+    for (const bool curveOn : {false, true}) {
+        strips.front()->selectLane(kPitchLane);
+        turnCurve(curveOn);
+        REQUIRE(bar->isVisible());
+        REQUIRE(pins->isVisible());
+        for (const int steps : {1, 8, 16, 32}) {
+            pins->setNumSteps(steps);
+            const VSTGUI::CRect area = frameRect(frame, pins);
+            std::vector<int> covered;
+            for (int step = 0; step < steps; ++step) {
+                const VSTGUI::CPoint centre(area.left + (step + 0.5) * area.getWidth() / steps, area.getCenter().y);
+                if (frame.getViewAt(centre, VSTGUI::GetViewOptions().deep()) != pins) covered.push_back(step + 1);
+            }
+            INFO("curve " << (curveOn ? "on" : "off") << ", " << steps << " steps");
+            CAPTURE(covered);
+            CHECK(covered.empty());
+        }
+    }
+
+    // And wherever the bar lies, it covers no other control, on no lane.
+    std::vector<std::string> underPins;
+    collectControlsUnder(frame, bar, {0, 0}, frameRect(frame, pins), underPins);
+    REQUIRE(underPins == std::vector<std::string>{"control -1"});  // the search finds a control inside the strip: the pins
+    for (int lane = 0; lane < kSpeedCurveLanes; ++lane) {
+        strips.front()->selectLane(lane);
+        for (const bool curveOn : {false, true}) {
+            turnCurve(curveOn);
+            REQUIRE(bar->isVisible());
+            const VSTGUI::CRect area = frameRect(frame, bar);
+            std::vector<std::string> under;
+            collectControlsUnder(frame, bar, {0, 0}, area, under);
+            INFO("lane " << lane << ", curve " << (curveOn ? "on" : "off"));
+            CAPTURE(under);
+            CHECK(under.empty());
+        }
+    }
+    strips.front()->selectLane(kSpeedCurveLanes);
+    CHECK_FALSE(bar->isVisible());  // the MIDI Delay lane has no speed curve
+
     window.close();
     controller.terminate();
 }

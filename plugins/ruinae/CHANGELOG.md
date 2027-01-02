@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The arpeggiator's Retrigger Beat with Swing plays the first step on every bar line** — At many tempos the first step of about one bar in eleven was missing or came one step late, mostly after a start in the middle of the song, and with triplets after any start.
 - **Modulating the arpeggiator's Rate in Tempo Sync, or automating the tempo, no longer doubles or drops a step** — Now and then a step came twice or not at all, and the pattern then ran one step off.
 - **The arpeggiator's Retrigger Beat restarts the pattern at every bar line of the host** — A bar line that passed while no key was held was missed, and after a time signature change the restarts could fall in the middle of the bars.
+- **The AUv3 version sends the arpeggiator's MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, also with MIDI Out on.
+- **Lowering or modulating the arpeggiator's octave range takes effect on the next note** — The arpeggiator stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 
 ## [1.3.2] - 2026-12-28
 

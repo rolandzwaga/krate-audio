@@ -1222,6 +1222,135 @@
      "dsp_systems_tests": "0 of 1953 cases affected by the change since fab60ee0 (run-gate skips it)"
     }
    }
+  },
+  {
+   "n": 6,
+   "tasks": [
+    "T2.14",
+    "T2.15",
+    "T2.17",
+    "T2.18",
+    "T2.19"
+   ],
+   "base": "e6c45db385708c12515ed4abc18919f496d82c9a",
+   "cases": [
+    {
+     "task": "T2.14",
+     "findings": [
+      "GRA-F202"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: a NoteOff that the host's full event list refuses goes out in the next block",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/event_cap_overflow_test.cpp:316: FAILED:\n  REQUIRE( h.lastBlock.size() == 1 )\nwith expansion:\n  0 == 1\n\n-------------------------------------------------------------------------------\nGradus: a NoteOff that the host's full event list refuses goes out in the next\n        block\n  a dense pattern in the room of the AUv2 wrapper\n-------------------------------------------------------------------------------",
+      "head": "e6c45db385708c12515ed4abc18919f496d82c9a",
+      "body": "561706d9d9c3fdac8a0808c96c4ac2e23850ce83"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: a NoteOff that the host's full event list refuses goes out in the next block\"\nRandomness seeded to: 1501316808\n===============================================================================\nAll tests passed (13 assertions in 1 test case)",
+      "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.15",
+     "findings": [
+      "GRA-F201"
+     ],
+     "node": [
+      "tools/check-auv3-midi-output.js"
+     ],
+     "red": {
+      "result": "failed",
+      "evidence": "check-auv3-midi-output: FAILED: the AUv3 build sends no MIDI output (/home/user/krate-audio/extern/vst3sdk/public.sdk/source/vst/auv3wrapper/Shared/AUv3Wrapper.mm)\n  - no MIDIOutputNames override: a host sees no MIDI output\n  - allocateRenderResourcesAndReturnError does not take self.MIDIOutputEventBlock\n  - internalRenderBlock never clears outputEvents after process(): the list fills up and then refuses every event\n  - internalRenderBlock does not give the output events to the MIDI output block after process()\n  - outputEvents has room for 128 events, not 2048\n",
+      "head": "e6c45db385708c12515ed4abc18919f496d82c9a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "check-auv3-midi-output: ok (the copy that cmake/KrateAuv3WrapperPatch.cmake writes; the forwarding code was run)",
+      "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.17",
+     "findings": [
+      "GRA-016"
+     ],
+     "exe": "dsp_primitives_tests",
+     "name": "NoteSelector - lowering the octave range takes effect on the next note",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:822: FAILED:\n  CHECK( allInRange )\nwith expansion:\n  false\nwith messages:\n  Up, Sequential, range 4 to 1\n  played := { 64, 67, 71, 36, 40, 43, 47, 36, 40, 43, 47, 36 }\n\n/home/user/krate-audio/dsp/tests/unit/primitives/held_note_buffer_test.cpp:822: FAILED:\n  CHECK( allInRange )",
+      "head": "e6c45db385708c12515ed4abc18919f496d82c9a",
+      "body": "6d23259fb632ba26976bffc873dbf492ee3c4a2d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"NoteSelector - lowering the octave range takes effect on the next note\"\nRandomness seeded to: 740098313\n===============================================================================\nAll tests passed (588 assertions in 1 test case)",
+      "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.19",
+     "findings": [
+      "GRA-012"
+     ],
+     "exe": "gradus_tests",
+     "name": "Euclidean ring draws the rhythm the engine plays",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/euclidean_center_test.cpp:84: FAILED:\n  CHECK( asText(EuclideanCenter::patternFor(3, 8, 0), 8) == \"x..x..x.\" )\nwith expansion:\n  \"x.x.x...\" == \"x..x..x.\"\n\n-------------------------------------------------------------------------------\nEuclidean ring draws the rhythm the engine plays\n  the notes of the arpeggiator\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/euclidean_center_test.cpp:87",
+      "head": "e6c45db385708c12515ed4abc18919f496d82c9a",
+      "body": "9b7b41c8d2a4e68e0db843c3a2260fa2b9833c2a"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Euclidean ring draws the rhythm the engine plays\"\nRandomness seeded to: 2500161096\n===============================================================================\nAll tests passed (13 assertions in 1 test case)",
+      "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.18",
+     "findings": [
+      "GRA-005"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: pin strip cells are not covered by the speed curve bar",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/editor_lifecycle_test.cpp:454: FAILED:\n  CHECK( covered.empty() )\nwith expansion:\n  false\nwith messages:\n  curve off, 8 steps\n  covered := { 1 }\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/editor_lifecycle_test.cpp:454: FAILED:\n  CHECK( covered.empty() )",
+      "head": "e6c45db385708c12515ed4abc18919f496d82c9a",
+      "body": "28cd9a5d1c319231b4d60577d9806ccbd8d29e2d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: pin strip cells are not covered by the speed curve bar\"\nRandomness seeded to: 2274501580\n===============================================================================\nAll tests passed (78 assertions in 1 test case)",
+      "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "bb8057f4bcddf9b51f94d399556b752c70525869",
+    "done": [
+     "T2.14",
+     "T2.15",
+     "T2.17",
+     "T2.18",
+     "T2.19"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "gradus_tests": "green at bb8057f4 in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/b6-gate2.log; later commits change only nothing (no commit since)",
+     "dsp_primitives_tests": "green at bb8057f4 in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/b6-gate2.log; later commits change only nothing (no commit since)",
+     "dsp_processors_tests": "green at bb8057f4 in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/b6-gate2.log; later commits change only nothing (no commit since)"
+    }
+   }
   }
  ]
 }

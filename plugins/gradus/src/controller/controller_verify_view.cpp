@@ -596,7 +596,7 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
     // ========================================================================
     // 32-cell toggle row placed in DetailStrip's reserved pin-row slot,
     // immediately above the lane editors (which DetailStrip::setLane has
-    // already positioned below kHeaderHeight + kPinRowHeight).
+    // already positioned at DetailStrip::laneTop()).
     //
     // Horizontal frame matches the pitch lane's *bar area*, not the full
     // lane width: the left edge is inset by ArpLaneEditor::kStepContentLeftMargin
@@ -843,13 +843,12 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
         // step rectangles are drawn), excluding the header, phase-offset
         // strip, step labels, and playback indicator.
         auto stripSize = views.detailStrip->getViewSize();
-        constexpr float kLaneEditorTop = 70.0f;  // tab(24) + per-lane(32) + pin(14)
         constexpr float kBarAreaTopInset = 28.0f; // header(16) + phaseOffset(12)
         constexpr float kBarAreaBottomInset = 20.0f; // stepLabels(12) + playbackIndicator(8)
         constexpr float kBarAreaLeftInset = 40.0f; // kStepContentLeftMargin
         VSTGUI::CRect overlayRect(
             stripSize.left + kBarAreaLeftInset,
-            stripSize.top + kLaneEditorTop + kBarAreaTopInset,
+            stripSize.top + DetailStrip::laneTop() + kBarAreaTopInset,
             stripSize.right,
             stripSize.bottom - kBarAreaBottomInset);
 
@@ -871,12 +870,12 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
                 curves.editors[i]->setCurveData(speedCurveData_[i]);
         }
 
-        // Create speed curve control bar in a container with background
-        // that cleanly overlaps the pin row area.
+        // Create speed curve control bar in a container with background,
+        // in the strip's own row for it (above the pin row).
         if (auto* frame = window.frame()) {
             // Container starts narrow (just the toggle) and grows when enabled
-            constexpr float kContainerY = 56.0f;  // pin row y within strip
-            constexpr float kContainerH = 14.0f;
+            constexpr float kContainerY = DetailStrip::speedCurveRowTop();
+            constexpr float kContainerH = DetailStrip::speedCurveRowHeight();
             constexpr float kCollapsedW = 74.0f;  // toggle + "Speed Curve" label + padding
             VSTGUI::CRect containerRect(
                 stripSize.left, stripSize.top + kContainerY,

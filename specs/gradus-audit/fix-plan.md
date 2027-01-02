@@ -33,7 +33,7 @@ Each brief opens with its task record. `touches` lists the existing files and fu
 | Phase | Name | Goal | Tasks | Estimate (min) |
 |---|---|---|---|---|
 | 1 | Critical and high defects | No stuck, lost or wrong notes in the normal use of slides, chords, echoes, lanes and modes. | 10 | 550 |
-| 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 23 | 1170 |
+| 2 | Medium defects | The note stream, the transport, the audition and the editor do what their controls say. | 24 | 1230 |
 | 3 | Corrections of the notes | Modes, lanes, harmony, echoes and timing agree with the literature or the measurement. | 9 | 475 |
 | 4 | Dead parameters and preset data | Every visible parameter acts, and every factory preset plays what its name and its comments say. | 5 | 340 |
 | 5 | Low findings | The small defects of the editor and the processor are gone, and the three MIDI controller features are decided. | 9 | 335 |
@@ -335,6 +335,14 @@ The note stream, the transport, the audition and the editor do what their contro
 - Prerequisites: T2.1, T2.6
 - Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpeggiatorCore::emitDuePendingNoteOffs, ArpeggiatorCore::addPendingNoteOff, +; `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep; `dsp/tests/unit/processors/arpeggiator_core_spicehuman_test.cpp`: +; `dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +
 - Brief: [tasks/T2.23.md](tasks/T2.23.md)
+
+### T2.24 — Ratchet hits with a long gate sound until the next hit, and the Sequencer counts backwards before beat 0
+
+- Findings: GRA-U05 (high, CONFIRMED), GRA-U06 (medium, CONFIRMED); both found in batch 5 and added on the user's ruling of 2027-01-02
+- Flags: CROSS-PLUGIN IMPACT, PRESET-IMPACT. Model: opus. Runs alone: no. Ruling: none. Estimate: 60 min.
+- Prerequisites: T2.2, T2.9, T2.23
+- Touches: `dsp/include/krate/dsp/processors/arpeggiator_core.h`: ArpeggiatorCore::computeSwungSubStepDurations, ArpeggiatorCore::seekLanesToStep, +; `dsp/include/krate/dsp/processors/arpeggiator_core.cpp`: ArpeggiatorCore::fireStep, ArpeggiatorCore::fireSubStep, ArpeggiatorCore::seekLanesToStep, ArpeggiatorCore::seekToSongPosition; `dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp`: TEST_CASE Gate > 100% on ratcheted step: overlapping sub-notes, +; `plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp`: +; `plugins/gradus/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +
+- Brief: [tasks/T2.24.md](tasks/T2.24.md)
 
 ## Phase 3 — Corrections of the notes
 

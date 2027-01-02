@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A flat speed curve at high depth leaves the lane in step** — The lane fell one step behind for good, so lanes of other lengths played wrong values from then on.
 - **Lane Jitter keeps the first step of the lane** — A shortened cycle dropped its first steps; it now ends early instead.
 - **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. It could also sound twice, one sample apart, in a host that does split it there, at tempos where the loop is no whole number of samples. The pattern now restarts once, at the loop start.
+- **A tempo drop no longer restarts the pattern** — When the host's tempo fell inside an audio block, as in a ritardando, the arpeggiator took it for a loop and went back to step 1, off the grid.
 - **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
 - **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
 - **Echoes no longer strike or cut a note that is still sounding** — An echo on a pitch the arp was playing struck that note again at the echo's velocity, and its note-off cut the next arp note short. The arp note now wins: an echo that falls on a pitch the arp is holding is left out, and an arp note ends an echo that still sounds on its pitch. Of two echoes on one pitch the later one takes over, at the same moment the louder one. With one held key and a delay on the grid, most echoes fall on the arp's own notes and are left out; a Pitch shift or an off-grid time keeps them apart.
@@ -57,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The audition no longer clicks at note starts** — A note that was struck again while it still sounded, as with one key at the default gate, started from silence in one sample, and a new note of a chord or strum pulled the level of the sounding ones down at once.
 - **The audition no longer clicks when you switch it off during a note** — The note now ends with its normal short release.
 - **The end of an audition note is not cut off** — Gradus told the host that a buffer was silent although the end of a note was in it, and a host that uses this left the whole buffer out.
+- **Dense patterns leave no note hanging in a host with little room for events** — The AUv2 build gets room for 128 events per buffer. Chords with ratchets and echoes can need more in a large buffer, and the note-offs beyond the limit were lost. They now go out at the start of the next buffer.
+- **The AUv3 version sends its MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, so it could not play another instrument.
+- **Lowering Octave Range while the arp plays takes effect on the next note** — The arp stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
+- **The Speed Curve controls no longer cover the pin row of the Pitch lane** — They lay over the pins of the first steps, up to seven with the curve on, so those steps could not be pinned in the editor. The controls have a row of their own now, above the pins.
+- **The Euclidean ring shows the rhythm that plays** — With Euclidean on, the dots in the middle of the ring showed another rhythm for nearly every setting, and ignored a Rotation as large as the number of steps or larger.
 
 ## [1.12.2] - 2026-12-28
 
