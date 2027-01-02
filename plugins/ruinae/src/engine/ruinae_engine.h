@@ -55,6 +55,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -359,8 +360,11 @@ public:
             }
         }
 
-        // Recalculate pan positions for new voice count
-        recalculatePanPositions();
+        // A voice that still sounds keeps its place; its next note takes the
+        // new one (RUI-F104)
+        for (size_t i = 0; i < kMaxPolyphony; ++i) {
+            if (!voiceSounds(i)) placeVoice(i);
+        }
     }
 
     // =========================================================================
@@ -403,7 +407,7 @@ public:
         if (detail::isNaN(spread) || detail::isInf(spread)) return;
         stereoSpread_ = std::clamp(spread, 0.0f, 1.0f);
         stereoSpreadSmoother_.setTarget(stereoSpread_);
-        recalculatePanPositions();
+        for (size_t i = 0; i < kMaxPolyphony; ++i) scalePanPosition(i);
     }
     [[nodiscard]] float getStereoSpread() const noexcept { return stereoSpread_; }
 
@@ -1815,6 +1819,8 @@ private:
                         steal.volume = 1.0f;
                         steal.brightness = 0.5f;
                     } else {
+                        // A silent voice takes its place for the current voice count
+                        if (!voiceSounds(event.voiceIndex)) placeVoice(event.voiceIndex);
                         float freq = noteProcessor_.getFrequency(event.note);
                         voices_[event.voiceIndex].noteOn(freq, vel);
                         // Sync new voice's trance gate to existing active voice
@@ -1872,6 +1878,7 @@ private:
         const int32_t noteId = voices_[i].noteId();
         const int midiNote = voices_[i].midiNote();
         voices_[i].reset();
+        placeVoice(i);
         voices_[i].noteOn(noteProcessor_.getFrequency(note), steal.velocity);
         voices_[i].setNoteId(noteId);
         voices_[i].setMidiNote(midiNote);
@@ -2145,33 +2152,41 @@ private:
     // Stereo Pan Position Calculation
     // =========================================================================
 
-    /// @brief Recalculate pan positions for all voices based on polyphony
-    ///        count and stereo spread (FR-013).
+    /// @brief Put every voice at its place for the polyphony count and the
+    ///        stereo spread (FR-013), whether it sounds or not.
     ///
     /// With spread = 0, all voices are center-panned (0.5).
     /// With spread = 1, voices are evenly distributed from left to right.
     /// voicePanPositions_ holds the positions at the target spread; while the
     /// spread glides, voiceNormalizedPositions_ gives them per sample.
     void recalculatePanPositions() noexcept {
-        if (polyphonyCount_ <= 1) {
-            voicePanPositions_.fill(0.5f);
-            voiceNormalizedPositions_.fill(0.5f);
-            return;
-        }
+        for (size_t i = 0; i < kMaxPolyphony; ++i) placeVoice(i);
+    }
 
-        for (size_t i = 0; i < kMaxPolyphony; ++i) {
-            if (i < polyphonyCount_) {
-                // Distribute voices evenly across [0, 1]
-                const float normalizedPos = static_cast<float>(i)
-                    / static_cast<float>(polyphonyCount_ - 1);
-                voiceNormalizedPositions_[i] = normalizedPos;
-                // Center is 0.5, spread interpolates toward edges
-                voicePanPositions_[i] = 0.5f + (normalizedPos - 0.5f) * stereoSpread_;
-            } else {
-                voiceNormalizedPositions_[i] = 0.5f;
-                voicePanPositions_[i] = 0.5f;
-            }
-        }
+    /// Put voice @p i at its place for the current polyphony count.
+    void placeVoice(size_t i) noexcept {
+        // Distribute voices evenly across [0, 1]; a single or excess voice is centred
+        voiceNormalizedPositions_[i] = (polyphonyCount_ > 1 && i < polyphonyCount_)
+            ? static_cast<float>(i) / static_cast<float>(polyphonyCount_ - 1)
+            : 0.5f;
+        scalePanPosition(i);
+    }
+
+    /// Scale voice @p i's place by the spread: center is 0.5, spread
+    /// interpolates toward the edges.
+    void scalePanPosition(size_t i) noexcept {
+        voicePanPositions_[i] = 0.5f + (voiceNormalizedPositions_[i] - 0.5f) * stereoSpread_;
+    }
+
+    /// Whether voice @p i can be heard: moving it in the image would click.
+    [[nodiscard]] bool voiceSounds(size_t i) const noexcept {
+        return voices_[i].isActive() || hardSteals_[i].remaining > 0;
+    }
+
+    /// Equal-power pan gains of voice `i` at the target spread.
+    [[nodiscard]] std::pair<float, float> settledPanGains(size_t i) const noexcept {
+        const float panPosition = voicePanPositions_[i];
+        return {std::cos(panPosition * kPi * 0.5f), std::sin(panPosition * kPi * 0.5f)};
     }
 
     /// Advance the spread smoother over one piece (BR-032): while it glides,
@@ -2406,9 +2421,7 @@ private:
             auto& steal = hardSteals_[i];
             if (steal.remaining == 0 && !voices_[i].needsRender()) continue;
 
-            const float panPosition = voicePanPositions_[i];
-            const float leftGain = std::cos(panPosition * kPi * 0.5f);
-            const float rightGain = std::sin(panPosition * kPi * 0.5f);
+            auto [leftGain, rightGain] = settledPanGains(i);
             size_t done = 0;
 
             // Hard steal (R-034): the victim keeps its pitch and fades out
@@ -2431,6 +2444,8 @@ private:
                 steal.remaining -= fadeLen;
                 if (steal.remaining > 0) continue;
                 finishHardSteal(i);
+                // The queued note may sit at another place than the victim
+                std::tie(leftGain, rightGain) = settledPanGains(i);
                 done = fadeLen;
             }
 
