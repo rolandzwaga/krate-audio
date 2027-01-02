@@ -63,7 +63,7 @@ The second control row holds timing and generative controls:
 - **Swing** — Global swing amount (0-75%). Skews the timing of even/odd steps.
 
 ### Euclidean
-- **Euclidean** — Toggle Euclidean rhythm generation on/off
+- **Euclidean** — Toggle Euclidean rhythm generation on/off. It has no effect when **Source** is set to **Sequencer**: there the steps and rests of the piano-roll pattern set the rhythm.
 - **Hits** — Number of active hits in the Euclidean pattern (0-32)
 - **Steps** — Total steps in the Euclidean pattern (2-32)
 - **Rotation** — Rotational offset of the Euclidean pattern (0-31). Each step of Rotation moves every hit one step earlier; a hit that passes the first step comes back at the end.
