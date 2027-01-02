@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ratchet hits of the arpeggiator with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
 - **Changing Polyphony no longer moves notes that sound** — With Stereo Spread up, turning or automating Polyphony during a chord or a tail threw the sounding voices to other places in the stereo image with a click. They now stay where they are, and the next note of each voice takes the new place.
 - **A hot Tape delay saturates instead of crackling** — Every time the repeats passed full scale, with Feedback above 100 % or a loud input, their level dropped by a quarter from one sample to the next. They now bend smoothly from 75 % of full scale on and never pass it. Loud repeats at a Feedback of about 100 % settle up to 1 dB lower than before; quieter ones are unchanged.
+- **Changing the delay type no longer clicks** — While a sound played, the second echo of the new type began with a click when it was Digital or Ping Pong, and a type chosen within 30 ms of the switch before it ended that switch with a click.
+- **A new delay type takes over after 5 s at most** — With a long synced time at a slow tempo the old one played on for up to 36 s.
 
 ## [1.3.2] - 2026-12-28
 
