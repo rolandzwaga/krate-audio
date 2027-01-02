@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
@@ -2045,6 +2046,146 @@ TEST_CASE("AllFiveDestinations_Simultaneous", "[arp_mod]") {
     // After changing macro value, all 5 destinations should update and the arp
     // should continue producing audio (no crash, no silence from conflicting mods).
     REQUIRE(audioAfterChange);
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-007: a route that leaves an arp destination leaves nothing behind
+// =============================================================================
+// The arp read its offsets once more with the edit, when they still held the old route's value, and never again.
+namespace {
+
+/// What the running arp plays, from its MIDI out: free rate 4 Hz, gate 50 %, keys 60 and 64, no swing, no Spice, one
+/// roll of the Dice, and Macro 1 = 1 on an arp destination.
+struct ArpRouteRig {
+    struct Note {
+        Steinberg::int64 on = 0;
+        Steinberg::int64 length = -1;  ///< -1: still sounding
+        int pitch = 0;
+        float velocity = 0.0f;
+    };
+    static constexpr double kStep = 11025.0;  ///< samples at 4 Hz
+    static constexpr double kTick = 64.0;     ///< one controller tick
+
+    ArpModFixture f;
+    ArpModTestEventList out;
+    std::vector<Note> notes;
+
+    ArpRouteRig(int destIdx, double amount) {
+        f.data.outputEvents = &out;
+        ArpModTestParamChanges params;
+        params.addChange(Ruinae::kArpOperatingModeId, 1.0 / 3.0);
+        params.addChange(Ruinae::kArpMidiOutId, 1.0);
+        params.addChange(Ruinae::kArpTempoSyncId, 0.0);
+        params.addChange(Ruinae::kArpFreeRateId, normalizeFreeRate(4.0));
+        params.addChange(Ruinae::kArpGateLengthId, normalizeGateLength(50.0));
+        params.addChange(Ruinae::kArpOctaveRangeId, normalizeOctaveRange(1));
+        params.addChange(Ruinae::kArpSwingId, 0.0);
+        params.addChange(Ruinae::kArpSpiceId, 0.0);
+        params.addChange(Ruinae::kArpDiceTriggerId, 1.0);
+        params.addChange(Ruinae::kMacro1ValueId, 1.0);
+        addSlot0(params, kMacro1SourceIdx, destIdx, amount);
+        block(&params);
+        for (int i = 0; i < 10; ++i) block();
+        f.events.addNoteOn(60, 0.8f);
+        f.events.addNoteOn(64, 0.8f);
+        block();
+    }
+
+    static void addSlot0(ArpModTestParamChanges& params, int sourceIdx, int destIdx, double amount) {
+        params.addChange(Ruinae::kModMatrixSlot0SourceId + 0, normalizeSource(sourceIdx));
+        params.addChange(Ruinae::kModMatrixSlot0SourceId + 1, normalizeDest(destIdx));
+        params.addChange(Ruinae::kModMatrixSlot0SourceId + 2, normalizeAmount(amount));
+    }
+
+    void block(ArpModTestParamChanges* params = nullptr) {
+        const Steinberg::int64 start = f.processContext.projectTimeSamples;
+        if (params != nullptr) {
+            f.processBlockWithParams(*params);
+        } else {
+            f.processBlock();
+        }
+        for (Steinberg::int32 i = 0; i < out.getEventCount(); ++i) {
+            Steinberg::Vst::Event e{};
+            if (out.getEvent(i, e) != Steinberg::kResultTrue) continue;
+            const Steinberg::int64 at = start + e.sampleOffset;
+            if (e.type == Steinberg::Vst::Event::kNoteOnEvent) {
+                notes.push_back({.on = at, .length = -1, .pitch = e.noteOn.pitch, .velocity = e.noteOn.velocity});
+            } else if (e.type == Steinberg::Vst::Event::kNoteOffEvent) {
+                const auto note = std::find_if(notes.rbegin(), notes.rend(), [&e](const Note& n) {
+                    return n.pitch == e.noteOff.pitch && n.length < 0;
+                });
+                if (note != notes.rend()) note->length = at - note->on;
+            }
+        }
+        out.clear();
+        f.clearEvents();
+    }
+
+    /// The notes of the next `seconds`, after one second in which the running steps play out.
+    void listen(double seconds) {
+        const auto blocks = [](double s) { return static_cast<int>(s * 44100.0 / 512.0); };
+        for (int i = 0; i < blocks(1.0); ++i) block();
+        notes.clear();
+        for (int i = 0; i < blocks(seconds); ++i) block();
+    }
+
+    /// Empty when the notes are those of the unmodulated arp, else the first difference.
+    [[nodiscard]] std::string differenceFromBase() const {
+        if (notes.size() < 2) return std::to_string(notes.size()) + " notes";
+        for (size_t i = 0; i < notes.size(); ++i) {
+            const Note& n = notes[i];
+            const std::string name = "note " + std::to_string(i) + ": ";
+            if (n.pitch != 60 && n.pitch != 64) return name + "pitch " + std::to_string(n.pitch);
+            if (std::abs(n.velocity - notes[0].velocity) > 0.001f) {
+                return name + "velocity " + std::to_string(n.velocity) + " after " + std::to_string(notes[0].velocity);
+            }
+            if (n.length >= 0 && std::abs(static_cast<double>(n.length) - 0.5 * kStep) > kTick) {
+                return name + "lasts " + std::to_string(n.length) + " samples, not 5512";
+            }
+            if (i == 0) continue;
+            const Steinberg::int64 spacing = n.on - notes[i - 1].on;
+            if (std::abs(static_cast<double>(spacing) - kStep) > kTick) {
+                return name + std::to_string(spacing) + " samples after the one before, not 11025";
+            }
+        }
+        return {};
+    }
+};
+
+} // anonymous namespace
+
+TEST_CASE("Removing an arp rate route returns the running arp to its base rate", "[arp_mod]") {
+    struct Target {
+        const char* name;
+        int destIdx;
+        double amount;
+    };
+    for (const Target t : {Target{"Rate", kArpRateDestIdx, 1.0}, Target{"Gate Length", kArpGateLengthDestIdx, 0.25},
+                           Target{"Octave Range", kArpOctaveRangeDestIdx, 1.0}, Target{"Swing", kArpSwingDestIdx, 1.0},
+                           Target{"Spice", kArpSpiceDestIdx, 1.0}}) {
+        for (const bool removed : {false, true}) {
+            DYNAMIC_SECTION("Arp " << t.name << (removed ? ", the route is removed" : ", the route moves to another"
+                                                                                      " destination")) {
+                ArpRouteRig rig(t.destIdx, t.amount);
+                rig.listen(3.0);
+                const std::string routed = rig.differenceFromBase();
+                REQUIRE_FALSE(routed.empty());  // the route works
+
+                ArpModTestParamChanges edit;
+                if (removed) {
+                    ArpRouteRig::addSlot0(edit, 0, 0, 0.0);  // an empty slot, as the editor sends it
+                } else {
+                    edit.addChange(Ruinae::kModMatrixSlot0SourceId + 1, normalizeDest(0));  // Global Filter Cutoff
+                }
+                rig.block(&edit);
+                rig.listen(3.0);
+                const std::string after = rig.differenceFromBase();
+                INFO("with the route: " << routed << "; after it: " << after);
+                CHECK(after.empty());
+                CHECK(rig.notes.size() >= 11);
+            }
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

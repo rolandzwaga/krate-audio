@@ -17,6 +17,7 @@
 #include "engine/ruinae_voice.h"
 #include "engine/ruinae_engine.h"
 #include "audit_rig.h"
+#include <dsp_partition_check.h>
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
@@ -31,6 +32,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -3766,4 +3768,207 @@ TEST_CASE("RuinaeVoice: Spectral Morph follows a waveform change under a held no
             CHECK(residual < 0.001f * level);
         }
     }
+}
+
+// =============================================================================
+// Ruinae audit 2, RUI-023: Particle Spawn Mode Burst
+// =============================================================================
+// Nothing triggered a burst, so the mode was silent. The user's ruling (2027-01-01): `density` particles start
+// together with the note and again once per particle lifetime for as long as the voice sounds.
+namespace {
+
+/// A voice that plays one oscillator, Particle in Burst mode: no scatter, no drift and a Hann grain, so a burst is one
+/// tone under the grain envelope, from silence to silence in one lifetime.
+struct BurstVoice {
+    bool useOscB = false;
+    double rate = 44100.0;
+    RuinaeVoice voice;
+
+    BurstVoice(double fs, float density, float lifetimeMs, bool oscB = false) : useOscB(oscB), rate(fs) {
+        voice.prepare(fs, 8192);
+        voice.setMixPosition(oscB ? 1.0f : 0.0f);
+        voice.setFilterCutoff(20000.0f);
+        voice.getAmpEnvelope().setAttack(0.1f);
+        voice.getAmpEnvelope().setSustain(1.0f);
+        voice.getAmpEnvelope().setRelease(20.0f);
+        setType(OscType::Particle);
+        param(OscParam::ParticleScatter, 0.0f);
+        param(OscParam::ParticleDrift, 0.0f);
+        param(OscParam::ParticleEnvType, static_cast<float>(GrainEnvelopeType::Hann));
+        param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        param(OscParam::ParticleDensity, density);
+        param(OscParam::ParticleLifetime, lifetimeMs);
+    }
+
+    void setType(OscType type) {
+        if (useOscB) {
+            voice.setOscBType(type);
+        } else {
+            voice.setOscAType(type);
+        }
+    }
+    void param(OscParam id, float value) {
+        if (useOscB) {
+            voice.setOscBParam(id, value);
+        } else {
+            voice.setOscAParam(id, value);
+        }
+    }
+    /// Renders `ms` onto the end of `out`.
+    void render(std::vector<float>& out, double ms) {
+        const auto part = processNSamples(voice, static_cast<size_t>(std::llround(ms * rate / 1000.0)), 64);
+        out.insert(out.end(), part.begin(), part.end());
+    }
+};
+
+float rmsBetween(const std::vector<float>& x, double fromMs, double toMs, double rate) {
+    const auto from = static_cast<size_t>(std::llround(fromMs * rate / 1000.0));
+    const auto to = std::min(static_cast<size_t>(std::llround(toMs * rate / 1000.0)), x.size());
+    REQUIRE(from < to);
+    return computeRMS(x.data() + from, to - from);
+}
+
+/// Every `lifetimeMs` from `fromMs` to `toMs` holds one whole burst: it sounds in the middle and is silent at both ends.
+void checkOneBurstPerLifetime(const std::vector<float>& x, double rate, double fromMs, double toMs, double lifetimeMs) {
+    int silent = 0;
+    int shifted = 0;
+    std::string first;
+    for (double t = fromMs; t + lifetimeMs <= toMs + 0.5; t += lifetimeMs) {
+        const float middle = rmsBetween(x, t + 0.25 * lifetimeMs, t + 0.75 * lifetimeMs, rate);
+        const float start = rmsBetween(x, t, t + 0.03 * lifetimeMs, rate);
+        const float end = rmsBetween(x, t + 0.97 * lifetimeMs, t + lifetimeMs, rate);
+        const bool isSilent = !(middle > 1e-3f);
+        const bool isShifted = !isSilent && std::max(start, end) > 0.05f * middle;
+        if (isSilent) ++silent;
+        if (isShifted) ++shifted;
+        if (first.empty() && (isSilent || isShifted)) {
+            first = "at " + std::to_string(t) + " ms: RMS " + std::to_string(start) + " at the start, " +
+                    std::to_string(middle) + " in the middle, " + std::to_string(end) + " at the end";
+        }
+    }
+    INFO(silent << " lifetimes without a burst, " << shifted << " with a burst across their ends; the first " << first);
+    CHECK(silent == 0);
+    CHECK(shifted == 0);
+}
+
+}  // namespace
+
+TEST_CASE("Particle Burst mode sounds on every note", "[ruinae-voice][particle]") {
+    for (const bool oscB : {false, true}) {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 100.0f, oscB);
+        for (int note = 1; note <= 2; ++note) {
+            v->voice.noteOn(220.0f, 1.0f);
+            std::vector<float> out;
+            v->render(out, 100.0);
+            INFO("OSC " << (oscB ? 'B' : 'A') << ", note " << note << ": RMS of the first 100 ms "
+                        << computeRMS(out.data(), out.size()));
+            CHECK(computeRMS(out.data(), out.size()) > 1e-3f);
+
+            v->voice.noteOff();
+            for (int i = 0; i < 100 && v->voice.isActive(); ++i) v->render(out, 10.0);
+            REQUIRE_FALSE(v->voice.isActive());
+        }
+    }
+}
+
+TEST_CASE("Particle bursts repeat once per particle lifetime while the voice sounds", "[ruinae-voice][particle]") {
+    std::vector<float> out;
+
+    SECTION("equally long in ms at every rate") {
+        for (const double rate : {44100.0, 48000.0, 96000.0}) {
+            auto v = std::make_unique<BurstVoice>(rate, 16.0f, 50.0f);
+            v->voice.noteOn(440.0f, 1.0f);
+            out.clear();
+            v->render(out, 1000.0);
+            INFO("rate " << rate);
+            checkOneBurstPerLifetime(out, rate, 0.0, 1000.0, 50.0);
+        }
+    }
+
+    SECTION("a retriggered voice keeps its running cycle") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 120.0);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 380.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 500.0, 50.0);
+    }
+
+    SECTION("a density change neither loses nor moves a burst") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 130.0);
+        v->param(OscParam::ParticleDensity, 64.0f);
+        v->render(out, 200.0);
+        v->param(OscParam::ParticleDensity, 4.0f);
+        v->render(out, 170.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 500.0, 50.0);
+    }
+
+    SECTION("a shorter lifetime sets the pace from the next burst on") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 100.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 130.0);
+        v->param(OscParam::ParticleLifetime, 50.0f);
+        v->render(out, 470.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 100.0, 100.0);
+        checkOneBurstPerLifetime(out, v->rate, 200.0, 600.0, 50.0);
+    }
+
+    SECTION("a longer lifetime starts with the next burst, which comes on time") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 170.0);
+        v->param(OscParam::ParticleLifetime, 100.0f);
+        v->render(out, 430.0);
+        checkOneBurstPerLifetime(out, v->rate, 0.0, 200.0, 50.0);
+        checkOneBurstPerLifetime(out, v->rate, 200.0, 600.0, 100.0);
+    }
+
+    SECTION("Burst chosen under a held note sounds too") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Regular));
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 200.0);
+        REQUIRE(rmsBetween(out, 100.0, 200.0, v->rate) > 1e-3f);
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        v->render(out, 400.0);
+        CHECK(rmsBetween(out, 300.0, 400.0, v->rate) > 1e-3f);
+        CHECK(rmsBetween(out, 500.0, 600.0, v->rate) > 1e-3f);
+    }
+
+    SECTION("so does the Particle type chosen under a held note") {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 50.0f);
+        v->setType(OscType::PolyBLEP);
+        v->voice.noteOn(440.0f, 1.0f);
+        v->render(out, 200.0);
+        REQUIRE(rmsBetween(out, 100.0, 200.0, v->rate) > 1e-3f);
+        v->setType(OscType::Particle);
+        v->render(out, 400.0);
+        CHECK(rmsBetween(out, 300.0, 400.0, v->rate) > 1e-3f);
+        CHECK(rmsBetween(out, 500.0, 600.0, v->rate) > 1e-3f);
+    }
+}
+
+TEST_CASE("Particle bursts do not depend on the block size", "[ruinae-voice][particle][block-rate]") {
+    const std::vector<float> input(22050, 0.0f);  // the voice has no input; it sets the length
+    const auto startNote = [] {
+        auto v = std::make_unique<BurstVoice>(44100.0, 16.0f, 30.0f);
+        v->voice.noteOn(440.0f, 1.0f);
+        return v;
+    };
+    const auto render = [](std::unique_ptr<BurstVoice>& v, std::span<const float>, std::span<float> output,
+                           size_t offset, size_t n) {
+        // A host sends the values again with every block
+        v->param(OscParam::ParticleSpawnMode, static_cast<float>(SpawnMode::Burst));
+        v->param(OscParam::ParticleDensity, 16.0f);
+        v->param(OscParam::ParticleLifetime, 30.0f);
+        v->voice.processBlock(output.data() + offset, n);
+    };
+    auto v = startNote();
+    std::vector<float> out(input.size());
+    render(v, input, out, 0, 8192);
+    render(v, input, out, 8192, 8192);
+    REQUIRE(rmsBetween(out, 200.0, 370.0, 44100.0) > 1e-3f);
+    Krate::TestSupport::checkPartitionInvariant(startNote, render, input);
 }

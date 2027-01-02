@@ -4334,4 +4334,48 @@ TEST_CASE("ArpeggiatorCore: Retrigger Beat -- a bar line without held keys still
     CHECK(bar2[2].velocity == 25);
 }
 
+// Ruinae audit 2, RUI-005: the arp stops with the switch, and the last sounding note ends. The Ruinae measurement: two
+// keys at 1/16, one second down, one second latched, then 4 s after Latch Off.
+TEST_CASE("ArpeggiatorCore: LatchSwitchedOff_WithNoKeyHeld_StopsTheArp",
+          "[processors][arpeggiator_core][latch][stuck-notes]") {
+    for (const LatchMode latch : {LatchMode::Hold, LatchMode::Add}) {
+        const std::string name = latch == LatchMode::Hold ? "Hold" : "Add";
+
+        DYNAMIC_SECTION("Latch " << name << ": no key down") {
+            HeldKeyRun r;
+            r.arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            r.arp.setLatchMode(latch);
+            r.press({60, 64});
+            r.seconds(1.0);
+            r.release({60, 64});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.held().empty());
+            r.ons.clear();
+            r.seconds(4.0);
+            INFO(r.ons.size() << " NoteOns in the 4 s after the switch, " << r.outstanding << " notes left sounding");
+            CHECK(r.ons.empty());
+            CHECK(r.outstanding == 0);
+        }
+
+        DYNAMIC_SECTION("Latch " << name << ": key 60 still down") {
+            HeldKeyRun r;
+            r.arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            r.arp.setLatchMode(latch);
+            r.press({60, 64});
+            r.seconds(1.0);
+            r.release({64});
+            REQUIRE(r.pitchesOver(1.0) == std::set<int>{60, 64});
+
+            r.arp.setLatchMode(LatchMode::Off);
+            CHECK(r.pitchesOver(2.0) == std::set<int>{60});
+            CHECK(r.ons.size() >= 15);
+            r.release({60});
+            CHECK(r.pitchesOver(2.0).empty());
+            CHECK(r.outstanding == 0);
+        }
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

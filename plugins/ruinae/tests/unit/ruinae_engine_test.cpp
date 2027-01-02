@@ -3092,4 +3092,95 @@ TEST_CASE("RuinaeEngine_LevelAndImageParameters_GlidePerSample", "[ruinae][engin
     }
 }
 
+// =============================================================================
+// Ruinae audit 2, RUI-038: a parameter change keeps the modulated Trance Gate rate
+// =============================================================================
+// Every delivery of any parameter sends the gate settings again. They carried the base rate to the voices, and the
+// gate jumped over steps before the next cell put the modulated rate back.
+namespace {
+
+/// One note through a gate of 16 steps (every other one closed) at 8 Hz, which Macro 1 slows to 2 Hz. `resend` runs
+/// before every block of 64 samples.
+struct SlowedGate {
+    int steps = 0;        ///< changes of the gate step in 4 s
+    std::vector<float> left;
+};
+
+SlowedGate renderSlowedGate(VoiceMode mode, const std::function<void(RuinaeEngine&, const TranceGateParams&)>& resend) {
+    constexpr size_t kBlock = 64;
+    constexpr size_t kTotal = size_t{4} * 44100;
+    auto engine = std::make_unique<RuinaeEngine>();
+    engine->prepare(44100.0, 512);
+    engine->setMode(mode);
+    TranceGateParams params;
+    params.tempoSync = false;
+    params.rateHz = 8.0f;
+    params.numSteps = 16;
+    params.perVoice = false;
+    engine->setTranceGateEnabled(true);
+    engine->setTranceGateParams(params);
+    for (int i = 0; i < 16; ++i) engine->setTranceGateStep(i, i % 2 == 0 ? 1.0f : 0.0f);
+    engine->setGlobalModRoute(0, ModSource::Macro1, RuinaeModDest::AllVoiceTranceGateRate, -0.12f);  // -6 Hz
+    engine->setMacroValue(0, 1.0f);
+    // The route takes effect with the first rendered cell, before the note.
+    std::array<float, kBlock> left{};
+    std::array<float, kBlock> right{};
+    for (int i = 0; i < 100; ++i) engine->processBlock(left.data(), right.data(), kBlock);
+    engine->noteOn(60, 100);
+
+    SlowedGate g;
+    int step = -1;
+    for (size_t done = 0; done < kTotal; done += kBlock) {
+        resend(*engine, params);
+        engine->processBlock(left.data(), right.data(), kBlock);
+        g.left.insert(g.left.end(), left.begin(), left.end());
+        const int now = engine->getTranceGateCurrentStep();
+        if (step >= 0 && now != step) ++g.steps;
+        step = now;
+    }
+    return g;
+}
+
+/// How often the gate opens: the 10 ms windows that are louder than a tenth of the loudest one, after one that is not.
+int countOpenings(const std::vector<float>& x) {
+    constexpr size_t kWindow = 441;
+    std::vector<float> levels;
+    for (size_t at = 0; at + kWindow <= x.size(); at += kWindow) levels.push_back(computeRMS(x.data() + at, kWindow));
+    const float loudest = *std::max_element(levels.begin(), levels.end());
+    int openings = 0;
+    bool open = false;
+    for (const float level : levels) {
+        const bool now = level > 0.1f * loudest;
+        if (now && !open) ++openings;
+        open = now;
+    }
+    return openings;
+}
+
+}  // namespace
+
+TEST_CASE("RuinaeEngine: re-applying the trance gate params does not advance a gate slowed by modulation",
+          "[ruinae-engine][trance-gate]") {
+    for (const VoiceMode mode : {VoiceMode::Poly, VoiceMode::Mono}) {
+        const SlowedGate once = renderSlowedGate(mode, [](RuinaeEngine&, const TranceGateParams&) {});
+        const SlowedGate paramsAgain = renderSlowedGate(
+            mode, [](RuinaeEngine& e, const TranceGateParams& p) { e.setTranceGateParams(p); });
+        const SlowedGate rateAgain = renderSlowedGate(
+            mode, [](RuinaeEngine& e, const TranceGateParams& p) { e.setTranceGateRate(p.rateHz); });
+        INFO((mode == VoiceMode::Poly ? "Poly" : "Mono") << ", gate steps in 4 s at 2 Hz: " << once.steps
+             << " with the settings sent once, " << paramsAgain.steps << " with them sent before every block, "
+             << rateAgain.steps << " with the rate sent before every block; the gate opens "
+             << countOpenings(once.left) << ", " << countOpenings(paramsAgain.left) << " and "
+             << countOpenings(rateAgain.left) << " times");
+        REQUIRE(computeRMS(once.left.data(), once.left.size()) > 0.01f);
+        CHECK(once.steps >= 7);
+        CHECK(once.steps <= 8);
+        CHECK(paramsAgain.steps == once.steps);
+        CHECK(rateAgain.steps == once.steps);
+        CHECK(countOpenings(once.left) == 4);
+        CHECK(countOpenings(paramsAgain.left) == 4);
+        CHECK(countOpenings(rateAgain.left) == 4);
+    }
+}
+
 }} // namespace KRATE_UNITY_ID
