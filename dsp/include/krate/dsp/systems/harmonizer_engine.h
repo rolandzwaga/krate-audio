@@ -614,8 +614,8 @@ public:
                     // (mid-stream addition).
                     voice.fadeInGain = 0.0f;
                     voice.fadeInIncrement = increment;
-                    // Don't reset pitch shifter — clearing the delay line creates
-                    // a hard edge when it refills. The fade-in handles the transition.
+                    // Its shifter and delay line were emptied when it stopped
+                    // (updateVoiceRenderState). The fade-in covers their refill.
                     voice.levelSmoother.snapToTarget();
                     voice.panSmoother.snapToTarget();
                     voice.pitchSmoother.snapToTarget();
@@ -828,8 +828,11 @@ private:
         float fadeInGain      = 1.0f;
         float fadeInIncrement = 0.0f; // per-sample increment (0 = not fading)
 
-        // Set per block by updateVoiceRenderState(): the voice produces audio.
+        // Set per cell by updateVoiceRenderState(): the voice produces audio.
         bool rendered = false;
+        // ... it is in the voice count or still fades out after its removal. A
+        // muted voice runs on, except in PhaseVocoder mode (advanceMutedVoice).
+        bool running = false;
     };
 
     /// Per-sample increment of a 0→1 ramp lasting `ms`.
@@ -870,6 +873,10 @@ private:
     /// -60 dB keeps rendering while its 5 ms ramp is audible (R-178). A voice
     /// removed by setNumVoices renders until its fade-out completes; one that
     /// is already silent is dropped at once.
+    ///
+    /// A voice that stops running is emptied, so that it never comes back with
+    /// audio from before it stopped (RUI-034): in PhaseVocoder mode a muted
+    /// voice, in every mode one that left the voice count.
     int updateVoiceRenderState() noexcept {
         int renderCount = 0;
         for (int v = 0; v < kMaxVoices; ++v) {
@@ -882,9 +889,20 @@ private:
                 voice.fadeInGain = 0.0f;
                 voice.fadeInIncrement = 0.0f;
             }
+            const bool wasRendered = voice.rendered;
+            const bool wasRunning = voice.running;
             voice.rendered = (inCount || fadingOut) && audible;
-            if (inCount || voice.rendered) {
+            voice.running = inCount || voice.rendered;
+            if (voice.running) {
                 renderCount = v + 1;
+            }
+            const bool stopped = (pitchShiftMode_ == PitchMode::PhaseVocoder)
+                                     ? wasRendered && !voice.rendered
+                                     : wasRunning && !voice.running;
+            if (stopped) {
+                voice.pitchShifter.reset();
+                voice.pitchShifter.snapParameters();
+                voice.delayLine.reset();
             }
         }
         return renderCount;
