@@ -347,6 +347,7 @@ public:
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
         physicalKeysHeld_ = 0;
+        keyDownCount_.fill(0);
         latchActive_ = false;
         selector_.reset();
         heldNotes_.clear();
@@ -387,6 +388,10 @@ public:
         }
 
         heldNotes_.noteOn(effectiveNote, velocity);
+        if (note < keyDownCount_.size()) {
+            if (keyDownCount_[note] < UINT8_MAX) ++keyDownCount_[note];
+            keyHeldNote_[note] = effectiveNote;
+        }
 
         if (retriggerMode_ == ArpRetriggerMode::Note) {
             selector_.reset();
@@ -400,20 +405,25 @@ public:
     /// Spec 142 (T030e, FR-022): in Sequencer mode the Latch parameter is
     /// inert — the transposition root must revert on physical key release.
     /// We bypass the switch entirely and always remove the note.
+    /// A pitch that several keys hold (two MIDI channels) goes with the last of them (GRA-F301).
     void noteOff(uint8_t note) noexcept {
         if (physicalKeysHeld_ > 0) {
             --physicalKeysHeld_;
         }
+        if (note < keyDownCount_.size() && keyDownCount_[note] > 0) {
+            --keyDownCount_[note];
+        }
+        const bool stillDown = note < keyDownCount_.size() && keyDownCount_[note] > 0;
 
         if (sourceMode_ == SourceMode::Sequencer) {
-            heldNotes_.noteOff(note);
+            if (!stillDown) heldNotes_.noteOff(note);
             return;
         }
 
         switch (latchMode_) {
             case LatchMode::Off:
                 // Remove from held buffer
-                heldNotes_.noteOff(note);
+                if (!stillDown) heldNotes_.noteOff(note);
                 // If buffer empty, signal that current arp note needs NoteOff
                 if (heldNotes_.empty()) {
                     needsDisableNoteOff_ = true;
@@ -513,9 +523,18 @@ public:
         swing_ = clamped / 100.0f;
     }
 
-    /// @brief Set latch mode (FR-017).
+    /// @brief Set latch mode (FR-017). Safe to call on every block: only a change acts.
+    /// A change to Off ends the notes that no key holds any more: their releases were used up under Latch, so nothing
+    /// else would end them (GRA-U01). After a change to Hold with every key up, the next chord replaces the latched one
+    /// (GRA-079).
     void setLatchMode(LatchMode mode) noexcept {
+        if (mode == latchMode_) return;
         latchMode_ = mode;
+        latchActive_ = mode == LatchMode::Hold && physicalKeysHeld_ == 0 && !heldNotes_.empty();
+        if (mode == LatchMode::Off) {
+            dropNotesWithoutKey();
+            if (heldNotes_.empty()) needsDisableNoteOff_ = true;  // as the last release under Latch Off
+        }
     }
 
     /// @brief Set retrigger mode (FR-018).
@@ -732,9 +751,19 @@ public:
     seqRestFlags() const noexcept { return seqRestFlags_; }
 
     /// @brief Set the note-source mode (Live vs Sequencer). Spec 142.
-    /// Lane playheads are NOT reset on mode change (per spec Q5-A); held
-    /// notes also remain in `heldNotes_` (single source of truth).
-    void setSourceMode(SourceMode mode) noexcept { sourceMode_ = mode; }
+    /// Lane playheads are NOT reset on mode change (per spec Q5-A); the notes
+    /// of the keys that are down also remain in `heldNotes_` (single source of
+    /// truth). Latched notes without a key go on the change to Sequencer, where
+    /// Latch is inert: they would transpose the pattern (GRA-049). Safe to call
+    /// on every block: only a change acts.
+    void setSourceMode(SourceMode mode) noexcept {
+        if (mode == sourceMode_) return;
+        sourceMode_ = mode;
+        if (mode == SourceMode::Sequencer) {
+            dropNotesWithoutKey();
+            latchActive_ = false;
+        }
+    }
 
     /// @brief Get the current note-source mode.
     [[nodiscard]] SourceMode sourceMode() const noexcept { return sourceMode_; }
@@ -1225,6 +1254,19 @@ private:
     // =========================================================================
     // Internal Methods
     // =========================================================================
+
+    /// @brief Remove from heldNotes_ every note that no pressed key stands for (a latched note whose key is up).
+    void dropNotesWithoutKey() noexcept {
+        std::array<bool, 256> hasKey{};
+        for (size_t key = 0; key < keyDownCount_.size(); ++key) {
+            if (keyDownCount_[key] > 0) hasKey[keyHeldNote_[key]] = true;
+        }
+        // From the back: noteOff() moves the later entries down.
+        for (size_t i = heldNotes_.size(); i-- > 0;) {
+            const uint8_t note = heldNotes_.byInsertOrder()[i].note;
+            if (!hasKey[note]) heldNotes_.noteOff(note);
+        }
+    }
 
     /// @brief Tempo-synced step length in samples before rounding (no swing).
     double exactBaseStepSamples(double tempoBPM, double ctxSampleRate) const noexcept {
@@ -2235,6 +2277,8 @@ private:
     // =========================================================================
 
     size_t physicalKeysHeld_ = 0;
+    std::array<uint8_t, 128> keyDownCount_{};  ///< Per key: presses without a release (two channels may hold one pitch)
+    std::array<uint8_t, 128> keyHeldNote_{};   ///< Per key that is down: its note in heldNotes_ (input quantize snaps it)
     bool latchActive_ = false;
 
     // =========================================================================

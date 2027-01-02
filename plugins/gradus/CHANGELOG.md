@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No note-off for a note that never started** — Releasing the keys during a strum, or before a humanized note began, also ended notes that had not sounded yet, which could cut the same note played by hand on that channel. A loop of the host did the same, and with Source Sequencer so did stopping it.
 - **A loop or a stop of the host leaves no strummed ratchet hanging** — A chord note that sounded from one ratchet hit while it waited for the next one could miss its note-off when the host looped, or stopped with Source Sequencer.
 - **The lanes and the ring light the step that sounds** — The playhead was one step ahead for as long as a step sounded, so whoever corrected a wrong note at the lit cell changed the next one.
+- **Switching Latch to Off ends the latched chord** — The arp played the latched notes for ever; they ended only when you pressed and released each key again. Keys you still hold play on.
+- **Notes latched in Live no longer transpose the Sequencer** — After a switch of Source to Sequencer, the pattern played transposed, and at the velocity of the latched key, although no key was held.
+- **After Latch goes from Add to Hold, the next chord replaces the latched one** — It was added to everything Add had collected.
+- **A note held from two sources lasts until both let go** — With two keyboards, or a keyboard and a clip, on one pitch, the first release took the note out of the pattern, or stopped the arp, while the other key was still down.
 
 ## [1.12.2] - 2026-12-28
 
