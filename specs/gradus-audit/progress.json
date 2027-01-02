@@ -25,6 +25,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/slide_release_test.cpp:218: FAILED:\n  CHECK( ons[pitch] - offs[pitch] == 0 )\nwith expansion:\n  8 == 0\nwith message:\n  pitch 60: 8 NoteOns, 0 NoteOffs\n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/slide_release_test.cpp:250: FAILED:\n  REQUIRE( off < onset.size() )\nwith expansion:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "f3858b1d999917752d45701e7cda2d579fa14d91"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus slide step releases the previous note\"\nRandomness seeded to: 2865302040\n===============================================================================\nAll tests passed (1752 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -39,6 +45,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1130: FAILED:\n  CHECK( played.second == 100 )\nwith expansion:\n  1 == 100\nwith message:\n  ratchet hit 2, note 64\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1130: FAILED:\n  CHECK( played.second == 100 )\nwith expansion:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "1534241bafccc42e9fbac5478f649f87102e733e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Arp Chord Lane: ratchet sub-steps keep the velocity of every chord note\"\nRandomness seeded to: 870825335\n===============================================================================\nAll tests passed (51 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -53,6 +65,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1202: FAILED:\n  CHECK( on.note <= 72 )\nwith expansion:\n  'Z' <= 72\nwith message:\n  NoteOn 90 velocity 90 at 6000\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1202: FAILED:\n  CHECK( on.note <= 72 )\nwith expansion:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "5104cfe27c8e0fba9dd1bc445a400affdfab924c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: range mode Skip silences an out-of-range step\"\nRandomness seeded to: 1980103204\n===============================================================================\nAll tests passed (584 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -67,6 +85,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1264: FAILED:\n  CHECK( note % 12 == 4 )\nwith expansion:\n  3 == 4\nwith message:\n  note 27\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1264: FAILED:\n  CHECK( note % 12 == 4 )\nwith expansion:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "559e5c28fa2303d8ce9b297d8fe0ff547e57343b"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: Range Wrap folds by octaves and keeps the pitch class\"\nRandomness seeded to: 1008665508\n===============================================================================\nAll tests passed (28 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -81,6 +105,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1337: FAILED:\n  CHECK( cMinor.getScaleDegree(notes[i]) >= 0 )\nwith expansion:\n  -1 >= 0\nwith message:\n  Wrap 60-75, degree 10: 77 plays 61\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_scalechord_test.cpp:1339: FAILED:\n  CHECK( notes[i] % 12 == unmapped[i] % 12 )\nwith expansion:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "6f944997548a91d6f77d4c5514ee004d94233444"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: range Wrap and Clamp keep the scale\"\nRandomness seeded to: 2053771831\n===============================================================================\nAll tests passed (386 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -95,6 +125,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:1963: FAILED:\n  CHECK( played == expected )\nwith expansion:\n  { 0, 0, 2, 2, 4, 4, 6, 6, 0, 0, 2, 2, 4, 4, 6, 6, 0, 0, 2, 2, 4, 4, 6, 6 }\n  ==\n  { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 }\nwith message:\n  speed 1x, swing 1 %: 0 0 2 2 4 4 6 6 0 0 2 2 4 4 6 6 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:1963: FAILED:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "9762a11412e6ceacce5002f935529c7e558f6f44"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: lane swing never drops or repeats a cycle of lane steps\"\nRandomness seeded to: 1081823741\n===============================================================================\nAll tests passed (763 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -109,6 +145,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2016: FAILED:\n  CHECK( wrong == 0 )\nwith expansion:\n  63 == 0\nwith message:\n  lane length 3, notes that play another lane step than their own, of 64: 0 0 1\n  2 0 1 2 0 1 2 0 1 2 0 1 2 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2016: FAILED:\n  CHECK( wrong == 0 )",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "b23d73528d04adc94cf6ed4ecfaeedb7c06008bd"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a flat speed curve at full depth leaves the lane in step\"\nRandomness seeded to: 1127820528\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -123,6 +165,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2050: FAILED:\n  CHECK( withoutDownbeat == 0 )\nwith expansion:\n  197 == 0\nwith message:\n  cycles that do not begin with lane step 0; the first: arp step 37, from lane\n  step 7 to 3\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2056: FAILED:\n  CHECK( *shortest < kLength )",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "880d39f144a0d6b913867619d41fae7fc961b5a6"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: length jitter keeps the downbeat of every lane cycle\"\nRandomness seeded to: 1105004364\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -137,6 +185,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/transport_loop_wrap_test.cpp:166: FAILED:\n  CHECK( offGrid.empty() )\nwith expansion:\n  false\nwith message:\n  NoteOns off the 1/16 grid, pitch@sample (a loop is 96000 samples, a step\n  6000): 60@96256 60@288256 60@480256 60@672256 \n\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/transport_loop_wrap_test.cpp:170: FAILED:\n  CHECK( loops[i].size() == static_cast<size_t>(kStepsPerLoop) )",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "d021a6f92864a80f060f9277f5def381e24f0096"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: a loop wrap inside a block plays the downbeat once\"\nRandomness seeded to: 2897172041\n===============================================================================\nAll tests passed (306 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -151,6 +205,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:488: FAILED:\n  CHECK( oldNotesAfterRelease == 0 )\nwith expansion:\n  2 == 0\nwith message:\n  NoteOns, note@sample (a beat is 24000 samples): 60@0 60@6000 60@12000\n  60@18000 60@24000 60@30000 60@108000 60@114000 72@120000 72@126000 72@132000\n  72@138000 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_step_clock_test.cpp:492: FAILED:",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "d59cb864c79777b999c00e5280331572733f423e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a key pressed after an idle gap does not play the released key's ratchet sub-steps\"\nRandomness seeded to: 1586044608\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     },
     {
@@ -165,10 +225,39 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp:2216: FAILED:\n  CHECK( inSilentStep == 0 )\nwith expansion:\n  2 == 0\nwith message:\n  NoteOns at samples 0 1500 3000 4500 6000 (the silent step runs from 3000 to\n  6000)\n\n-------------------------------------------------------------------------------\nArpeggiatorCore: a silent step plays no ratchet hits left over from a shortened",
       "head": "3ea90f646fea79ee82e50d679a194c76a45cd6b2",
       "body": "8caa410808153494e01726833670f70a6460c43e"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a silent step plays no ratchet hits left over from a shortened step\"\nRandomness seeded to: 1511460027\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+      "dirty": false
      }
     }
    ],
-   "closed": null
+   "closed": {
+    "head": "ef211079836ccddcaf2c76148db9aab0cdafc246",
+    "done": [
+     "T1.1",
+     "T1.2",
+     "T1.4",
+     "T1.7",
+     "T1.9"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "plugin_tests": "green at 5abc7551 in gate.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "profundum_tests": "green at 5abc7551 in gate.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "seraphis_tests": "green at 5abc7551 in gate.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "shared_tests": "green at 5abc7551 in gate.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "vorago_tests": "green at 5abc7551 in gate.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "disrumpo_tests": "green at 5abc7551 in gate-a.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "innexus_tests": "green at 5abc7551 in gate-a.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "membrum_tests": "green at 5abc7551 in gate-b.log; later commits change only two Gradus tests, a pointer spelling in arpeggiator_core.cpp and tools/run-clang-tidy.sh, which this suite does not contain (affected-tests.js --base 5abc7551)",
+     "dsp_systems_tests": "run-gate.js finds no case the batch affects",
+     "krate_demo_fixture_tests": "not built on Linux (KRATE_PRESENTATION_API is off); runs on Windows and in CI",
+     "krate_demo_host_tests": "not built on Linux (KRATE_PRESENTATION_API is off); runs on Windows and in CI"
+    }
+   }
   }
  ]
 }
