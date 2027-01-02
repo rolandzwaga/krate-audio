@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <mutex>
+#include <span>
 
 namespace Gradus {
 
@@ -300,13 +301,13 @@ struct ArpeggiatorParams {
     // Protected by speedCurveMutex_ for thread-safe access during
     // save/load (audio thread) and IMessage handling (message thread).
     mutable std::mutex speedCurveMutex_;
-    std::array<SpeedCurveData, 8> speedCurves;
+    std::array<SpeedCurveData, kSpeedCurveLaneCount> speedCurves;
 
     // Baked curve tables + enabled flags. Written by IMessage notify() on the
     // message thread, consumed by applyParamsToEngine on the audio thread.
     // Uses ArpeggiatorCore's staging buffer pattern (atomic dirty flags).
     // Also updated directly by the processor from speedCurves[] on state load.
-    std::array<std::atomic<bool>, 8> speedCurveEnabledFlags{};
+    std::array<std::atomic<bool>, kSpeedCurveLaneCount> speedCurveEnabledFlags{};
 
     ArpeggiatorParams() {
         for (auto& step : velocityLaneSteps) {
@@ -1394,6 +1395,71 @@ inline void registerSequencerNoteLaneParams(
 }
 
 // =============================================================================
+// One speed curve in the state stream
+// =============================================================================
+
+/// How many speed curves the arp block holds. Those of the later lanes, MIDI Delay and Sequencer Note, end the state
+/// (saveLateSpeedCurves), because what was released keeps its place.
+inline constexpr size_t kArpBlockSpeedCurveCount = 8;
+
+inline void saveSpeedCurve(const SpeedCurveData& curve, Steinberg::IBStreamer& streamer)
+{
+    streamer.writeInt32(curve.enabled ? 1 : 0);
+    streamer.writeInt32(curve.presetIndex);
+    // Honour the same bound the reader clamps to. Writing the full
+    // (uncapped) size while the reader consumed only 64 points left the
+    // surplus points unread and shifted every following field in the
+    // stream -- the remaining lanes' curves, the whole MIDI Delay Lane
+    // block and the sequencer appendix. The curve editor inserts points
+    // without a cap, so >64 is reachable from normal use.
+    const size_t pointCount = std::min(curve.points.size(),
+        static_cast<size_t>(kMaxSpeedCurvePoints));
+    streamer.writeInt32(static_cast<Steinberg::int32>(pointCount));
+    for (size_t p = 0; p < pointCount; ++p) {
+        const auto& pt = curve.points[p];
+        streamer.writeFloat(pt.x);
+        streamer.writeFloat(pt.y);
+        streamer.writeFloat(pt.cpLeftX);
+        streamer.writeFloat(pt.cpLeftY);
+        streamer.writeFloat(pt.cpRightX);
+        streamer.writeFloat(pt.cpRightY);
+    }
+}
+
+enum class SpeedCurveRead : std::uint8_t {
+    Complete,
+    Absent,  ///< the stream ended before the curve, which is as it was
+    Cut      ///< the stream ended inside the curve
+};
+
+inline SpeedCurveRead loadSpeedCurve(SpeedCurveData& curve, Steinberg::IBStreamer& streamer)
+{
+    Steinberg::int32 enabledInt = 0;
+    if (!streamer.readInt32(enabledInt)) return SpeedCurveRead::Absent;
+    curve.enabled = (enabledInt != 0);
+
+    Steinberg::int32 presetIdx = 0;
+    if (!streamer.readInt32(presetIdx)) return SpeedCurveRead::Cut;
+    curve.presetIndex = presetIdx;
+
+    Steinberg::int32 numPoints = 0;
+    if (!streamer.readInt32(numPoints)) return SpeedCurveRead::Cut;
+    numPoints = std::clamp(numPoints, Steinberg::int32{0},
+                           Steinberg::int32{kMaxSpeedCurvePoints});
+
+    curve.points.clear();
+    curve.points.reserve(static_cast<size_t>(numPoints));
+    for (Steinberg::int32 p = 0; p < numPoints; ++p) {
+        SpeedCurvePoint pt;
+        for (float* const value : {&pt.x, &pt.y, &pt.cpLeftX, &pt.cpLeftY, &pt.cpRightX, &pt.cpRightY}) {
+            if (!streamer.readFloat(*value)) return SpeedCurveRead::Cut;
+        }
+        curve.points.push_back(pt);
+    }
+    return SpeedCurveRead::Complete;
+}
+
+// =============================================================================
 // formatArpParam: Human-readable value display (FR-003)
 // =============================================================================
 // Called from Controller::getParamStringByValue().
@@ -1584,29 +1650,8 @@ inline void saveArpParams(
     // Per-lane speed curve point data (free-form bezier curves)
     {
         std::scoped_lock lock(params.speedCurveMutex_);
-        for (int lane = 0; lane < 8; ++lane) {
-            const auto& curve = params.speedCurves[static_cast<size_t>(lane)];
-            streamer.writeInt32(curve.enabled ? 1 : 0);
-            streamer.writeInt32(curve.presetIndex);
-            // Honour the same bound the reader clamps to. Writing the full
-            // (uncapped) size while the reader consumed only 64 points left the
-            // surplus points unread and shifted every following field in the
-            // stream -- the remaining lanes' curves, the whole MIDI Delay Lane
-            // block and the sequencer appendix. The curve editor inserts points
-            // without a cap, so >64 is reachable from normal use.
-            const size_t pointCount = std::min(curve.points.size(),
-                static_cast<size_t>(kMaxSpeedCurvePoints));
-            streamer.writeInt32(static_cast<Steinberg::int32>(pointCount));
-            for (size_t p = 0; p < pointCount; ++p) {
-                const auto& pt = curve.points[p];
-                streamer.writeFloat(pt.x);
-                streamer.writeFloat(pt.y);
-                streamer.writeFloat(pt.cpLeftX);
-                streamer.writeFloat(pt.cpLeftY);
-                streamer.writeFloat(pt.cpRightX);
-                streamer.writeFloat(pt.cpRightY);
-            }
-        }
+        for (size_t lane = 0; lane < kArpBlockSpeedCurveCount; ++lane)
+            saveSpeedCurve(params.speedCurves[lane], streamer);
     }
 
     // --- MIDI Delay Lane ---
@@ -1945,33 +1990,10 @@ inline bool loadArpParams(
     // Per-lane speed curve point data
     {
         std::scoped_lock lock(params.speedCurveMutex_);
-        for (int lane = 0; lane < 8; ++lane) {
-            auto& curve = params.speedCurves[static_cast<size_t>(lane)];
-            Steinberg::int32 enabledInt = 0;
-            if (!streamer.readInt32(enabledInt)) return true;  // EOF = pre-curve preset
-            curve.enabled = (enabledInt != 0);
-
-            Steinberg::int32 presetIdx = 0;
-            if (!streamer.readInt32(presetIdx)) return false;
-            curve.presetIndex = presetIdx;
-
-            Steinberg::int32 numPoints = 0;
-            if (!streamer.readInt32(numPoints)) return false;
-            numPoints = std::clamp(numPoints, Steinberg::int32{0},
-                                   Steinberg::int32{kMaxSpeedCurvePoints});
-
-            curve.points.clear();
-            curve.points.reserve(static_cast<size_t>(numPoints));
-            for (Steinberg::int32 p = 0; p < numPoints; ++p) {
-                SpeedCurvePoint pt;
-                if (!streamer.readFloat(pt.x)) return false;
-                if (!streamer.readFloat(pt.y)) return false;
-                if (!streamer.readFloat(pt.cpLeftX)) return false;
-                if (!streamer.readFloat(pt.cpLeftY)) return false;
-                if (!streamer.readFloat(pt.cpRightX)) return false;
-                if (!streamer.readFloat(pt.cpRightY)) return false;
-                curve.points.push_back(pt);
-            }
+        for (size_t lane = 0; lane < kArpBlockSpeedCurveCount; ++lane) {
+            const SpeedCurveRead read = loadSpeedCurve(params.speedCurves[lane], streamer);
+            if (read == SpeedCurveRead::Absent) return true;  // pre-curve preset
+            if (read == SpeedCurveRead::Cut) return false;
         }
     }
 
@@ -2100,6 +2122,34 @@ inline bool loadSequencerNoteLaneParams(
     params.seqNoteLaneSpeedCurveDepth.store(std::clamp(floatVal, 0.0f, 1.0f),
         std::memory_order_relaxed);
 
+    return true;
+}
+
+// =============================================================================
+// saveLateSpeedCurves / loadLateSpeedCurves: the curves of the MIDI Delay and Sequencer Note lanes (GRA-044)
+// =============================================================================
+// They end the state, and only a state that has one holds them: one where both are off and flat is, byte for byte, the
+// released layout, as the factory presets are. An older Gradus ignores them.
+
+inline void saveLateSpeedCurves(const ArpeggiatorParams& params, Steinberg::IBStreamer& streamer)
+{
+    std::scoped_lock lock(params.speedCurveMutex_);
+    const auto curves = std::span(params.speedCurves).subspan<kArpBlockSpeedCurveCount>();
+    if (std::ranges::all_of(curves, [](const SpeedCurveData& curve) { return curve == SpeedCurveData{}; }))
+        return;
+    for (const SpeedCurveData& curve : curves)
+        saveSpeedCurve(curve, streamer);
+}
+
+/// @return false when the stream ends inside the curves. Without them both keep what @p params has.
+inline bool loadLateSpeedCurves(ArpeggiatorParams& params, Steinberg::IBStreamer& streamer)
+{
+    std::scoped_lock lock(params.speedCurveMutex_);
+    for (size_t lane = kArpBlockSpeedCurveCount; lane < params.speedCurves.size(); ++lane) {
+        const SpeedCurveRead read = loadSpeedCurve(params.speedCurves[lane], streamer);
+        if (read == SpeedCurveRead::Absent) return lane == kArpBlockSpeedCurveCount;
+        if (read == SpeedCurveRead::Cut) return false;
+    }
     return true;
 }
 

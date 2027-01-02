@@ -9,7 +9,7 @@
 // message to the real Processor (state-path audit T4). One encoder for both.
 //
 // Attributes:
-//   lane       int64, the engine lane (Vel, Gate, Pitch, Mod, Ratchet, Cond, Chord, Inv)
+//   lane       int64, the engine lane (Vel, Gate, Pitch, Mod, Ratchet, Cond, Chord, Inv, MIDI Delay, Sequencer Note)
 //   enabled    int64, 1 or 0
 //   depth      int64 holding the float bits of the lane's normalized depth
 //              (IAttributeList has no setFloat)
@@ -19,6 +19,7 @@
 //              the processor keeps it for getState
 // ==============================================================================
 
+#include "plugin_ids.h"
 #include "ui/speed_curve_data.h"
 
 #include "pluginterfaces/vst/ivstattributes.h"
@@ -32,6 +33,13 @@
 namespace Gradus {
 
 inline constexpr const char* kSpeedCurveTableMsgId = "SpeedCurveTable";
+
+/// The Speed Curve Depth parameter of each engine lane.
+inline constexpr std::array<Steinberg::Vst::ParamID, kSpeedCurveLaneCount> kSpeedCurveDepthIds = {
+    kArpVelocityLaneSpeedCurveDepthId, kArpGateLaneSpeedCurveDepthId,      kArpPitchLaneSpeedCurveDepthId,
+    kArpModifierLaneSpeedCurveDepthId, kArpRatchetLaneSpeedCurveDepthId,   kArpConditionLaneSpeedCurveDepthId,
+    kArpChordLaneSpeedCurveDepthId,    kArpInversionLaneSpeedCurveDepthId, kArpMidiDelayLaneSpeedCurveDepthId,
+    kArpSequencerNoteLaneSpeedCurveDepthId};
 
 /// Sets @p msg's ID and attributes for @p laneIndex's curve @p data at normalized @p depth.
 /// @return false when the message has no attribute list (nothing to send).

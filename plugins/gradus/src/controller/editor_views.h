@@ -12,7 +12,9 @@
 
 #include "ui/arp_lane.h"
 #include "ui/editor_windows.h"
+#include "ui/lane_constants.h"
 #include "ui/ring_data_bridge.h"
+#include "ui/speed_curve_data.h"
 #include "ui/view_slot.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
@@ -20,6 +22,7 @@
 #include "vstgui/lib/cviewcontainer.h"
 
 #include <array>
+#include <cstddef>
 
 namespace VSTGUI {
 class COptionMenu;
@@ -33,14 +36,22 @@ class PinFlagStrip;
 class RingDisplay;
 class SpeedCurveEditor;
 
-/// The Speed Curve bar and the per-lane curve editors, which lie over the lane editor. Children of the frame.
+/// The Speed Curve bar and the curve editors. Those of the strip's lanes lie over the lane editor and are children of the
+/// frame, as the bar is. The last one, of the Sequencer Note lane, is on the piano-roll page with its own switch and
+/// menu, which exist while Source is Sequencer.
 struct SpeedCurveViews {
-    std::array<Krate::Plugins::ViewSlot<SpeedCurveEditor>, 8> editors;
-    std::array<Krate::Plugins::ViewSlot<VSTGUI::CView>, 8> depthKnobs;
+    static constexpr std::size_t kSequencerNoteLane = kLaneCount;  ///< behind the lanes of the strip
+
+    std::array<Krate::Plugins::ViewSlot<SpeedCurveEditor>, kSpeedCurveLaneCount> editors;
+    std::array<Krate::Plugins::ViewSlot<VSTGUI::CView>, kLaneCount> depthKnobs;
     Krate::Plugins::ViewSlot<VSTGUI::CViewContainer> container; ///< with a background; holds the knobs and the three below
     Krate::Plugins::ViewSlot<VSTGUI::CControl> toggle;
     Krate::Plugins::ViewSlot<VSTGUI::CView> depthLabel;
     Krate::Plugins::ViewSlot<VSTGUI::COptionMenu> presetMenu;
+
+    Krate::Plugins::ViewSlot<VSTGUI::CControl> sequencerToggle;
+    Krate::Plugins::ViewSlot<VSTGUI::COptionMenu> sequencerPresetMenu;
+    Krate::Plugins::ViewSlot<VSTGUI::CView> sequencerScroll; ///< the piano roll; makes room for the curve
 
     int selectedLane = 0;
 };

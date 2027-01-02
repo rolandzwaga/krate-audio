@@ -200,6 +200,8 @@ Click the power icon toggle in the pin-row area (between the per-lane controls a
 - **Depth** (knob, 0-100%) — How much the curve affects the speed. At 0% the curve has no effect; at 100% the full curve range is applied.
 - **Preset** (dropdown) — Choose from 7 shape presets: Flat, Sine, Triangle, Saw Up, Saw Down, Square, Exponential.
 
+Every lane has a speed curve, the MIDI Delay lane and the Sequencer Note lane included. The curve of the Sequencer Note lane is on the piano-roll page (Source = Sequencer): the power icon and the shape menu are next to the **Curve** knob, its depth, which starts at 0. While the curve is on, it lies between the header and the notes.
+
 ### Curve Editor
 
 When the speed curve is enabled, a semi-transparent overlay appears on the lane editor showing the curve shape. The curve represents speed offset over one loop cycle:

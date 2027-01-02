@@ -10,6 +10,7 @@
 #include "../plugin_ids.h"
 #include "../parameters/arpeggiator_params.h"
 #include "../parameters/dropdown_mappings.h"
+#include "../parameters/speed_curve_message.h"
 #include "../ui/ring_display.h"
 #include "../ui/detail_strip.h"
 #include "../ui/pin_flag_strip.h"
@@ -21,6 +22,7 @@
 #include "ui/toggle_button.h"
 #include "ui/arc_knob.h"
 #include "vstgui/lib/controls/coptionmenu.h"
+#include "vstgui/lib/cscrollview.h"
 #include "vstgui/lib/cviewcontainer.h"
 #include "vstgui/lib/cfont.h"
 #include "ui/arp_modifier_lane.h"
@@ -37,6 +39,45 @@
 #include <random>
 
 namespace Gradus {
+
+namespace {
+
+/// The power switch and the shape menu of a speed curve. Bound to no parameter: the caller listens to them.
+Krate::Plugins::ToggleButton* makeCurveToggle(const VSTGUI::CRect& rect)
+{
+    auto* toggle = new Krate::Plugins::ToggleButton(rect, nullptr, -1);
+    toggle->setOnColor(VSTGUI::CColor(208, 132, 92, 255));
+    toggle->setOffColor(VSTGUI::CColor(80, 80, 96, 255));
+    toggle->setIconStyle(Krate::Plugins::IconStyle::kPower);
+    toggle->setValueNormalized(0.0);
+    toggle->setTooltipText("Enable speed curve for this lane");
+    return toggle;
+}
+
+VSTGUI::COptionMenu* makeCurvePresetMenu(const VSTGUI::CRect& rect)
+{
+    auto* presetMenu = new VSTGUI::COptionMenu(rect, nullptr, -1);
+    presetMenu->setFont(VSTGUI::kNormalFontSmaller);
+    presetMenu->setFontColor(VSTGUI::CColor(208, 208, 216, 255));
+    presetMenu->setBackColor(VSTGUI::CColor(42, 42, 62, 255));
+    presetMenu->setFrameColor(VSTGUI::CColor(80, 80, 96, 255));
+    for (int p = 0; p < kSpeedCurvePresetCount; ++p) {
+        presetMenu->addEntry(
+            speedCurvePresetName(static_cast<SpeedCurvePreset>(p)));
+    }
+    presetMenu->setVisible(false);
+    return presetMenu;
+}
+
+/// Gives the curve of `ringLane` the shape that `menu` shows.
+void applyChosenPreset(const SpeedCurveViews& views, size_t ringLane, const VSTGUI::COptionMenu* menu)
+{
+    auto* editor = views.editors[ringLane].get();
+    if (menu && editor)
+        editor->applyPreset(static_cast<SpeedCurvePreset>(menu->getCurrentIndex()));
+}
+
+} // namespace
 
 // ==============================================================================
 // verifyView — Capture view pointers only
@@ -65,6 +106,12 @@ VSTGUI::CView* Controller::verifyView(
             }
         }
     }
+
+    // The piano roll makes room for the speed curve of its lane, which the uidesc has behind it.
+    if (dynamic_cast<VSTGUI::CScrollView*>(view) != nullptr)
+        views.speedCurves.sequencerScroll = view;
+    if (view != nullptr && view == views.speedCurves.editors[SpeedCurveViews::kSequencerNoteLane].get())
+        refreshSpeedCurveBar(views.speedCurves);
 
     // Capture contextual labels by custom-view-name (no control-tag available)
     if (const auto* nameAttr = attributes.getAttributeValue("custom-view-name")) {
@@ -852,13 +899,13 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
             stripSize.right,
             stripSize.bottom - kBarAreaBottomInset);
 
-        for (int i = 0; i < 8; ++i) {
+        for (size_t i = 0; i < SpeedCurveViews::kSequencerNoteLane; ++i) {
             auto* editor = new SpeedCurveEditor(overlayRect);
             editor->setVisible(false);
             // Committed callback: sends IMessage on mouse-up / preset change
             editor->setCurveCommittedCallback(
-                [this, i](const SpeedCurveData& data) { commitSpeedCurve(static_cast<size_t>(i), data); });
-            curves.editors[static_cast<size_t>(i)] = editor;
+                [this, i](const SpeedCurveData& data) { commitSpeedCurve(i, data); });
+            curves.editors[i] = editor;
             // Add to the DetailStrip's parent (the frame) so it overlays
             if (auto* frame = window.frame())
                 frame->addView(editor);
@@ -866,7 +913,7 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
 
         // The curves of the last load, with the edits since
         if (hasSpeedCurveData_) {
-            for (size_t i = 0; i < curves.editors.size(); ++i)
+            for (size_t i = 0; i < SpeedCurveViews::kSequencerNoteLane; ++i)
                 curves.editors[i]->setCurveData(speedCurveData_[i]);
         }
 
@@ -890,12 +937,7 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
 
             // Toggle button
             VSTGUI::CRect toggleRect(2, 0, 16, 14);
-            auto* toggle = new Krate::Plugins::ToggleButton(toggleRect, nullptr, -1);
-            toggle->setOnColor(VSTGUI::CColor(208, 132, 92, 255));
-            toggle->setOffColor(VSTGUI::CColor(80, 80, 96, 255));
-            toggle->setIconStyle(Krate::Plugins::IconStyle::kPower);
-            toggle->setValueNormalized(0.0);
-            toggle->setTooltipText("Enable speed curve for this lane");
+            auto* toggle = makeCurveToggle(toggleRect);
             curves.toggle = toggle;
             container->addView(toggle);
 
@@ -923,8 +965,8 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
             curves.depthLabel = depthLabel;
             container->addView(depthLabel);
 
-            // 8 depth knobs (ArcKnob) stacked at same position, toggled per lane
-            static constexpr VSTGUI::CColor kLaneColors[8] = {
+            // One depth knob (ArcKnob) per lane, stacked at same position, toggled per lane
+            static constexpr std::array<VSTGUI::CColor, kLaneCount> kLaneColors = {{
                 {208, 132, 92, 255},  // velocity
                 {200, 164, 100, 255}, // gate
                 {108, 168, 160, 255}, // pitch
@@ -933,80 +975,49 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
                 {152, 128, 176, 255}, // ratchet
                 {168, 140, 200, 255}, // chord
                 {136, 168, 200, 255}, // inversion
-            };
-            // Param IDs in lane-param order (Vel, Gate, Pitch, Mod, Ratchet, Cond, Chord, Inv)
-            // but UI lane order is (Vel, Gate, Pitch, Mod, Cond, Ratchet, Chord, Inv)
-            static constexpr uint32_t kDepthParamIds[8] = {
-                kArpVelocityLaneSpeedCurveDepthId,
-                kArpGateLaneSpeedCurveDepthId,
-                kArpPitchLaneSpeedCurveDepthId,
-                kArpModifierLaneSpeedCurveDepthId,
-                kArpConditionLaneSpeedCurveDepthId,
-                kArpRatchetLaneSpeedCurveDepthId,
-                kArpChordLaneSpeedCurveDepthId,
-                kArpInversionLaneSpeedCurveDepthId,
-            };
+                {212, 168, 86, 255},  // MIDI delay
+            }};
             VSTGUI::CRect knobRect(112, -2, 130, 16);
-            for (int i = 0; i < 8; ++i) {
+            for (size_t i = 0; i < kLaneColors.size(); ++i) {
+                const auto depthId = kSpeedCurveDepthIds[kSpeedCurveRingToEngineLane[i]];
                 // Primary listener: VST3Editor for host parameter wiring. It binds a control
                 // that is no view of the uidesc only when its tag changes, hence setTag.
                 auto* knob = new Krate::Plugins::ArcKnob(knobRect, window.editor(), -1);
-                knob->setTag(static_cast<int32_t>(kDepthParamIds[i]));
+                knob->setTag(static_cast<int32_t>(depthId));
                 knob->setArcColor(kLaneColors[i]);
                 knob->setGuideColor(VSTGUI::CColor(64, 64, 80, 255));
                 knob->setMin(0.0f);
                 knob->setMax(1.0f);
                 knob->setDefaultValue(0.5f);
-                knob->setValueNormalized(static_cast<float>(
-                    getParamNormalized(kDepthParamIds[i])));
+                knob->setValueNormalized(static_cast<float>(getParamNormalized(depthId)));
                 knob->setTooltipText("How much the speed curve affects step timing");
                 knob->setVisible(false);
                 // Sends the updated depth via IMessage alongside the current curve table,
                 // so the processor always has both values. Only for the user's edits: the
                 // knob also reports the values that the host gives it.
-                window.listen(knob, [this, lane = static_cast<size_t>(i)](
-                                        EditorWindows::Window& from, const VSTGUI::CControl& control) {
+                window.listen(knob, [this, lane = i](EditorWindows::Window& from, const VSTGUI::CControl& control) {
                     if (!control.isEditing()) return;
                     if (const auto* editor = from->speedCurves.editors[lane].get())
                         sendSpeedCurveTable(kSpeedCurveRingToEngineLane[lane], editor->curveData());
                 });
-                curves.depthKnobs[static_cast<size_t>(i)] = knob;
+                curves.depthKnobs[i] = knob;
                 container->addView(knob);
             }
 
             // Preset dropdown
             VSTGUI::CRect presetRect(134, 0, 204, 14);
-            auto* presetMenu = new VSTGUI::COptionMenu(presetRect, nullptr, -1);
-            presetMenu->setFont(VSTGUI::kNormalFontSmaller);
-            presetMenu->setFontColor(VSTGUI::CColor(208, 208, 216, 255));
-            presetMenu->setBackColor(VSTGUI::CColor(42, 42, 62, 255));
-            presetMenu->setFrameColor(VSTGUI::CColor(80, 80, 96, 255));
-            for (int p = 0; p < kSpeedCurvePresetCount; ++p) {
-                presetMenu->addEntry(
-                    speedCurvePresetName(static_cast<SpeedCurvePreset>(p)));
-            }
-            presetMenu->setVisible(false);
+            auto* presetMenu = makeCurvePresetMenu(presetRect);
             curves.presetMenu = presetMenu;
             container->addView(presetMenu);
 
             // The switch and the preset menu act on the lane that their window shows
             window.listen(toggle, [this](EditorWindows::Window& from, const VSTGUI::CControl& control) {
-                const int lane = from->speedCurves.selectedLane;
-                if (lane < 0 || lane >= 8) return;
-                const auto laneIdx = static_cast<size_t>(lane);
-                const auto* editor = from->speedCurves.editors[laneIdx].get();
-                if (!editor) return;
-                auto data = editor->curveData();
-                data.enabled = control.getValueNormalized() > 0.5f;
-                commitSpeedCurve(laneIdx, data);
+                switchSpeedCurve(from->speedCurves, static_cast<size_t>(from->speedCurves.selectedLane),
+                                 control.getValueNormalized() > 0.5f);
             });
             window.listen(presetMenu, [](EditorWindows::Window& from, VSTGUI::CControl&) {
-                const int lane = from->speedCurves.selectedLane;
-                if (!from->speedCurves.presetMenu || lane < 0 || lane >= 8) return;
-                if (auto* editor = from->speedCurves.editors[static_cast<size_t>(lane)].get()) {
-                    editor->applyPreset(static_cast<SpeedCurvePreset>(
-                        from->speedCurves.presetMenu->getCurrentIndex()));
-                }
+                applyChosenPreset(from->speedCurves, static_cast<size_t>(from->speedCurves.selectedLane),
+                                  from->speedCurves.presetMenu.get());
             });
         }
     }
@@ -1097,6 +1108,44 @@ void Controller::constructArpLanes(EditorWindows::Window& window)
 
         renderer->invalid();
     }
+}
+
+// ==============================================================================
+// createSequencerCurveView — the speed curve of the Sequencer Note lane
+// ==============================================================================
+// Three views of the page that editor.uidesc shows while Source is Sequencer. They come and go with it, so each one
+// takes its present state here or, once the last one is there, from refreshSpeedCurveBar (verifyView).
+
+VSTGUI::CView* Controller::createSequencerCurveView(const std::string& name, const VSTGUI::CRect& rect,
+                                                    EditorWindows::Window& window)
+{
+    constexpr size_t kLane = SpeedCurveViews::kSequencerNoteLane;
+    SpeedCurveViews& curves = window->speedCurves;  // not for a callback: it goes when this window closes
+
+    if (name == "SequencerCurveSwitch") {
+        auto* toggle = makeCurveToggle(rect);
+        curves.sequencerToggle = toggle;
+        window.listen(toggle, [this](EditorWindows::Window& from, const VSTGUI::CControl& control) {
+            switchSpeedCurve(from->speedCurves, kLane, control.getValueNormalized() > 0.5f);
+        });
+        return toggle;
+    }
+    if (name == "SequencerCurveShape") {
+        auto* menu = makeCurvePresetMenu(rect);
+        curves.sequencerPresetMenu = menu;
+        window.listen(menu, [](EditorWindows::Window& from, VSTGUI::CControl&) {
+            applyChosenPreset(from->speedCurves, kLane, from->speedCurves.sequencerPresetMenu.get());
+        });
+        return menu;
+    }
+    if (name == "SequencerCurveEditor") {
+        auto* editor = new SpeedCurveEditor(rect);
+        editor->setCurveData(speedCurveData_[kLane]);
+        editor->setCurveCommittedCallback([this](const SpeedCurveData& data) { commitSpeedCurve(kLane, data); });
+        curves.editors[kLane] = editor;
+        return editor;
+    }
+    return nullptr;
 }
 
 // ==============================================================================
