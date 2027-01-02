@@ -7,14 +7,14 @@
 // concentric ring display. Hits are filled, rests are hollow.
 // ==============================================================================
 
+#include <krate/dsp/core/euclidean_pattern.h>
+
 #include "vstgui/lib/cdrawcontext.h"
 #include "vstgui/lib/ccolor.h"
 
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <vector>
 
 namespace Gradus {
 
@@ -25,17 +25,11 @@ public:
     void setSteps(int steps) { steps_ = steps; }
     void setRotation(int rotation) { rotation_ = rotation; }
 
-    /// The hits the ring draws: bit i is set when step i is a hit.
+    /// The hits the ring draws: bit i is set when step i is a hit. The engine's own generator and limits
+    /// (ArpeggiatorCore::regenerateEuclideanPattern), so the ring shows the rhythm that plays (GRA-012).
     [[nodiscard]] static std::uint32_t patternFor(int hits, int steps, int rotation)
     {
-        const auto pattern = generateEuclidean(hits, steps);
-        std::uint32_t mask = 0;
-        for (int i = 0; i < steps; ++i) {
-            const int source = (rotation > 0 && rotation < steps) ? (i + rotation) % steps : i;
-            const auto index = static_cast<std::size_t>(source);
-            if (index < pattern.size() && pattern[index]) mask |= std::uint32_t{1} << i;
-        }
-        return mask;
+        return Krate::DSP::EuclideanPattern::generate(hits, steps, rotation);
     }
 
     /// Draw the Euclidean dot ring centered at (cx, cy) with given radius.
@@ -44,17 +38,7 @@ public:
     {
         if (!enabled_ || steps_ <= 0) return;
 
-        // Generate Euclidean pattern using Bjorklund algorithm
-        auto pattern = generateEuclidean(hits_, steps_);
-
-        // Apply rotation
-        if (rotation_ > 0 && rotation_ < steps_) {
-            std::vector<bool> rotated(steps_);
-            for (int i = 0; i < steps_; ++i) {
-                rotated[i] = pattern[(i + rotation_) % steps_];
-            }
-            pattern = std::move(rotated);
-        }
+        const std::uint32_t pattern = patternFor(hits_, steps_, rotation_);
 
         const float dotRadius = 4.0f;
         const float angleStep = 6.28318530718f / static_cast<float>(steps_);
@@ -69,7 +53,7 @@ public:
                 dx - dotRadius, dy - dotRadius,
                 dx + dotRadius, dy + dotRadius);
 
-            if (pattern[i]) {
+            if (Krate::DSP::EuclideanPattern::isHit(pattern, i, steps_)) {
                 // Hit: filled dot
                 context->setFillColor(hitColor_);
                 context->drawEllipse(dotRect, VSTGUI::kDrawFilled);
@@ -94,7 +78,7 @@ public:
             bool haveFirst = false;
 
             for (int i = 0; i < steps_; ++i) {
-                if (!pattern[i]) continue;
+                if (!Krate::DSP::EuclideanPattern::isHit(pattern, i, steps_)) continue;
 
                 float angle = startAngle + static_cast<float>(i) * angleStep;
                 float dx = cx + radius * std::cos(angle);
@@ -127,50 +111,6 @@ public:
     }
 
 private:
-    /// Bjorklund algorithm for Euclidean rhythm generation.
-    [[nodiscard]] static std::vector<bool> generateEuclidean(int hits, int steps)
-    {
-        if (steps <= 0) return {};
-        if (hits <= 0) return std::vector<bool>(steps, false);
-        if (hits >= steps) return std::vector<bool>(steps, true);
-
-        // Bjorklund algorithm
-        std::vector<std::vector<bool>> groups;
-        groups.reserve(steps);
-        for (int i = 0; i < steps; ++i) {
-            groups.push_back({i < hits});
-        }
-
-        int remainder = steps - hits;
-        int divisor = hits;
-
-        while (remainder > 1) {
-            int count = std::min(divisor, remainder);
-            for (int i = 0; i < count; ++i) {
-                auto& back = groups[divisor + i];
-                groups[i].insert(groups[i].end(), back.begin(), back.end());
-            }
-            groups.erase(groups.begin() + divisor + count, groups.end());
-            groups.erase(groups.begin() + divisor,
-                         groups.begin() + divisor + count);
-            // Recalculate
-            int newSize = static_cast<int>(groups.size());
-            remainder = newSize - count;
-            if (remainder <= 0) break;
-            divisor = count;
-            remainder = newSize - divisor;
-        }
-
-        // Flatten
-        std::vector<bool> result;
-        result.reserve(steps);
-        for (const auto& g : groups) {
-            result.insert(result.end(), g.begin(), g.end());
-        }
-
-        return result;
-    }
-
     bool enabled_ = false;
     int hits_ = 0;
     int steps_ = 16;
