@@ -1913,8 +1913,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Long lane: 20 shards (the account's concurrent-job limit), ~66 min each at CI's measured ~190 s per
-        # dsp_systems_tests [long] case; keep in step with --count below.
+        # Long lane: 20 shards (the account's concurrent-job limit), each running as many cases at a time as the
+        # runner has cores; keep in step with --count below.
         shard: ${{ fromJSON(inputs.long-tests && '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]' || '[0,1,2,3,4,5,6,7]') }}
     steps:
       # The source tree is needed at run time: the editor-lifecycle tests read resources/editor.uidesc
@@ -1949,7 +1949,8 @@ jobs:
           path: build
       - name: Restore execute bits
         run: chmod +x build/bin/${{ env.BUILD_TYPE }}/*_tests
-      # One executable at a time inside the shard (see tools/ci-test-shard.js); the parallelism is the matrix.
+      # Per-push: one executable at a time inside the shard, the parallelism is the matrix. Long lane: one process per
+      # case, side by side (see tools/ci-test-shard.js).
       - name: Run shard
         shell: bash
         timeout-minutes: ${{ inputs.long-tests && 180 || 60 }}
