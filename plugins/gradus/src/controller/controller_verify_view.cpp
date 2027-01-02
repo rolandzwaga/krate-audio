@@ -146,6 +146,9 @@ VSTGUI::CView* Controller::verifyView(
         } else if (name == "RangeHiLabel") {
             views.rangeHighLabel = view;
             view->setVisible(false);
+        } else if (name == "AccentVelocityLabel") {
+            views.accentVelocityLabel = view;
+            view->setVisible(false);
         }
     }
 
@@ -222,6 +225,11 @@ VSTGUI::CView* Controller::verifyView(
         }
         if (tag == kArpRangeModeId) {
             views.rangeModeMenu = view;
+            view->setVisible(false);
+        }
+        // Accent velocity — only visible when Modifier (3) selected
+        if (tag == kArpAccentVelocityId) {
+            views.accentVelocityKnob = view;
             view->setVisible(false);
         }
         // (Speed curve depth knobs are created programmatically in constructArpLanes)
@@ -1197,6 +1205,10 @@ void Controller::showLaneControls(EditorWindows::Window& window, int laneIndex)
     show(views.rangeHighLabel, showPitchContext);
     show(views.rangeModeMenu, showPitchContext);
     if (views.pinFlagStrip) views.pinFlagStrip->setVisible(showPitchContext);
+    // UI lane 3 = Modifier
+    const bool showAccent = (laneIndex == 3);
+    show(views.accentVelocityKnob, showAccent);
+    show(views.accentVelocityLabel, showAccent);
     // The speed curve editor and bar of the lane
     views.speedCurves.selectedLane = laneIndex;
     refreshSpeedCurveBar(views.speedCurves);

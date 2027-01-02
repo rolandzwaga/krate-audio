@@ -63,6 +63,9 @@
         <control-tag name="ArpHumanize" tag="3292"/>
         <control-tag name="ArpRatchetSwing" tag="3293"/>
 
+        <!-- Modifier lane -->
+        <control-tag name="ArpAccentVelocity" tag="3180"/>
+
         <!-- Scale -->
         <control-tag name="ArpScaleType" tag="3300"/>
         <control-tag name="ArpRootNote" tag="3301"/>
@@ -570,6 +573,16 @@
               font="~ NormalFontSmaller" font-color="text-menu"
               back-color="bg-dropdown" frame-color="frame-dropdown"
               tooltip="Velocity curve type"/>
+
+        <!-- Accent velocity (contextual — Modifier lane only) -->
+        <view class="CTextLabel" custom-view-name="AccentVelocityLabel"
+              origin="844, 141" size="40, 14"
+              font="~ NormalFontSmaller" font-color="text-secondary"
+              text-alignment="right" transparent="true" title="Accent"/>
+        <view class="ArcKnob" origin="888, 136" size="28, 28"
+              control-tag="ArpAccentVelocity" default-value="0.236"
+              arc-color="arp.modifier.accent" guide-color="knob-guide"
+              tooltip="Accent velocity: how much harder the Accent steps play (0-127)"/>
 
         <!-- ============================================================ -->
         <!-- Speed Curve controls: all created programmatically in      -->

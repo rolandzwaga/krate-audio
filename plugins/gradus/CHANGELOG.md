@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A knob for the accent velocity** — The Modifier lane has an Accent knob beside Swing and Jitter: how much harder its Accent steps play. Until now only automation could change that.
+
 ### Fixed
 
 - **A Slide step ends the note it slides from** — The note before a Slide step never got its note-off, so it hung in the instrument behind Gradus and in the audition until the host stopped all notes. It now ends right after the new note starts (with strum, after the last note of the new chord), so a mono synth still glides, or right before it when the same pitch is played again. This also holds for chords, ratchets, strum and humanize.

@@ -172,6 +172,7 @@ Additional contextual controls appear for specific lanes:
 
 - **Velocity lane** — Curve type (Linear/Exponential/Logarithmic/S-Curve) + Curve amount (0-100%)
 - **Pitch lane** — Transpose (-24 to +24), Pin Note (MIDI 0-127), Range Low/High, Range Mode (Wrap/Clamp/Skip), and the Pin Grid editor
+- **Modifier lane** — Accent (0-127): how much velocity an Accent step adds
 - **Ratchet lane** — Decay (0-100%) for velocity falloff across subdivisions, Shuffle for sub-step timing
 - **Chord/Inversion lanes** — Strum time (0-100ms) and Strum direction (Up/Down/Random/Alternate)
 

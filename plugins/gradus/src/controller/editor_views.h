@@ -105,6 +105,9 @@ struct EditorViews {
     Slot rangeHighLabel;
     Slot rangeModeMenu;
     Krate::Plugins::ViewSlot<PinFlagStrip> pinFlagStrip;
+    // Modifier: accent velocity
+    Slot accentVelocityKnob;
+    Slot accentVelocityLabel;
 
     Krate::Plugins::ViewSlot<MarkovMatrixEditor> markovEditor; ///< visible with Mode Markov and Source Live only
 
