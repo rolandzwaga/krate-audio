@@ -396,9 +396,21 @@ public:
     /// @brief Update oscillator frequencies without retriggering envelopes (FR-030).
     /// Sets the frequency immediately without initiating a portamento ramp.
     /// For legato transitions with glide, use glideToFrequency() instead.
+    ///
+    /// While a glide runs, this moves its target: the source and the pitch it
+    /// stands at move by the same interval, so the pitch wheel acts on a slide
+    /// as it does on a held note (RUI-041). The engine calls this before every
+    /// piece; the target it already has changes nothing.
     void setFrequency(float hz) noexcept {
         if (detail::isNaN(hz) || detail::isInf(hz)) return;
         float freq = (hz < 0.0f) ? 0.0f : hz;
+        if (portamentoProgress_ < 1.0f && portamentoTimeMs_ > 0.0f
+            && portamentoTargetFreq_ > 0.0f && freq > 0.0f && freq != portamentoTargetFreq_) {
+            const float ratio = freq / portamentoTargetFreq_;
+            portamentoSourceFreq_ *= ratio;
+            heldGlideFreq_ *= ratio;
+            portamentoTargetFreq_ = freq;
+        }
         noteFrequency_ = freq;
         updateOscFrequencies();
     }

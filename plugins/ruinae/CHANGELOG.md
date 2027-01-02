@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The AUv3 version sends the arpeggiator's MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, also with MIDI Out on.
 - **Lowering or modulating the arpeggiator's octave range takes effect on the next note** — The arpeggiator stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 - **A note starts with its own voice modulation** — With a voice route such as Velocity to Distortion Drive, the first 1.5 ms of a note used the value of the last note that voice played, so a soft note after a hard one began with a crack up to 38 dB too loud. With Smooth up on a voice route, a new note also glided from that old value for the whole smoothing time. A note that retriggers a sounding voice still glides.
+- **The pitch wheel works during an arpeggiator Slide in Poly mode** — It did nothing while the note slid, and the whole bend came as one jump when the slide ended.
 
 ## [1.3.2] - 2026-12-28
 
