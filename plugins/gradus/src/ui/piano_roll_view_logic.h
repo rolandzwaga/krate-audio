@@ -211,6 +211,13 @@ public:
     [[nodiscard]] int   dragPitch() const noexcept { return dragPitch_; }
     [[nodiscard]] int   dragStartStep() const noexcept { return dragStartStep_; }
 
+    /// The edit that paints the column where the drag started. It is due together with the first edit of
+    /// onMouseMovedDragging(), so ask before that call; afterwards, and outside a drag, it is not valid.
+    [[nodiscard]] PendingEdit pendingStartEdit() const noexcept {
+        if (state_ != State::kDragging || lastPaintedStep_ != -1 || dragStartStep_ < 0) return PendingEdit{};
+        return PendingEdit{ .valid = true, .step = dragStartStep_, .pitch = dragPitch_, .isRest = false };
+    }
+
     // Reset to IDLE (used by removed()/dtor in defensive paths).
     void reset() noexcept {
         state_ = State::kIdle;
@@ -247,9 +254,10 @@ public:
 
     // ---- LEFT mouse moved while dragging ----
     // Per FR-031: paint locked pitch into the column under the cursor,
-    // skipping the drag-start step (which is reserved for single-click
-    // resolution on mouseUp) and any already-painted step. Drag NEVER toggles
-    // to rest. Returns a valid edit if a new column should be painted.
+    // skipping the drag-start step (a click resolves it on mouseUp, a drag
+    // paints it through pendingStartEdit()) and any already-painted step. Drag
+    // NEVER toggles to rest. Returns a valid edit if a new column should be
+    // painted.
     [[nodiscard]] PendingEdit onMouseMovedDragging(int stepUnderCursor) noexcept {
         if (state_ != State::kDragging) return PendingEdit{};
         if (stepUnderCursor < 0) return PendingEdit{};

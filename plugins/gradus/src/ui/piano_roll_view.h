@@ -143,8 +143,11 @@ public:
         // Drag clamps out-of-bounds x to nearest in-range column.
         const int step = PianoRollLogic::stepFromXClamped(
             static_cast<float>(local.x), w, activeLength);
+        const auto startEdit = stateMachine_.pendingStartEdit();
         auto edit = stateMachine_.onMouseMovedDragging(step);
         if (edit.valid) {
+            // The first column the drag reaches: the one it started in is painted too.
+            if (startEdit.valid) applyEdit(startEdit);
             applyEdit(edit);
             invalid();
         }
