@@ -50,14 +50,14 @@ using namespace Steinberg::Vst;
 // Helper to initialize a Controller for testing
 // =============================================================================
 
-static Ruinae::Controller* makeControllerRaw() {
+Ruinae::Controller* makeControllerRaw() {
     auto* ctrl = new Ruinae::Controller();
     ctrl->initialize(nullptr);
     return ctrl;
 }
 
 // Helper to convert String128 to std::string for comparison
-static std::string to_string(const Steinberg::Vst::String128& str128) {
+std::string to_string(const Steinberg::Vst::String128& str128) {
     std::string result;
     for (int i = 0; i < 128 && str128[i] != 0; ++i) {
         result += static_cast<char>(str128[i]);
@@ -715,9 +715,9 @@ TEST_CASE("Every registered default denormalises to the processor default",
         setup.sampleRate = 44100.0;
         setup.maxSamplesPerBlock = 512;
         processor->setupProcessing(setup);
-        processor->setActive(true);
+        processor->setActive(static_cast<Steinberg::TBool>(true));
         REQUIRE(processor->getState(stream) == Steinberg::kResultTrue);
-        processor->setActive(false);
+        processor->setActive(static_cast<Steinberg::TBool>(false));
         processor->terminate();
     }
 

@@ -31,14 +31,14 @@ using namespace Krate::DSP;
 // =============================================================================
 // Helpers
 // =============================================================================
-static void fillStereo(float* left, float* right, size_t n, float value) {
+void fillStereo(float* left, float* right, size_t n, float value) {
     for (size_t i = 0; i < n; ++i) {
         left[i] = value;
         right[i] = value;
     }
 }
 
-static float rmsLevel(const float* buf, size_t n) {
+float rmsLevel(const float* buf, size_t n) {
     double sum = 0.0;
     for (size_t i = 0; i < n; ++i) {
         sum += static_cast<double>(buf[i]) * static_cast<double>(buf[i]);
@@ -46,7 +46,7 @@ static float rmsLevel(const float* buf, size_t n) {
     return static_cast<float>(std::sqrt(sum / static_cast<double>(n)));
 }
 
-static bool hasNaNOrInf(const float* buf, size_t n) {
+bool hasNaNOrInf(const float* buf, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         if (std::isnan(buf[i]) || std::isinf(buf[i])) return true;
     }

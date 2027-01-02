@@ -1067,8 +1067,8 @@ private:
         bool firstSampleSpent = false;  // the clean-point scan spent this segment's first sample
         size_t done = 0;
         while (done < numSamples) {
-            float* l = left + done;
-            float* r = right + done;
+            float* segL = left + done;
+            float* segR = right + done;
             const size_t n = numSamples - done;
 
             const bool delayTransition = preWarming_ || crossfading_;
@@ -1136,7 +1136,7 @@ private:
                 } else {
                     // Still clearing, or more kept input than one segment: keep
                     // this segment as well, and once clean work two segments' worth off.
-                    keepActiveDelayInput(l, r, seg);
+                    keepActiveDelayInput(segL, segR, seg);
                     if (activeClean) catchUpActiveDelay(2 * seg, segCtx);
                     activeRuns = false;
                 }
@@ -1146,19 +1146,19 @@ private:
                 // Skip delay processing entirely
             } else if (preWarming_) {
                 // Save dry input before any delay processing for external mix.
-                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
-                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+                std::memcpy(delayDryL_.data(), segL, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), segR, seg * sizeof(float));
                 // Pre-warm phase: feed audio to incoming delay so its buffer
                 // fills before the crossfade begins (eliminates delay-line-fill
                 // artifact). Active delay produces output normally; incoming
                 // delay processes the same input but its output is discarded.
 
                 // Save input for the incoming delay (reuse crossfade buffers)
-                std::memcpy(crossfadeOutL_.data(), l, seg * sizeof(float));
-                std::memcpy(crossfadeOutR_.data(), r, seg * sizeof(float));
+                std::memcpy(crossfadeOutL_.data(), segL, seg * sizeof(float));
+                std::memcpy(crossfadeOutR_.data(), segR, seg * sizeof(float));
 
                 // Active delay produces output normally
-                processDelayTypeOrSilence(activeDelayType_, activeRuns, l, r, seg, segCtx);
+                processDelayTypeOrSilence(activeDelayType_, activeRuns, segL, segR, seg, segCtx);
 
                 // Incoming delay processes same input (output discarded, fills buffer).
                 // The pre-warm lasts the delay time, so nothing the incoming delay was
@@ -1181,23 +1181,23 @@ private:
                 }
             } else if (crossfading_) {
                 // Save dry input before any delay processing for external mix.
-                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
-                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+                std::memcpy(delayDryL_.data(), segL, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), segR, seg * sizeof(float));
 
                 // Process OUTGOING delay into crossfade buffers
-                std::memcpy(crossfadeOutL_.data(), l, seg * sizeof(float));
-                std::memcpy(crossfadeOutR_.data(), r, seg * sizeof(float));
+                std::memcpy(crossfadeOutL_.data(), segL, seg * sizeof(float));
+                std::memcpy(crossfadeOutR_.data(), segR, seg * sizeof(float));
                 processDelayTypeOrSilence(activeDelayType_, activeRuns, crossfadeOutL_.data(),
                                           crossfadeOutR_.data(), seg, segCtx);
 
                 // Process INCOMING delay into left/right in-place
-                processDelayTypeOrSilence(incomingDelayType_, incomingClean, l, r, seg, segCtx);
+                processDelayTypeOrSilence(incomingDelayType_, incomingClean, segL, segR, seg, segCtx);
 
                 // Linear crossfade blend (per-sample)
                 for (size_t i = 0; i < seg; ++i) {
                     float alpha = crossfadeAlpha_;
-                    l[i] = crossfadeOutL_[i] * (1.0f - alpha) + l[i] * alpha;
-                    r[i] = crossfadeOutR_[i] * (1.0f - alpha) + r[i] * alpha;
+                    segL[i] = crossfadeOutL_[i] * (1.0f - alpha) + segL[i] * alpha;
+                    segR[i] = crossfadeOutR_[i] * (1.0f - alpha) + segR[i] * alpha;
 
                     crossfadeAlpha_ += crossfadeIncrement_;
 
@@ -1210,14 +1210,14 @@ private:
                 }
             } else {
                 // Save dry input before any delay processing for external mix.
-                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
-                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+                std::memcpy(delayDryL_.data(), segL, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), segR, seg * sizeof(float));
 
                 // Normal processing: active delay only
-                processDelayTypeOrSilence(activeDelayType_, activeRuns, l, r, seg, segCtx);
+                processDelayTypeOrSilence(activeDelayType_, activeRuns, segL, segR, seg, segCtx);
             }
 
-            // External dry/wet mix for the delay slot. l/r currently hold
+            // External dry/wet mix for the delay slot. segL/segR currently hold
             // the 100%-wet delay output; delayDryL_/R_
             // hold the dry input captured before delay processing. Smoothed
             // per-sample to avoid zipper noise on mix changes.
@@ -1229,8 +1229,8 @@ private:
                     const float fade = tickSlotFade(delayFadeState_, delayFadeAlpha_);
                     const float wetGain = userDelayMixSmoother_.process() * fade;
                     const float dryGain = 1.0f - wetGain;
-                    l[i] = dryGain * delayDryL_[i] + wetGain * l[i];
-                    r[i] = dryGain * delayDryR_[i] + wetGain * r[i];
+                    segL[i] = dryGain * delayDryL_[i] + wetGain * segL[i];
+                    segR[i] = dryGain * delayDryR_[i] + wetGain * segR[i];
                 }
 
                 // Clear the lines only once the fade-out has finished, so the next
@@ -1497,17 +1497,17 @@ private:
     void processModulationSlot(float* left, float* right, size_t numSamples) noexcept {
         size_t done = 0;
         while (done < numSamples) {
-            float* l = left + done;
-            float* r = right + done;
+            float* segL = left + done;
+            float* segR = right + done;
             const size_t n = numSamples - done;
             if (modPreWarming_) {
                 // Feed the incoming effect (output discarded) while the active one
                 // is heard alone; the crossfade starts once its lines are filled.
                 const size_t seg = std::min(n, modPreWarmRemaining_);
-                std::memcpy(tempL_.data(), l, seg * sizeof(float));
-                std::memcpy(tempR_.data(), r, seg * sizeof(float));
+                std::memcpy(tempL_.data(), segL, seg * sizeof(float));
+                std::memcpy(tempR_.data(), segR, seg * sizeof(float));
                 processModEffect(incomingModType_, tempL_.data(), tempR_.data(), seg);
-                processModEffect(activeModType_, l, r, seg);
+                processModEffect(activeModType_, segL, segR, seg);
 
                 modPreWarmRemaining_ -= seg;
                 if (modPreWarmRemaining_ == 0) {
@@ -1531,19 +1531,19 @@ private:
 
                 // Process both outgoing and incoming effects, blend with alpha
                 // Save the input for the outgoing effect
-                std::memcpy(tempL_.data(), l, seg * sizeof(float));
-                std::memcpy(tempR_.data(), r, seg * sizeof(float));
+                std::memcpy(tempL_.data(), segL, seg * sizeof(float));
+                std::memcpy(tempR_.data(), segR, seg * sizeof(float));
 
                 // Process outgoing effect on temp buffers
                 processModEffect(activeModType_, tempL_.data(), tempR_.data(), seg);
                 // Process incoming effect on original buffers
-                processModEffect(incomingModType_, l, r, seg);
+                processModEffect(incomingModType_, segL, segR, seg);
 
                 // Blend: outgoing * (1 - alpha) + incoming * alpha
                 for (size_t i = 0; i < seg; ++i) {
                     float alpha = modCrossfadeAlpha_;
-                    l[i] = tempL_[i] * (1.0f - alpha) + l[i] * alpha;
-                    r[i] = tempR_[i] * (1.0f - alpha) + r[i] * alpha;
+                    segL[i] = tempL_[i] * (1.0f - alpha) + segL[i] * alpha;
+                    segR[i] = tempR_[i] * (1.0f - alpha) + segR[i] * alpha;
                     modCrossfadeAlpha_ += modCrossfadeIncrement_;
                 }
                 if (modCrossfadeAlpha_ >= 1.0f) {
@@ -1555,7 +1555,7 @@ private:
                 done += seg;
             } else {
                 // No crossfade: process only the active effect
-                processModEffect(activeModType_, l, r, n);
+                processModEffect(activeModType_, segL, segR, n);
                 done = numSamples;
             }
         }

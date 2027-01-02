@@ -57,7 +57,7 @@ namespace { namespace KRATE_UNITY_ID {
 // Helper: create and initialize a Processor
 // =============================================================================
 
-static std::unique_ptr<Ruinae::Processor> makeProcessor() {
+std::unique_ptr<Ruinae::Processor> makeProcessor() {
     auto p = std::make_unique<Ruinae::Processor>();
     p->initialize(nullptr);
 
@@ -794,6 +794,7 @@ std::vector<double> controllerParamsAfterLoad(std::vector<uint8_t> blob,
     in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     REQUIRE(ctrl->setComponentState(&in) == Steinberg::kResultTrue);
     std::vector<double> values;
+    values.reserve(ids.size());
     for (const auto id : ids) values.push_back(ctrl->getParamNormalized(id));
     ctrl->terminate();
     ctrl->release();
@@ -950,6 +951,7 @@ TEST_CASE("State v8 loads voice-route and mod-slot amounts at their old depth",
         REQUIRE(ctrl->initialize(nullptr) == Steinberg::kResultTrue);
         Steinberg::MemoryStream in;
         Steinberg::int32 written = 0;
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
         in.write(const_cast<uint8_t*>(blob.data()), static_cast<Steinberg::int32>(blob.size()), &written);
         in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
         REQUIRE(ctrl->setComponentState(&in) == Steinberg::kResultTrue);
@@ -1023,6 +1025,7 @@ TEST_CASE("State v8 loads the voice LFO as 1 Hz sine", "[state][migration]") {
         for (const auto* blob : blobs) {
             Steinberg::MemoryStream in;
             Steinberg::int32 written = 0;
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
             in.write(const_cast<uint8_t*>(blob->data()), static_cast<Steinberg::int32>(blob->size()),
                      &written);
             in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
@@ -1083,6 +1086,7 @@ TEST_CASE("State v8 loads amp velocity amount 0", "[state][migration]") {
         for (const auto* blob : blobs) {
             Steinberg::MemoryStream in;
             Steinberg::int32 written = 0;
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
             in.write(const_cast<uint8_t*>(blob->data()), static_cast<Steinberg::int32>(blob->size()),
                      &written);
             in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
@@ -1291,8 +1295,8 @@ TEST_CASE("A v8 Hall state renders the tail it had before R-220", "[state][migra
     // feeding this burst's dry render through the unmodified FDNReverb, 48 kHz
     // (the chain is linear and time-invariant after the reverb: T6.9).
     struct Case {
-        float size;
-        float damping;
+        float size = 0.0f;
+        float damping = 0.0f;
         TailDecay before;
     };
     const Case cases[] = {
@@ -1490,12 +1494,10 @@ const ParamTable& paramTable() {
 bool isSweepExcluded(ParamId id) {
     using namespace Ruinae;
     if (id == kArpDiceTriggerId) return true;
-    for (const ParamId amount : {kModMatrixSlot0AmountId, kModMatrixSlot1AmountId, kModMatrixSlot2AmountId,
-                                 kModMatrixSlot3AmountId, kModMatrixSlot4AmountId, kModMatrixSlot5AmountId,
-                                 kModMatrixSlot6AmountId, kModMatrixSlot7AmountId}) {
-        if (id == amount) return true;
-    }
-    return false;
+    constexpr std::array<ParamId, 8> kAmounts = {
+        kModMatrixSlot0AmountId, kModMatrixSlot1AmountId, kModMatrixSlot2AmountId, kModMatrixSlot3AmountId,
+        kModMatrixSlot4AmountId, kModMatrixSlot5AmountId, kModMatrixSlot6AmountId, kModMatrixSlot7AmountId};
+    return std::ranges::find(kAmounts, id) != kAmounts.end();
 }
 
 /// Every writable parameter at a deterministic, non-default value in [0.02, 0.98].
@@ -1599,7 +1601,7 @@ struct StateLayout {
 
 StateLayout stateLayout() {
     using namespace Ruinae;
-    StateLayout l;
+    StateLayout layout;
     size_t at = 4;
     at += packSize<GlobalParams>([](auto& p, auto& s) { saveGlobalParams(p, s); });
     at += packSize<OscAParams>([](auto& p, auto& s) { saveOscAParams(p, s); });
@@ -1618,16 +1620,16 @@ StateLayout stateLayout() {
     at += packSize<GlobalFilterParams>([](auto& p, auto& s) { saveGlobalFilterParams(p, s); });
     at += packSize<RuinaeDelayParams>([](auto& p, auto& s) { saveDelayParams(p, s); });
     at += packSize<RuinaeReverbParams>([](auto& p, auto& s) { saveReverbParams(p, s); });
-    l.reverbType = at;
+    layout.reverbType = at;
     at += 4;
     at += packSize<MonoModeParams>([](auto& p, auto& s) { saveMonoModeParams(p, s); });
-    l.routes = at;
+    layout.routes = at;
 
     const size_t flanger = packSize<RuinaeFlangerParams>([](auto& p, auto& s) { saveFlangerParams(p, s); });
     const size_t chorus = packSize<RuinaeChorusParams>([](auto& p, auto& s) { saveChorusParams(p, s); });
     const size_t arp = packSize<ArpeggiatorParams>([](auto& p, auto& s) { saveArpParams(p, s); });
     const std::vector<size_t> tail = {
-        16 * 14,  // 16 voice routes: int8, int8, float, int8, float, int8, int8, int8
+        size_t{16} * 14,  // 16 voice routes: int8, int8, float, int8, float, int8, int8, int8
         2,        // delay, reverb enable flags
         packSize<RuinaePhaserParams>([](auto& p, auto& s) { savePhaserParams(p, s); }),
         1,        // modulation type
@@ -1649,23 +1651,22 @@ StateLayout stateLayout() {
         8,        // voice LFO rate + shape
         4,        // Velocity > Amp
     };
-    size_t pos = l.routes;
+    size_t pos = layout.routes;
     for (size_t i = 0; i < tail.size(); ++i) {
-        l.tailBoundaries.push_back(pos);
-        if (i == 4) l.flangerStart = pos;
-        if (i == 5) l.chorusStart = pos;
-        if (i == 6) l.chorusEnd = pos;
-        if (i == tail.size() - 3) l.arpStart = pos;
+        layout.tailBoundaries.push_back(pos);
+        if (i == 4) layout.flangerStart = pos;
+        if (i == 5) layout.chorusStart = pos;
+        if (i == 6) layout.chorusEnd = pos;
+        if (i == tail.size() - 3) layout.arpStart = pos;
         pos += tail[i];
-        if (i == tail.size() - 3) l.arpEnd = pos;
+        if (i == tail.size() - 3) layout.arpEnd = pos;
     }
-    l.tailBoundaries.push_back(pos);
-    return l;
+    layout.tailBoundaries.push_back(pos);
+    return layout;
 }
 
 std::vector<uint8_t> slice(const std::vector<uint8_t>& b, size_t from, size_t to) {
-    return std::vector<uint8_t>(b.begin() + static_cast<std::ptrdiff_t>(from),
-                                b.begin() + static_cast<std::ptrdiff_t>(to));
+    return {b.begin() + static_cast<std::ptrdiff_t>(from), b.begin() + static_cast<std::ptrdiff_t>(to)};
 }
 
 void append(std::vector<uint8_t>& dst, const std::vector<uint8_t>& src) {
@@ -1673,21 +1674,21 @@ void append(std::vector<uint8_t>& dst, const std::vector<uint8_t>& src) {
 }
 
 /// A genuine stream of `version` (4..7) cut from the current stream `cur`.
-std::vector<uint8_t> oldLayoutBlob(const std::vector<uint8_t>& cur, const StateLayout& l, int version) {
-    constexpr size_t kLaneSpeedBytes = 8 * 4;  // v8: eight per-lane speed floats close the arp pack
-    const size_t end = l.arpEnd - kLaneSpeedBytes;  // v9 appended the voice LFO and Velocity > Amp
+std::vector<uint8_t> oldLayoutBlob(const std::vector<uint8_t>& cur, const StateLayout& layout, int version) {
+    constexpr size_t kLaneSpeedBytes = size_t{8} * 4;  // v8: eight per-lane speed floats close the arp pack
+    const size_t end = layout.arpEnd - kLaneSpeedBytes;  // v9 appended the voice LFO and Velocity > Amp
     std::vector<uint8_t> blob(4);
     const Steinberg::int32 v = version;
     std::memcpy(blob.data(), &v, sizeof(v));
     if (version < 5) {
-        append(blob, slice(cur, 4, l.reverbType));
-        append(blob, slice(cur, l.reverbType + 4, l.flangerStart));
+        append(blob, slice(cur, 4, layout.reverbType));
+        append(blob, slice(cur, layout.reverbType + 4, layout.flangerStart));
     } else {
-        append(blob, slice(cur, 4, l.flangerStart));
+        append(blob, slice(cur, 4, layout.flangerStart));
     }
-    if (version >= 6) append(blob, slice(cur, l.flangerStart, l.chorusStart));
-    if (version >= 7) append(blob, slice(cur, l.chorusStart, l.chorusEnd));
-    append(blob, slice(cur, l.chorusEnd, end));
+    if (version >= 6) append(blob, slice(cur, layout.flangerStart, layout.chorusStart));
+    if (version >= 7) append(blob, slice(cur, layout.chorusStart, layout.chorusEnd));
+    append(blob, slice(cur, layout.chorusEnd, end));
     return blob;
 }
 
@@ -1697,6 +1698,7 @@ ValueMap controllerValuesAfterLoad(const std::vector<uint8_t>& blob) {
     REQUIRE(ctrl->initialize(nullptr) == Steinberg::kResultTrue);
     Steinberg::MemoryStream in;
     Steinberg::int32 written = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
     in.write(const_cast<uint8_t*>(blob.data()), static_cast<Steinberg::int32>(blob.size()), &written);
     in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     REQUIRE(ctrl->setComponentState(&in) == Steinberg::kResultTrue);
@@ -1804,6 +1806,7 @@ TEST_CASE("setState of the committed garbage fixture returns within one block", 
     REQUIRE(proc->setActive(true) == Steinberg::kResultTrue);
     Steinberg::MemoryStream in;
     Steinberg::int32 written = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
     in.write(const_cast<uint8_t*>(junk.data()), static_cast<Steinberg::int32>(junk.size()), &written);
     in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     proc->setState(&in);  // the verdict on a garbage stream is not this case's subject
@@ -1868,6 +1871,7 @@ LocatedFields locateFields() {
             size_t lo = SIZE_MAX;
             size_t hi = 0;
             std::vector<uint8_t> last;
+            // NOLINTNEXTLINE(modernize-use-std-numbers): a test value, not 1 / pi
             for (const auto& [x, y] : {std::pair{0.3183, 0.7071}, std::pair{0.1234, 0.8765},
                                        std::pair{0.4142, 0.9173}}) {
                 const auto a = settle(id, x);
@@ -2002,6 +2006,7 @@ TEST_CASE("StateLoad_PartialOverNonDefault_DoesNotInheritPreviousPreset", "[stat
             auto proc = nonDefault != 0 ? makeNonDefaultProcessor() : makeProcessor();
             Steinberg::MemoryStream in;
             Steinberg::int32 written = 0;
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
             in.write(const_cast<uint8_t*>(cut.data()), static_cast<Steinberg::int32>(cut.size()), &written);
             in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
             accepts[nonDefault] = proc->setState(&in) == Steinberg::kResultTrue;
@@ -2026,6 +2031,7 @@ TEST_CASE("StateLoad_PartialOverNonDefault_DoesNotInheritPreviousPreset", "[stat
         for (const auto* blob : blobs) {
             Steinberg::MemoryStream in;
             Steinberg::int32 written = 0;
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
             in.write(const_cast<uint8_t*>(blob->data()), static_cast<Steinberg::int32>(blob->size()), &written);
             in.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
             REQUIRE(ctrl->setComponentState(&in) == Steinberg::kResultTrue);
@@ -2084,6 +2090,7 @@ int64_t nonFiniteAfterLoading(const std::vector<char>& bytes) {
     Steinberg::MemoryStream ms;
     Steinberg::int32 w = 0;
     if (!bytes.empty())
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the SDK's streams take a non-const buffer they only read
         ms.write(const_cast<char*>(bytes.data()), static_cast<Steinberg::int32>(bytes.size()), &w);
     ms.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
     r.proc->setState(&ms);  // the verdict on a damaged stream is not this case's subject

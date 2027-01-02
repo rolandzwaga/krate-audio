@@ -47,7 +47,7 @@ using Catch::Approx;
 // Test Helpers
 // =============================================================================
 
-static float findPeak(const float* buffer, size_t numSamples) {
+float findPeak(const float* buffer, size_t numSamples) {
     float peak = 0.0f;
     for (size_t i = 0; i < numSamples; ++i) {
         float absVal = std::abs(buffer[i]);
@@ -56,7 +56,7 @@ static float findPeak(const float* buffer, size_t numSamples) {
     return peak;
 }
 
-static float computeRMS(const float* buffer, size_t numSamples) {
+float computeRMS(const float* buffer, size_t numSamples) {
     if (numSamples == 0) return 0.0f;
     double sumSq = 0.0;
     for (size_t i = 0; i < numSamples; ++i) {
@@ -65,21 +65,21 @@ static float computeRMS(const float* buffer, size_t numSamples) {
     return static_cast<float>(std::sqrt(sumSq / static_cast<double>(numSamples)));
 }
 
-static bool isAllZeros(const float* buffer, size_t numSamples) {
+bool isAllZeros(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (buffer[i] != 0.0f) return false;
     }
     return true;
 }
 
-static bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
+bool hasNonZeroSamples(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (buffer[i] != 0.0f) return true;
     }
     return false;
 }
 
-static bool allSamplesFinite(const float* buffer, size_t numSamples) {
+bool allSamplesFinite(const float* buffer, size_t numSamples) {
     for (size_t i = 0; i < numSamples; ++i) {
         if (!detail::isFinite(buffer[i])) return false;
     }
@@ -112,7 +112,8 @@ float makeInf() { return nonFiniteFromBits(0x7F800000u); }
 constexpr int kGuardBlocks = 20;  // ~232 ms at 44.1 kHz
 
 void renderGuardBlocks(RuinaeEngine& engine, int blocks, std::vector<float>& out) {
-    std::vector<float> left(512), right(512);
+    std::vector<float> left(512);
+    std::vector<float> right(512);
     for (int b = 0; b < blocks; ++b) {
         engine.processBlock(left.data(), right.data(), 512);
         out.insert(out.end(), left.begin(), left.end());
@@ -425,7 +426,8 @@ TEST_CASE("RuinaeEngine prepare lifecycle", "[ruinae-engine][lifecycle]") {
 
     SECTION("processBlock produces silence when not prepared") {
         auto engine = std::make_unique<RuinaeEngine>();
-        std::vector<float> left(512, 1.0f), right(512, 1.0f);
+        std::vector<float> left(512, 1.0f);
+        std::vector<float> right(512, 1.0f);
         engine->processBlock(left.data(), right.data(), 512);
         REQUIRE(isAllZeros(left.data(), 512));
         REQUIRE(isAllZeros(right.data(), 512));
@@ -434,7 +436,8 @@ TEST_CASE("RuinaeEngine prepare lifecycle", "[ruinae-engine][lifecycle]") {
     SECTION("processBlock with numSamples=0 is no-op") {
         auto engine = std::make_unique<RuinaeEngine>();
         engine->prepare(44100.0, 512);
-        float left = 1.0f, right = 1.0f;
+        float left = 1.0f;
+        float right = 1.0f;
         engine->processBlock(&left, &right, 0);
         // Should not crash, values untouched (0-size fill does nothing)
     }
@@ -459,7 +462,8 @@ TEST_CASE("RuinaeEngine reset lifecycle", "[ruinae-engine][lifecycle]") {
         engine.noteOn(60, 100);
 
         // Process one block to get audio
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         // Reset and process again
@@ -510,7 +514,8 @@ TEST_CASE("RuinaeEngine poly mode noteOff dispatch", "[ruinae-engine][poly][US1]
         engine.noteOff(60);
         // Voice enters release, still technically active until envelope fades
         // Process enough blocks for release to complete
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         for (int i = 0; i < 20; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
         }
@@ -544,7 +549,8 @@ TEST_CASE("RuinaeEngine polyphony configuration", "[ruinae-engine][poly][US1]") 
         engine.setPolyphony(1);
         engine.noteOn(60, 100);
 
-        std::vector<float> left1(512), right1(512);
+        std::vector<float> left1(512);
+        std::vector<float> right1(512);
         engine.processBlock(left1.data(), right1.data(), 512);
         float rms1 = computeRMS(left1.data(), 512);
 
@@ -552,7 +558,8 @@ TEST_CASE("RuinaeEngine polyphony configuration", "[ruinae-engine][poly][US1]") 
         engine.setPolyphony(4);
         engine.noteOn(60, 100);
 
-        std::vector<float> left4(512), right4(512);
+        std::vector<float> left4(512);
+        std::vector<float> right4(512);
         engine.processBlock(left4.data(), right4.data(), 512);
         float rms4 = computeRMS(left4.data(), 512);
 
@@ -573,8 +580,10 @@ TEST_CASE("RuinaeEngine voice summing", "[ruinae-engine][poly][US1]") {
         engine.noteOn(60, 100);
 
         // Process several blocks to account for effects chain latency
-        std::vector<float> left(512), right(512);
-        bool hasAudioL = false, hasAudioR = false;
+        std::vector<float> left(512);
+        std::vector<float> right(512);
+        bool hasAudioL = false;
+        bool hasAudioR = false;
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
             if (hasNonZeroSamples(left.data(), 512)) hasAudioL = true;
@@ -597,7 +606,8 @@ TEST_CASE("RuinaeEngine deferred voiceFinished", "[ruinae-engine][poly][US1]") {
         engine.noteOn(60, 100);
         engine.noteOff(60);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         // Process blocks until voice finishes
         for (int i = 0; i < 50; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
@@ -649,7 +659,8 @@ TEST_CASE("RuinaeEngine equal-power pan law", "[ruinae-engine][stereo][US2]") {
         engine.setStereoSpread(0.0f); // All voices center
         engine.noteOn(60, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         float rmsL = computeRMS(left.data(), 512);
@@ -672,7 +683,8 @@ TEST_CASE("RuinaeEngine stereo spread", "[ruinae-engine][stereo][US2]") {
         engine.noteOn(60, 100);
         engine.noteOn(72, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         // Both voices center => L and R should be close to equal
@@ -691,8 +703,10 @@ TEST_CASE("RuinaeEngine stereo spread", "[ruinae-engine][stereo][US2]") {
         engine.noteOn(72, 100);
 
         // Process several blocks to account for effects chain latency
-        std::vector<float> left(512), right(512);
-        float totalRmsL = 0.0f, totalRmsR = 0.0f;
+        std::vector<float> left(512);
+        std::vector<float> right(512);
+        float totalRmsL = 0.0f;
+        float totalRmsR = 0.0f;
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
             totalRmsL += computeRMS(left.data(), 512);
@@ -724,7 +738,8 @@ TEST_CASE("RuinaeEngine stereo width", "[ruinae-engine][stereo][US2]") {
         engine.noteOn(60, 100);
         engine.noteOn(72, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         // With width=0, mid/side processing collapses to mono: L == R
@@ -777,7 +792,8 @@ TEST_CASE("RuinaeEngine mono mode noteOff dispatch", "[ruinae-engine][mono][US3]
         engine.noteOff(60);
 
         // Process blocks for release to complete
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         for (int i = 0; i < 20; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
         }
@@ -803,7 +819,8 @@ TEST_CASE("RuinaeEngine mono portamento", "[ruinae-engine][mono][US3]") {
         engine.noteOn(60, 100);
 
         // Process several blocks to establish audio through effects chain latency
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
         }
@@ -1039,7 +1056,8 @@ TEST_CASE("RuinaeEngine global modulation processing", "[ruinae-engine][modulati
                                  RuinaeModDest::GlobalFilterCutoff, 0.5f);
 
         engine.noteOn(60, 100);
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
         // Should not crash - modulation is applied internally
     }
@@ -1114,7 +1132,8 @@ TEST_CASE("RuinaeEngine effects chain processing", "[ruinae-engine][effects][US5
         engine.setDelayTime(200.0f);
 
         engine.noteOn(60, 100);
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
         // Should not crash
     }
@@ -1178,7 +1197,8 @@ TEST_CASE("RuinaeEngine master gain", "[ruinae-engine][master][US6]") {
         engine.setMasterGain(0.0f);
         engine.noteOn(60, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
         REQUIRE(isAllZeros(left.data(), 512));
         REQUIRE(isAllZeros(right.data(), 512));
@@ -1197,7 +1217,8 @@ TEST_CASE("RuinaeEngine soft limiter", "[ruinae-engine][master][US6]") {
             engine.noteOn(60 + i * 2, 127);
         }
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         // With soft limiter, all samples should be in [-1, +1]
@@ -1211,7 +1232,8 @@ TEST_CASE("RuinaeEngine soft limiter", "[ruinae-engine][master][US6]") {
         engine.setSoftLimitEnabled(false);
         engine.noteOn(60, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
         // Just verify it does not crash
     }
@@ -1224,7 +1246,8 @@ TEST_CASE("RuinaeEngine NaN/Inf flush", "[ruinae-engine][master][US6]") {
     SECTION("output is always finite (FR-031)") {
         engine.noteOn(60, 100);
 
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
 
         REQUIRE(allSamplesFinite(left.data(), 512));
@@ -1434,7 +1457,8 @@ TEST_CASE("RuinaeEngine global filter", "[ruinae-engine][filter]") {
     SECTION("global filter disabled by default (FR-015)") {
         // With filter disabled, processBlock should pass signal through
         engine.noteOn(60, 100);
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         bool hasAudio = false;
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
@@ -1450,7 +1474,8 @@ TEST_CASE("RuinaeEngine global filter", "[ruinae-engine][filter]") {
         engine.setGlobalFilterType(SVFMode::Lowpass);
 
         engine.noteOn(60, 100);
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         bool hasAudio = false;
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(left.data(), right.data(), 512);
@@ -1520,7 +1545,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
         engine.noteOn(60, 100);
 
         // Process without modulation — low cutoff produces dark sound
-        std::vector<float> leftDark(512), rightDark(512);
+        std::vector<float> leftDark(512);
+        std::vector<float> rightDark(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftDark.data(), rightDark.data(), 512);
         }
@@ -1538,7 +1564,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
 
         engine.noteOn(60, 100);
 
-        std::vector<float> leftBright(512), rightBright(512);
+        std::vector<float> leftBright(512);
+        std::vector<float> rightBright(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftBright.data(), rightBright.data(), 512);
         }
@@ -1576,7 +1603,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
         // because step 0 lasts 11025 samples and we only process 5120 total)
         constexpr int kBlocks = 10;
         constexpr size_t kBlockSize = 512;
-        std::vector<float> left(kBlockSize), right(kBlockSize);
+        std::vector<float> left(kBlockSize);
+        std::vector<float> right(kBlockSize);
         double totalEnergySlow = 0.0;
         for (int i = 0; i < kBlocks; ++i) {
             engine.processBlock(left.data(), right.data(), kBlockSize);
@@ -1622,7 +1650,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
         engine.setMixPosition(0.0f);
         engine.noteOn(60, 100);
 
-        std::vector<float> leftA(512), rightA(512);
+        std::vector<float> leftA(512);
+        std::vector<float> rightA(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftA.data(), rightA.data(), 512);
         }
@@ -1637,7 +1666,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
 
         engine.noteOn(60, 100);
 
-        std::vector<float> leftMorph(512), rightMorph(512);
+        std::vector<float> leftMorph(512);
+        std::vector<float> rightMorph(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftMorph.data(), rightMorph.data(), 512);
         }
@@ -1658,7 +1688,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
         engine.setMixTilt(0.0f); // Neutral tilt
         engine.noteOn(60, 100);
 
-        std::vector<float> leftFlat(512), rightFlat(512);
+        std::vector<float> leftFlat(512);
+        std::vector<float> rightFlat(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftFlat.data(), rightFlat.data(), 512);
         }
@@ -1675,7 +1706,8 @@ TEST_CASE("RuinaeEngine AllVoice modulation forwarding", "[ruinae-engine][modula
 
         engine.noteOn(60, 100);
 
-        std::vector<float> leftTilt(512), rightTilt(512);
+        std::vector<float> leftTilt(512);
+        std::vector<float> rightTilt(512);
         for (int i = 0; i < 10; ++i) {
             engine.processBlock(leftTilt.data(), rightTilt.data(), 512);
         }
@@ -1703,7 +1735,9 @@ std::vector<float> renderSpectralMorphTail(std::optional<float> shiftNormalized)
     if (shiftNormalized) engine->setMixShift(*shiftNormalized);
     engine->noteOn(60, 100);
 
-    std::vector<float> left(512), right(512), tail;
+    std::vector<float> left(512);
+    std::vector<float> right(512);
+    std::vector<float> tail;
     for (int b = 0; b < 24; ++b) {
         engine->processBlock(left.data(), right.data(), 512);
         if (b >= 16) tail.insert(tail.end(), left.begin(), left.end());
@@ -1771,7 +1805,9 @@ std::vector<float> renderVoiceTiltRouteTail(bool routed) {
     }
     engine->noteOn(60, 100);
 
-    std::vector<float> left(512), right(512), tail;
+    std::vector<float> left(512);
+    std::vector<float> right(512);
+    std::vector<float> tail;
     for (int b = 0; b < 24; ++b) {
         engine->processBlock(left.data(), right.data(), 512);
         if (b >= 16) tail.insert(tail.end(), left.begin(), left.end());
@@ -1823,7 +1859,8 @@ TEST_CASE("RuinaeEngine parameter safety", "[ruinae-engine][safety]") {
 
     SECTION("output is always finite after processBlock") {
         engine.noteOn(60, 127);
-        std::vector<float> left(512), right(512);
+        std::vector<float> left(512);
+        std::vector<float> right(512);
         engine.processBlock(left.data(), right.data(), 512);
         REQUIRE(allSamplesFinite(left.data(), 512));
         REQUIRE(allSamplesFinite(right.data(), 512));
@@ -2007,7 +2044,8 @@ TEST_CASE("RuinaeEngine Rungler setters forward to ModulationEngine",
 
         // Process several blocks and collect output energy
         constexpr size_t kBlockSize = 512;
-        std::vector<float> left(kBlockSize), right(kBlockSize);
+        std::vector<float> left(kBlockSize);
+        std::vector<float> right(kBlockSize);
         bool hasAudio = false;
         for (int i = 0; i < 20; ++i) {
             engine.processBlock(left.data(), right.data(), kBlockSize);
@@ -2247,7 +2285,8 @@ TEST_CASE("RuinaeEngine: legato chord glides N voices", "[ruinae-engine][legato]
     auto engine = std::make_unique<RuinaeEngine>();
     engine->prepare(44100.0, 512);
     engine->setMode(VoiceMode::Poly);
-    std::vector<float> left(512), right(512);
+    std::vector<float> left(512);
+    std::vector<float> right(512);
 
     engine->noteOn(60, 100);
     engine->noteOn(64, 100);
@@ -2545,7 +2584,8 @@ TEST_CASE("RuinaeEngine: mono voice is centred at any stereo spread", "[ruinae-e
     std::vector<float> left(kStealBlock, 0.0f);
     std::vector<float> right(kStealBlock, 0.0f);
     engine.noteOn(60, 100);
-    double sumL = 0.0, sumR = 0.0;
+    double sumL = 0.0;
+    double sumR = 0.0;
     for (int b = 0; b < 60; ++b) {
         engine.processBlock(left.data(), right.data(), kStealBlock);
         if (b < 10) continue;
@@ -2799,7 +2839,8 @@ TEST_CASE("RuinaeEngine_ModCellGrid_CountsAbsoluteSamples", "[ruinae][engine][bl
     engine.reset();
     engine.noteOn(60, 100);
 
-    std::vector<float> left(kMaxBlock), right(kMaxBlock);
+    std::vector<float> left(kMaxBlock);
+    std::vector<float> right(kMaxBlock);
     const std::array<size_t, 7> lengths{1, 7, 64, 100, 441, 513, 2048};
     size_t rendered = 0;
     REQUIRE(engine.samplesToNextModCell() == 0);

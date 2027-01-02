@@ -227,7 +227,7 @@ TEST_CASE("Destroying the processor while the editor's poll timer ticks is safe"
     setup.sampleRate = 44100.0;
     setup.maxSamplesPerBlock = 512;
     proc->setupProcessing(setup);
-    proc->setActive(true);
+    proc->setActive(static_cast<Steinberg::TBool>(true));
 
     {
         std::vector<float> outL(512, 0.0f);
@@ -261,7 +261,7 @@ TEST_CASE("Destroying the processor while the editor's poll timer ticks is safe"
     CHECK(pad->getMorphX() == Catch::Approx(0.5f));  // the processor's published position, not the knob's 0.2
 
     // The host releases the processor first; the editor stays open and its timer keeps ticking.
-    proc->setActive(false);
+    proc->setActive(static_cast<Steinberg::TBool>(false));
     rig.ctl.disconnect(proc.get());
     proc->disconnect(&rig.ctl);
     proc->terminate();

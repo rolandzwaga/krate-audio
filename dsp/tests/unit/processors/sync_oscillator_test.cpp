@@ -43,7 +43,7 @@ using Catch::Approx;
 // Helper: Shared test fixture components
 // ==============================================================================
 
-static MinBlepTable& sharedTable() {
+MinBlepTable& sharedTable() {
     static MinBlepTable table;
     if (!table.isPrepared()) {
         table.prepare(64, 8);
@@ -52,7 +52,7 @@ static MinBlepTable& sharedTable() {
 }
 
 /// Count zero-crossing pairs (full cycles) in a signal
-static int countZeroCrossingPairs(const float* data, size_t numSamples) {
+int countZeroCrossingPairs(const float* data, size_t numSamples) {
     int zeroCrossings = 0;
     for (size_t i = 1; i < numSamples; ++i) {
         if ((data[i - 1] < 0.0f && data[i] >= 0.0f) ||
@@ -65,7 +65,7 @@ static int countZeroCrossingPairs(const float* data, size_t numSamples) {
 }
 
 /// Compute RMS of the difference between two signals
-static float rmsDifference(const float* a, const float* b, size_t numSamples) {
+float rmsDifference(const float* a, const float* b, size_t numSamples) {
     double sumSq = 0.0;
     for (size_t i = 0; i < numSamples; ++i) {
         double diff = static_cast<double>(a[i]) - static_cast<double>(b[i]);

@@ -47,7 +47,7 @@ using Catch::Approx;
 // Helpers
 // =============================================================================
 
-static std::unique_ptr<Ruinae::Processor> makeProcessor() {
+std::unique_ptr<Ruinae::Processor> makeProcessor() {
     auto p = std::make_unique<Ruinae::Processor>();
     p->initialize(nullptr);
 
@@ -61,7 +61,7 @@ static std::unique_ptr<Ruinae::Processor> makeProcessor() {
     return p;
 }
 
-static Ruinae::Controller* makeControllerRaw() {
+Ruinae::Controller* makeControllerRaw() {
     auto* ctrl = new Ruinae::Controller();
     ctrl->initialize(nullptr);
     return ctrl;
@@ -256,8 +256,8 @@ struct LegacyStateLayout {
 LegacyStateLayout layoutOf(std::vector<char>& v8) {
     Steinberg::MemoryStream stream(v8.data(), static_cast<Steinberg::TSize>(v8.size()));
     Steinberg::IBStreamer s(&stream, kLittleEndian);
-    LegacyStateLayout l;
-    l.total = static_cast<Steinberg::int64>(v8.size());
+    LegacyStateLayout layout;
+    layout.total = static_cast<Steinberg::int64>(v8.size());
 
     Steinberg::int32 version = 0;
     REQUIRE(s.readInt32(version));
@@ -268,9 +268,9 @@ LegacyStateLayout layoutOf(std::vector<char>& v8) {
     Ruinae::MixerParams mx; REQUIRE(loadMixerParams(mx, s));
     Ruinae::RuinaeFilterParams f; REQUIRE(loadFilterParams(f, s));
     Ruinae::RuinaeDistortionParams d; REQUIRE(loadDistortionParams(d, s));
-    l.tranceGateStart = s.tell();
+    layout.tranceGateStart = s.tell();
     Ruinae::RuinaeTranceGateParams tg; REQUIRE(loadTranceGateParams(tg, s));
-    l.tranceGateEnd = s.tell();
+    layout.tranceGateEnd = s.tell();
     Ruinae::AmpEnvParams ae; REQUIRE(loadAmpEnvParams(ae, s));
     Ruinae::FilterEnvParams fe; REQUIRE(loadFilterEnvParams(fe, s));
     Ruinae::ModEnvParams me; REQUIRE(loadModEnvParams(me, s));
@@ -281,7 +281,7 @@ LegacyStateLayout layoutOf(std::vector<char>& v8) {
     Ruinae::GlobalFilterParams gf; REQUIRE(loadGlobalFilterParams(gf, s));
     Ruinae::RuinaeDelayParams dl; REQUIRE(loadDelayParams(dl, s));
     Ruinae::RuinaeReverbParams rv; REQUIRE(loadReverbParams(rv, s));
-    l.reverbTypeStart = s.tell();
+    layout.reverbTypeStart = s.tell();
     Steinberg::int32 reverbType = 0; REQUIRE(s.readInt32(reverbType));
     Ruinae::MonoModeParams mono; REQUIRE(loadMonoModeParams(mono, s));
     for (int i = 0; i < 16; ++i) {  // voice routes
@@ -295,11 +295,11 @@ LegacyStateLayout layoutOf(std::vector<char>& v8) {
     REQUIRE(s.readInt8(flag));  // reverb enabled
     Ruinae::RuinaePhaserParams ph; REQUIRE(loadPhaserParams(ph, s));
     REQUIRE(s.readInt8(flag));  // modulation type
-    l.flangerStart = s.tell();
+    layout.flangerStart = s.tell();
     Ruinae::RuinaeFlangerParams fl; REQUIRE(loadFlangerParams(fl, s));
     Ruinae::RuinaeChorusParams ch; REQUIRE(loadChorusParams(ch, s));
-    l.chorusEnd = s.tell();
-    return l;
+    layout.chorusEnd = s.tell();
+    return layout;
 }
 
 /// Arp pack tail of a current state: chord lane (length + 32), inversion lane
@@ -307,34 +307,34 @@ LegacyStateLayout layoutOf(std::vector<char>& v8) {
 /// lane speeds are floats written from version 8. After the arp pack, the
 /// Voice LFO rate (float) and shape (int32) and the Velocity > Amp amount
 /// (float), written from version 9, end the state.
-constexpr Steinberg::int64 kArpLaneSpeedBytes = 8 * 4;
-constexpr Steinberg::int64 kArpChordBlockBytes = (1 + 32 + 1 + 32 + 1) * 4;
+constexpr Steinberg::int64 kArpLaneSpeedBytes = Steinberg::int64{8} * 4;
+constexpr Steinberg::int64 kArpChordBlockBytes = Steinberg::int64{1 + 32 + 1 + 32 + 1} * 4;
 constexpr Steinberg::int64 kV9TailBytes = 4 + 4 + 4;
 
 /// A genuine older state: the current bytes minus every field `version` never
 /// wrote, with the version patched. v5 also carries a marker-2 trance-gate pack
 /// (no retrigger depth) so the trance-gate legacy reset is exercised too.
 std::vector<char> legacyStateFrom(std::vector<char> v8, Steinberg::int32 version) {
-    const LegacyStateLayout l = layoutOf(v8);
+    const LegacyStateLayout layout = layoutOf(v8);
     std::vector<std::pair<Steinberg::int64, Steinberg::int64>> cut;  // [begin, end)
-    const Steinberg::int64 arpEnd = l.total - kV9TailBytes;
-    cut.emplace_back(arpEnd, l.total);                               // voice LFO, Velocity > Amp (v9)
+    const Steinberg::int64 arpEnd = layout.total - kV9TailBytes;
+    cut.emplace_back(arpEnd, layout.total);                          // voice LFO, Velocity > Amp (v9)
     cut.emplace_back(arpEnd - kArpLaneSpeedBytes, arpEnd);           // lane speeds (v8)
     if (version < 7)
-        cut.emplace_back(l.flangerStart, l.chorusEnd);               // flanger (v6), chorus (v7)
+        cut.emplace_back(layout.flangerStart, layout.chorusEnd);          // flanger (v6), chorus (v7)
     if (version < 6) {
-        cut.emplace_back(l.tranceGateEnd - 4, l.tranceGateEnd);      // trance-gate retrigger depth
+        cut.emplace_back(layout.tranceGateEnd - 4, layout.tranceGateEnd); // trance-gate retrigger depth
         const Steinberg::int32 marker2 = 2;  // after 8 int32/float fields
-        std::memcpy(v8.data() + l.tranceGateStart + 32, &marker2, sizeof(marker2));
+        std::memcpy(v8.data() + layout.tranceGateStart + 32, &marker2, sizeof(marker2));
     }
     if (version < 5)
-        cut.emplace_back(l.reverbTypeStart, l.reverbTypeStart + 4);  // reverb type (v5)
+        cut.emplace_back(layout.reverbTypeStart, layout.reverbTypeStart + 4);  // reverb type (v5)
     if (version < 4)
         cut.emplace_back(arpEnd - kArpLaneSpeedBytes - kArpChordBlockBytes,
                          arpEnd - kArpLaneSpeedBytes);               // chord/inversion/voicing (v4)
 
     std::vector<char> out;
-    for (Steinberg::int64 i = 0; i < l.total; ++i) {
+    for (Steinberg::int64 i = 0; i < layout.total; ++i) {
         bool keep = true;
         for (const auto& [b, e] : cut)
             keep = keep && (i < b || i >= e);

@@ -27,13 +27,13 @@ using namespace Steinberg::Vst;
 // Helpers
 // =============================================================================
 
-static Ruinae::Controller* makeControllerRaw() {
+Ruinae::Controller* makeControllerRaw() {
     auto* ctrl = new Ruinae::Controller();
     ctrl->initialize(nullptr);
     return ctrl;
 }
 
-static std::string getDisplayString(Ruinae::Controller* ctrl, ParamID id, double value) {
+std::string getDisplayString(Ruinae::Controller* ctrl, ParamID id, double value) {
     String128 str{};
     ctrl->getParamStringByValue(id, value, str);
     std::string result;
@@ -86,7 +86,7 @@ TEST_CASE("Envelope times display in ms or s", "[controller][display]") {
 
     // Large value -> s
     display = getDisplayString(ctrl, Ruinae::kAmpEnvAttackId, 1.0);
-    CHECK(display.find("s") != std::string::npos);
+    CHECK(display.find('s') != std::string::npos);
 
     ctrl->terminate();
 }
@@ -126,17 +126,17 @@ TEST_CASE("Percentage parameters display with % symbol", "[controller][display]"
 
     // OSC A Level
     std::string display = getDisplayString(ctrl, Ruinae::kOscALevelId, 0.75);
-    CHECK(display.find("%") != std::string::npos);
+    CHECK(display.find('%') != std::string::npos);
     CHECK(display.find("75") != std::string::npos);
 
     // Distortion Drive
     display = getDisplayString(ctrl, Ruinae::kDistortionDriveId, 0.5);
-    CHECK(display.find("%") != std::string::npos);
+    CHECK(display.find('%') != std::string::npos);
     CHECK(display.find("50") != std::string::npos);
 
     // Reverb Mix
     display = getDisplayString(ctrl, Ruinae::kReverbMixId, 1.0);
-    CHECK(display.find("%") != std::string::npos);
+    CHECK(display.find('%') != std::string::npos);
     CHECK(display.find("100") != std::string::npos);
 
     ctrl->terminate();
@@ -171,7 +171,7 @@ TEST_CASE("Mod Matrix Amount displays as bipolar %", "[controller][display]") {
 
     // 0.5 normalized = 0%
     std::string display = getDisplayString(ctrl, Ruinae::kModMatrixSlot0AmountId, 0.5);
-    CHECK(display.find("%") != std::string::npos);
+    CHECK(display.find('%') != std::string::npos);
     CHECK(display.find("+0") != std::string::npos);
 
     // 1.0 normalized = +100%
@@ -194,7 +194,7 @@ TEST_CASE("Delay Time displays in ms or s", "[controller][display]") {
 
     // Large value -> s
     display = getDisplayString(ctrl, Ruinae::kDelayTimeId, 1.0);
-    CHECK(display.find("s") != std::string::npos);
+    CHECK(display.find('s') != std::string::npos);
 
     ctrl->terminate();
 }
@@ -208,7 +208,7 @@ TEST_CASE("Reverb Pre-Delay displays in ms", "[controller][display]") {
     ctrl->terminate();
 }
 
-static std::u16string getDisplayU16(Ruinae::Controller* ctrl, ParamID id, double value) {
+std::u16string getDisplayU16(Ruinae::Controller* ctrl, ParamID id, double value) {
     String128 str{};
     ctrl->getParamStringByValue(id, value, str);
     std::u16string result;

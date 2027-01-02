@@ -40,7 +40,7 @@ using Catch::Approx;
 // =============================================================================
 // Helper: Create a prepared voice with default settings
 // =============================================================================
-static RuinaeVoice createVoice(double sampleRate = 44100.0,
+RuinaeVoice createVoice(double sampleRate = 44100.0,
                                size_t maxBlockSize = 512) {
     RuinaeVoice voice;
     voice.prepare(sampleRate, maxBlockSize);
@@ -50,7 +50,7 @@ static RuinaeVoice createVoice(double sampleRate = 44100.0,
 // =============================================================================
 // Helper: Process N samples and return buffer
 // =============================================================================
-static std::vector<float> processBlock(RuinaeVoice& voice, size_t n = 512) {
+std::vector<float> processBlock(RuinaeVoice& voice, size_t n = 512) {
     std::vector<float> buf(n, 0.0f);
     voice.processBlock(buf.data(), n);
     return buf;
@@ -59,7 +59,7 @@ static std::vector<float> processBlock(RuinaeVoice& voice, size_t n = 512) {
 // =============================================================================
 // Helper: Compute RMS of a buffer
 // =============================================================================
-static float rms(const std::vector<float>& buf) {
+float rms(const std::vector<float>& buf) {
     if (buf.empty()) return 0.0f;
     double sum = 0.0;
     for (float s : buf) sum += static_cast<double>(s) * s;

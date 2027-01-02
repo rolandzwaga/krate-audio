@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -931,10 +932,7 @@ TEST_CASE("RuinaeVoice: distortion type switch no allocation no clicks (AS-5.3)"
 
     // No NaN/Inf in any output
     auto checkNoNaN = [](const std::vector<float>& buf) {
-        for (float s : buf) {
-            if (detail::isNaN(s) || detail::isInf(s)) return false;
-        }
-        return true;
+        return std::ranges::all_of(buf, [](float s) { return !detail::isNaN(s) && !detail::isInf(s); });
     };
     REQUIRE(checkNoNaN(postChaos));
     REQUIRE(checkNoNaN(postWavefold));
@@ -2830,7 +2828,7 @@ std::vector<double> spectralDistMeanPsd(const std::vector<float>& x, size_t n) {
     size_t frames = 0;
     for (size_t start = 0; start + n <= x.size(); start += n / 2) {
         for (size_t i = 0; i < n; ++i) {
-            const double w = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i) /
+            const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) /
                                                    static_cast<double>(n));
             frame[i] = x[start + i] * static_cast<float>(w);
         }
@@ -2867,7 +2865,7 @@ std::vector<float> renderSpectralDistNoise(float mix, size_t numSamples) {
 TEST_CASE("RuinaeVoice: spectral distortion at mix 0.5 has no comb",
           "[ruinae-voice][distortion]") {
     constexpr size_t kFft = 4096;
-    constexpr size_t kLen = 44100 * 20;
+    constexpr size_t kLen = size_t{44100} * 20;
     const auto psdRef = spectralDistMeanPsd(renderSpectralDistNoise(1.0f, kLen), kFft);
     const auto psdMix = spectralDistMeanPsd(renderSpectralDistNoise(0.5f, kLen), kFft);
 
@@ -3420,9 +3418,9 @@ double bandDistanceDb(const std::vector<double>& a, const std::vector<double>& b
 double toneMagnitude(const std::vector<float>& x, double fs, size_t from, size_t len, double hz) {
     double re = 0.0;
     double im = 0.0;
-    const double w = 2.0 * 3.14159265358979 * hz / fs;
+    const double w = 2.0 * std::numbers::pi * hz / fs;
     for (size_t i = 0; i < len; ++i) {
-        const double win = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i)
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i)
                                                 / static_cast<double>(len - 1));
         const double v = static_cast<double>(x[from + i]) * win;
         re += v * std::cos(w * static_cast<double>(i));
@@ -3501,9 +3499,10 @@ double toneArrivalMs(const std::vector<float>& x, double fs, size_t from, double
     const size_t win = samplesOf(4.0, fs);
     const size_t hop = std::max<size_t>(1, samplesOf(0.05, fs));
     const double steady = toneMagnitude(x, fs, from + samplesOf(150.0, fs), win, hz);
-    for (size_t t = from - win / 2; t + win < from + samplesOf(150.0, fs); t += hop) {
+    const size_t halfWin = win / 2;
+    for (size_t t = from - halfWin; t + win < from + samplesOf(150.0, fs); t += hop) {
         if (toneMagnitude(x, fs, t, win, hz) >= 0.5 * steady) {
-            return msOf(static_cast<double>(t + win / 2) - static_cast<double>(from), fs);
+            return msOf(static_cast<double>(t + halfWin) - static_cast<double>(from), fs);
         }
     }
     return -1.0;
@@ -3539,6 +3538,7 @@ TEST_CASE("RuinaeVoice: SpectralMorph onset equal in ms at every rate",
         // The amp envelope's first 5 ms on the output timeline, as the gain the
         // 5 ms attack applies over the instant one, 1 ms per window.
         std::vector<double> gains;
+        gains.reserve(5);
         for (int k = 0; k < 5; ++k) {
             gains.push_back(gainDb(attack.out, instant.out,
                                    samplesOf(kLatencyMs + static_cast<double>(k), fs), samplesOf(1.0, fs)));
