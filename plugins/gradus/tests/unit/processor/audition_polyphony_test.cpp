@@ -425,6 +425,19 @@ TEST_CASE("Audition: note starts do not click", "[processor][gradus][audition]")
         CHECK(j.size < kClickLimit);
     }
 
+    SECTION("one key, every other step at a quarter of the velocity") {
+        p.add(kArpNoteValueId, 7.0 / 29.0);
+        p.add(kArpGateLengthId, 79.0 / 199.0);
+        p.add(kArpVelocityLaneLengthId, 1.0 / 31.0);  // 2 steps
+        p.add(kArpVelocityLaneStep1Id, 0.25);
+        d.inEvents.addNoteOn(60, kVelocity);
+        const auto out = record(d, 172, &p);
+        REQUIRE(peakOf(out) > 0.4f);
+        const Jump j = largestJump(out);
+        INFO("largest second difference " << j.size << " at sample " << j.at);
+        CHECK(j.size < kClickLimit);
+    }
+
     SECTION("a three-note chord strummed over 50 ms") {
         p.add(kArpNoteValueId, 13.0 / 29.0);  // 1/4
         p.add(kArpModeId, 9.0 / 11.0);        // Chord
