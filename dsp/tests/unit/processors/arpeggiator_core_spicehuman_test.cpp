@@ -25,8 +25,8 @@ namespace { namespace KRATE_UNITY_ID {
 // Phase 9 (077-spice-dice-humanize): Foundational Infrastructure Tests
 // =============================================================================
 
-// T005: Default state -- overlay is identity, spice and humanize are 0.0
-TEST_CASE("SpiceDice_DefaultState_OverlayIsIdentity",
+// T005: Default state -- spice and humanize are 0.0
+TEST_CASE("SpiceDice_DefaultState_SpiceAndHumanizeAreOff",
           "[processors][arpeggiator_core][spice_dice]") {
     ArpeggiatorCore arp;
     arp.prepare(44100.0, 512);
