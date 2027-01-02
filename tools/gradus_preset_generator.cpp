@@ -19,6 +19,10 @@
 
 #include "parameters/component_state.h"  // ${CMAKE_SOURCE_DIR}/plugins/gradus/src
 #include "processor/processor.h"
+#include "ui/speed_curve_presets.h"
+
+#include <krate/dsp/core/scale_harmonizer.h>
+#include <krate/dsp/processors/markov_matrices.h>
 
 #include "public.sdk/source/common/memorystream.h"
 
@@ -335,19 +339,16 @@ static constexpr float kShuffleEven    = 50.0f;
 static constexpr float kShuffleTriplet = 66.6667f;
 static constexpr float kShuffleDotted  = 75.0f;
 
-// Scale type indices (from kArpScaleEnumToDisplay)
-// Major=0, NatMinor=1, HarmMinor=2, MelMinor=3, Dorian=4, Phrygian=5,
-// Lydian=6, Mixolydian=7, Chromatic=8, Locrian=9, MajorPenta=10,
-// MinorPenta=11, Blues=12, WholeTone=13, DimWH=14, DimHW=15
-static constexpr int32_t kScaleMajor      = 0;
-static constexpr int32_t kScaleNatMinor   = 1;
-static constexpr int32_t kScaleDorian     = 4;
-static constexpr int32_t kScalePhrygian   = 5;
-static constexpr int32_t kScaleMixolydian = 7;
-static constexpr int32_t kScaleChromatic  = 8;
-static constexpr int32_t kScaleMajorPenta = 10;
-static constexpr int32_t kScaleMinorPenta = 11;
-static constexpr int32_t kScaleBlues      = 12;
+// Scale types, as the state stores them
+static constexpr int32_t kScaleMajor      = static_cast<int32_t>(Krate::DSP::ScaleType::Major);
+static constexpr int32_t kScaleNatMinor   = static_cast<int32_t>(Krate::DSP::ScaleType::NaturalMinor);
+static constexpr int32_t kScaleDorian     = static_cast<int32_t>(Krate::DSP::ScaleType::Dorian);
+static constexpr int32_t kScalePhrygian   = static_cast<int32_t>(Krate::DSP::ScaleType::Phrygian);
+static constexpr int32_t kScaleMixolydian = static_cast<int32_t>(Krate::DSP::ScaleType::Mixolydian);
+static constexpr int32_t kScaleChromatic  = static_cast<int32_t>(Krate::DSP::ScaleType::Chromatic);
+static constexpr int32_t kScaleMajorPenta = static_cast<int32_t>(Krate::DSP::ScaleType::MajorPentatonic);
+static constexpr int32_t kScaleMinorPenta = static_cast<int32_t>(Krate::DSP::ScaleType::MinorPentatonic);
+static constexpr int32_t kScaleBlues      = static_cast<int32_t>(Krate::DSP::ScaleType::Blues);
 
 // Note names for root note
 static constexpr int32_t kRootC = 0;
@@ -399,15 +400,19 @@ static constexpr int32_t kCurveSawDown  = 4;
 static constexpr int32_t kCurveSquare   = 5;
 static constexpr int32_t kCurveExpo     = 6;
 
-/// Enable a speed curve on a lane using a preset shape.
-/// Preset curves use simple 2-point (endpoint) geometry — the preset
-/// index tells the plugin to apply the built-in shape.
+/// Enable a speed curve on a lane with the points the editor gives the shape of this name. The engine reads the points
+/// only, never the preset index.
 static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
                    int presetIdx, float depth) {
     if (lane < 0 || lane >= 8) return;
     auto& curve = s.arp.speedCurves[lane];
     curve.enabled = enabled ? 1 : 0;
     curve.presetIndex = presetIdx;
+    curve.points.clear();
+    for (const auto& pt : Gradus::generatePreset(static_cast<Gradus::SpeedCurvePreset>(presetIdx))) {
+        curve.points.push_back({.x = pt.x, .y = pt.y, .cpLeftX = pt.cpLeftX, .cpLeftY = pt.cpLeftY,
+                                .cpRightX = pt.cpRightX, .cpRightY = pt.cpRightY});
+    }
     // Depth is stored per-lane in the depth array
     float* depths[] = {
         &s.arp.velocityLaneSpeedCurveDepth,
@@ -422,19 +427,24 @@ static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
     *depths[lane] = depth;
 }
 
+/// Select a Markov preset and write its cells: the engine reads the cells only, never the preset index.
+static void setMarkovPreset(GradusPresetState& s, Krate::DSP::MarkovPreset preset) {
+    s.arp.markovPreset = static_cast<int32_t>(preset);
+    const auto& matrix = Krate::DSP::getMarkovPresetMatrix(preset);
+    std::copy(matrix.begin(), matrix.end(), std::begin(s.arp.markovMatrix));
+}
+
 // ==============================================================================
 // v1.7 Helpers — MIDI Delay Lane
 // ==============================================================================
 
-/// Set MIDI Delay lane length and speed. Every step gets a gate scale of 1.0x, so that the steps setMidiDelayStep does
-/// not write play at 1.0x when the user turns them on (the ArpState default is not 1.0x).
+/// Set MIDI Delay lane length and speed.
 static void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
                       float swing = 0.0f, int jitter = 0) {
     s.arp.midiDelayLaneLength = std::clamp(length, 1, 32);
     s.arp.midiDelayLaneSpeed = speed;
     s.arp.midiDelayLaneSwing = swing;
     s.arp.midiDelayLaneJitter = jitter;
-    for (auto& scale : s.arp.midiDelayGateScaleSteps) scale = 1.0f;
 }
 
 /// Configure a single MIDI delay step.
@@ -2774,8 +2784,7 @@ static std::vector<PresetDef> createAllPresets() {
         setArpSwing(p.state, 35.0f);
         p.state.arp.octaveRange = 2;
 
-        // Jazz Markov preset (index 1)
-        p.state.arp.markovPreset = 1;
+        setMarkovPreset(p.state, Krate::DSP::MarkovPreset::Jazz);
 
         float vel8[] = {0.9f, 0.6f, 0.75f, 0.5f, 0.85f, 0.65f, 0.8f, 0.55f};
         setVelocityLane(p.state, 8, vel8);
@@ -2801,8 +2810,7 @@ static std::vector<PresetDef> createAllPresets() {
         setArpGateLength(p.state, 150.0f); // legato
         p.state.arp.octaveRange = 2;
 
-        // Minimal Markov preset (index 2) — strong self-loops
-        p.state.arp.markovPreset = 2;
+        setMarkovPreset(p.state, Krate::DSP::MarkovPreset::Minimal);  // strong self-loops
 
         float vel4[] = {0.8f, 0.6f, 0.7f, 0.55f};
         setVelocityLane(p.state, 4, vel4);

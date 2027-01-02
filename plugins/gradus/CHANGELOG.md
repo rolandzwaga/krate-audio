@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A synced echo lands on the step it belongs to** — About one echo in four came a sample before or after it. A sample before a played note of the same pitch, it was a click of its own, ended at once by that note.
 - **Slide Time works in the audition** — The parameter did nothing. A note of a Slide step now starts at the pitch of the note before it, in a chord at the nearest one, and glides to its own in Slide Time. The default is 60 ms, so patterns with Slide steps sound different in the audition; 0 ms turns the glide off. The MIDI output stays as it was.
 - **Arp Operating Mode and Arp MIDI Out are no longer shown in the host** — Gradus always runs the arp and always sends its notes, so neither had an effect. Saved projects load as before.
+- **Eight factory presets sound as they were written** — The file generator left three things out. Breathing Pulse, Accelerando Rush, Polymetric Drift, Meditative Loops and Octave Rain had flat speed curves and now have their sine, triangle and saw shapes. Jazz Improv and Meditative Loops played the uniform Markov table and now use Jazz and Minimal. Bass Register Lock was in E Mixolydian and is in E Phrygian, Evolving Haze was in D Lydian and is in D Mixolydian. Projects that already use one of them keep their saved settings.
+- **MIDI Delay steps you turn on in a factory preset play at full length** — In 55 presets the unused delay steps held a gate scale of 0.47x instead of 1.0x. Nothing changes until you turn such a step on.
 
 ## [1.12.2] - 2026-12-28
 
