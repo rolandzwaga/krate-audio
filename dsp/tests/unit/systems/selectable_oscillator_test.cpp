@@ -619,6 +619,40 @@ TEST_CASE("SelectableOscillator: Sync adapter uses stored slaveRatio",
     REQUIRE(computeRMS(buf1x.data(), kBlockSize) > 0.001f);
 }
 
+TEST_CASE("SelectableOscillator: Sync starts at 1 cycle as at 0 at every slave ratio",
+          "[selectable_oscillator][sync][start-phase]") {
+    // RUI-022: a start phase of 1 is the same as 0. The slave begins at ratio x phase, which
+    // returns to 0 after a whole cycle only at whole ratios, so the first master period
+    // (before any hard sync) tells the two apart.
+    constexpr size_t kPeriod = 100;  // 441 Hz at 44.1 kHz
+    auto firstPeriod = [](float ratio, float mode, double startPhase) {
+        SelectableOscillator osc;
+        osc.prepare(kSampleRate, kBlockSize);
+        osc.setType(OscType::Sync);
+        osc.setParam(OscParam::SyncSlaveRatio, ratio);
+        osc.setParam(OscParam::SyncMode, mode);
+        osc.setFrequency(441.0f);
+        osc.setStartPhase(startPhase);
+        std::array<float, kPeriod> out{};
+        osc.processBlock(out.data(), out.size());
+        return out;
+    };
+    auto worstDifference = [](const std::array<float, kPeriod>& a, const std::array<float, kPeriod>& b) {
+        float worst = 0.0f;
+        for (size_t i = 0; i < kPeriod; ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+        return worst;
+    };
+
+    for (const float mode : {0.0f, 1.0f, 2.0f}) {  // Hard, Reverse, PhaseAdvance
+        for (const float ratio : {1.5f, 2.0f, 2.7f}) {
+            CAPTURE(mode, ratio);
+            const auto zero = firstPeriod(ratio, mode, 0.0);
+            CHECK(worstDifference(firstPeriod(ratio, mode, 1.0), zero) <= 1e-6f);
+            CHECK(worstDifference(firstPeriod(ratio, mode, 0.25), zero) > 0.1f);  // the phase does act
+        }
+    }
+}
+
 TEST_CASE("SelectableOscillator: Additive setParam dispatches correctly",
           "[selectable_oscillator][setParam]") {
     SelectableOscillator osc;

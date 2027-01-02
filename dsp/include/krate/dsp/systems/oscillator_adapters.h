@@ -8,7 +8,7 @@
 // Feature: 041-ruinae-voice-architecture
 // Layer: 3 (Systems)
 // Dependencies:
-//   - Layer 0: core/math_constants.h
+//   - Layer 0: core/math_constants.h, core/phase_utils.h
 //   - Layer 1: primitives/polyblep_oscillator.h, primitives/wavetable_oscillator.h,
 //              primitives/noise_oscillator.h, primitives/wavetable_generator.h,
 //              primitives/minblep_table.h
@@ -33,6 +33,7 @@
 
 // Layer 0
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/phase_utils.h>
 #include <krate/dsp/core/pitch_utils.h>
 #include <krate/dsp/core/rate_reference.h>
 
@@ -188,9 +189,11 @@ public:
             osc_.reset();
             osc_.resetPhase(cycles);
         } else if constexpr (std::is_same_v<OscT, SyncOscillator>) {
-            // The slave where a hard sync at master phase 0 would have it
+            // The slave where a hard sync at master phase 0 would have it. Wrapped first: after
+            // a whole cycle the slave is back at 0, whatever the ratio.
+            const double start = wrapPhase(cycles);
             osc_.reset();
-            osc_.resetPhase(cycles, cycles * static_cast<double>(slaveRatio_));
+            osc_.resetPhase(start, start * static_cast<double>(slaveRatio_));
         } else if constexpr (std::is_same_v<OscT, AdditiveOscillator>) {
             osc_.startNote(cycles);
         } else {
