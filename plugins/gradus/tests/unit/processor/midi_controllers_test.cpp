@@ -321,4 +321,46 @@ TEST_CASE("Gradus: CC 123 ends a latched arp and its echoes", "[gradus][processo
     }
 }
 
+// The NoteOff of a key that was down at the panic comes after it. That key no longer counts, so its release must not
+// count either (GRA-F302).
+TEST_CASE("Gradus: a key released after CC 123 does not let go of the keys pressed since", "[gradus][processor][midi]")
+{
+    Rig rig;
+    Krate::Test::ParameterChanges setting;
+    setting.add(kArpLatchModeId, 0.5);  // Hold
+    rig.press(60);
+    rig.block(&setting);
+    rig.blockWithController(kCtrlAllNotesOff, 0.0);
+    rig.press(64);
+    rig.block();
+    rig.release(60);  // late
+    rig.block();
+    rig.press(67);  // 64 is still down, so 67 joins it
+    rig.block();
+    rig.starts.clear();
+    rig.seconds(2);
+    const auto plays = [&rig](int pitch) {
+        return std::ranges::any_of(rig.starts, [pitch](const Start& s) { return s.pitch == pitch; });
+    };
+    {
+        INFO("with 64 and 67 down: " << listed(rig.starts));
+        CHECK(plays(64));
+        CHECK(plays(67));
+        CHECK_FALSE(plays(60));
+    }
+
+    // With both keys up the chord is latched, and the next key replaces it.
+    rig.release(64);
+    rig.release(67);
+    rig.block();
+    rig.press(72);
+    rig.block();
+    rig.starts.clear();
+    rig.seconds(1);
+    INFO("after the key 72: " << listed(rig.starts));
+    CHECK(plays(72));
+    CHECK_FALSE(plays(64));
+    CHECK_FALSE(plays(67));
+}
+
 }} // namespace KRATE_UNITY_ID

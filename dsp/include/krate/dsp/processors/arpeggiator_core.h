@@ -365,8 +365,6 @@ public:
     /// @brief Handle incoming MIDI note-on.
     /// Applies latch logic (replace vs accumulate) and retrigger logic.
     void noteOn(uint8_t note, uint8_t velocity) noexcept {
-        ++physicalKeysHeld_;
-
         // Latch Hold: if currently latched (all keys were released), clear old
         // pattern and start fresh. This replaces the entire latched pattern.
         // Spec 142 FR-022: Latch is inert in Sequencer mode — skip.
@@ -392,7 +390,10 @@ public:
 
         heldNotes_.noteOn(effectiveNote, velocity);
         if (note < keyDownCount_.size()) {
-            if (keyDownCount_[note] < UINT8_MAX) ++keyDownCount_[note];
+            if (keyDownCount_[note] < UINT8_MAX) {
+                ++keyDownCount_[note];
+                ++physicalKeysHeld_;
+            }
             keyHeldNote_[note] = effectiveNote;
         }
 
@@ -412,11 +413,10 @@ public:
     /// (RUI-001). A note that several keys hold (two MIDI channels, two keys snapped to one pitch) goes with the last
     /// of them (GRA-F301).
     void noteOff(uint8_t note) noexcept {
-        if (physicalKeysHeld_ > 0) {
-            --physicalKeysHeld_;
-        }
+        // A key that no longer counts (allNotesOff() or reset() while it was down) releases nothing (GRA-F302).
         if (note < keyDownCount_.size() && keyDownCount_[note] > 0) {
             --keyDownCount_[note];
+            --physicalKeysHeld_;
         }
 
         if (sourceMode_ == SourceMode::Sequencer) {
@@ -2516,7 +2516,7 @@ private:
     // Latch State
     // =========================================================================
 
-    size_t physicalKeysHeld_ = 0;
+    size_t physicalKeysHeld_ = 0;  ///< The sum of keyDownCount_
     std::array<uint8_t, 128> keyDownCount_{};  ///< Per key: presses without a release (two channels may hold one pitch)
     std::array<uint8_t, 128> keyHeldNote_{};   ///< Per key that is down: its note in heldNotes_ (input quantize snaps it)
     bool latchActive_ = false;
