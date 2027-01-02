@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every note of a strummed chord sounds at fast rates** — A strum longer than the step lost the last notes of the chord, but still sent their note-offs. A strum now takes at most three quarters of its step or ratchet hit; a strum that fits keeps its time.
 - **Humanize moves a ratchet as a whole** — Only the first hit was late, so the burst stumbled, and at fast rates the first hit came after the second or was cut short.
 - **Humanize keeps the notes in order at fast rates** — A note could be up to 20 ms late whatever the step length, and so sound after the next one. It is now late by half a step at most.
+- **Gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step, so the upper half of the Gate knob and of the GATE lane did nothing for chords. Its notes now keep their full gate; a note that the next chord strikes again ends there. Presets with chords and a gate above 100 % sound more legato.
 
 ## [1.12.2] - 2026-12-28
 

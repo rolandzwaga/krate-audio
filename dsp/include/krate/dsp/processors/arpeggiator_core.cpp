@@ -1411,14 +1411,14 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                 }
             } else if (result.count > 1) {
-                // FR-022: Chord mode -- emit NoteOff for all previously
-                // sounding notes first (to replace the previous chord). Drop
-                // their scheduled gate NoteOffs first: with gate > 100% a
-                // pending off outlives the step that scheduled it, and
-                // addPendingNoteOff does not dedup, so a leftover would fire
-                // mid-step and cut the note this step re-strikes. Matches the
-                // rest/tie/slide paths, which all cancel before releasing.
-                cancelPendingNoteOffsForCurrentNotes();
+                // FR-022: Chord mode -- first emit NoteOff for the sounding
+                // notes this chord strikes again, and for those without a
+                // scheduled NoteOff (held for a Tie or Slide). Drop a scheduled
+                // one with it: with gate > 100% it outlives the step that
+                // scheduled it, and addPendingNoteOff does not dedup, so a
+                // leftover would fire mid-step and cut the note this step
+                // re-strikes. Every other note keeps its overlapping gate, as
+                // in the single-note path (GRA-040, ruling T2.3 (a)).
                 // Release at the HUMANIZED offset, not the raw step offset.
                 // Negative humanize puts humanizedSampleOffset before
                 // sampleOffset, and MidiNoteDelay sorts strictly by offset, so a
@@ -1429,14 +1429,31 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // carries no strum, so this offset is <= every NoteOn here, and
                 // the equal case is resolved by the stable sort (the release is
                 // emitted first in code order).
-                size_t releasedCount = 0;
-                for (; releasedCount < currentArpNoteCount_ &&
-                       releaseArpNote(currentArpNotes_[releasedCount], humanizedSampleOffset, samplesProcessed,
-                                      outputEvents, eventCount, maxEvents);
-                     ++releasedCount) {
+                const auto struckAgain = [&result](uint8_t note) noexcept {
+                    return std::any_of(result.notes.data(), result.notes.data() + result.count,
+                                       [note](uint8_t struck) { return struck == note; });
+                };
+                const auto endsByItself = [this](uint8_t note) noexcept {
+                    return std::any_of(pendingNoteOffs_.data(), pendingNoteOffs_.data() + pendingNoteOffCount_,
+                                       [note](const PendingNoteOff& off) { return off.note == note; });
+                };
+                size_t keptCount = 0;
+                for (size_t n = 0; n < currentArpNoteCount_; ++n) {
+                    const uint8_t old = currentArpNotes_[n];
+                    // The new chord needs its room in the tracking array too
+                    const bool overlaps = !struckAgain(old) && endsByItself(old) &&
+                                          keptCount + result.count < currentArpNotes_.size();
+                    if (!overlaps) {
+                        cancelPendingNoteOffsFor(old);
+                        if (releaseArpNote(old, humanizedSampleOffset, samplesProcessed, outputEvents, eventCount,
+                                           maxEvents)) {
+                            continue;
+                        }
+                        // The span cap stopped the release: keep the note tracked.
+                    }
+                    currentArpNotes_[keptCount++] = old;
                 }
-                // Keep whatever the span cap stopped us from releasing.
-                retainUnreleasedArpNotes(releasedCount);
+                currentArpNoteCount_ = keptCount;
 
                 // Emit NoteOn for ALL chord notes at the same humanized offset
                 // v1.5: Precompute strum offsets once per chord
@@ -1458,7 +1475,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // scheduled: a pending NoteOff for a note that never sounded is
                 // emitted later as a phantom release to the host and the mono
                 // audition voice. Appends, because the release loop above may
-                // have left un-released notes in the array.
+                // have left overlapping or un-released notes in the array.
                 for (size_t i = 0; i < emittedNoteOns && currentArpNoteCount_ < 32; ++i) {
                     currentArpNotes_[currentArpNoteCount_++] = result.notes[i];
                 }
