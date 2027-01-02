@@ -2573,6 +2573,12 @@ TEST_CASE("A note that waits for its strum or humanize delay gets no NoteOff whe
             arp.requestPanicNoteOff();
             arp.resetRetainingPanicNoteOff();
         });
+        check("transport stopped", [](ArpeggiatorCore&, BlockContext& ctx) { ctx.isPlaying = false; });
+        // Without the keys nothing plays after the loop's restart, so a note it leaves hanging shows
+        check("transport looped as the keys are released", [](ArpeggiatorCore& arp, BlockContext&) {
+            arp.notifyTransportLoop();
+            for (const uint8_t key : {60, 64, 67, 71}) arp.noteOff(key);
+        });
     };
 
     SECTION("strummed triad") {
@@ -2597,6 +2603,13 @@ TEST_CASE("A note that waits for its strum or humanize delay gets no NoteOff whe
             arp.setHumanize(1.0f);
             for (const uint8_t key : {60, 64, 67, 71}) arp.noteOn(key, 100);
         });
+    }
+    SECTION("the transport loops inside a strum and the keys stay down") {
+        const StopSweepResult r = sweepStops([&](ArpeggiatorCore& arp) { strummedTriad(arp, 80.0f); },
+                                             [](ArpeggiatorCore& arp, BlockContext&) { arp.notifyTransportLoop(); },
+                                             kTwoSteps);
+        INFO("first stray NoteOff with the loop at " << r.firstStray);
+        CHECK(r.strayNoteOffs == 0);
     }
     SECTION("the rate changes to 1/64 inside a strum: the next step comes before the strum has ended") {
         const StopSweepResult r = sweepStops([&](ArpeggiatorCore& arp) { strummedTriad(arp, 80.0f); },
