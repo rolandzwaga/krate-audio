@@ -869,10 +869,12 @@ public:
                 readSlot, std::memory_order_acq_rel);
             readSlot = static_cast<uint8_t>(prev & kCurveSlotMask);
             laneSpeedCurveTables_[i] = laneSpeedCurveTablesStaging_[i][readSlot];
+            laneCurveMeans_[i].length = 0;  // of the old table
         }
     }
 
-    /// @brief Set speed curve depth for a lane (0 = off, 1 = full range).
+    /// @brief Set speed curve depth for a lane (0 = off, 1 = full range). The curve moves the steps inside the loop;
+    /// the loop takes length / speed arp steps at every depth (GRA-031, ruling T3.2 (a)).
     void setLaneSpeedCurveDepth(size_t laneIndex, float depth) noexcept {
         if (laneIndex < kNumLanes)
             laneSpeedCurveDepths_[laneIndex].store(std::clamp(depth, 0.0f, 1.0f),
@@ -1398,9 +1400,10 @@ private:
     /// kMaxDriftSamples before this sample (the host rounds a loop start to whole samples), so the caller starts it now.
     bool seekToSongPosition() noexcept;
 
-    /// @brief Put every lane where `steps` arp steps from step 0 leave it, as fireStep() advances them. Length
-    /// jitter and speed curves are left out: they vary the pattern by design.
-    void seekLanesToStep(uint64_t steps) noexcept;
+    /// @brief Put every lane where `step` arp steps from step 0 leave it, as fireStep() advances them. A negative
+    /// step counts the pattern backwards, so that it stands at its beginning on step 0 (GRA-U06). Length jitter and
+    /// speed curves are left out: they vary the pattern by design.
+    void seekLanesToStep(int64_t step) noexcept;
 
     /// @brief The host sync with swing (R-066). The swung grid repeats every PAIR of steps: the step that starts a
     /// pair runs long and the next one short (R-199). The host's grid is built in a MusicalStepClock of its own: the
@@ -1537,6 +1540,7 @@ private:
     /// @brief Compute per-sub-step durations and gate durations with ratchet swing.
     /// Groups sub-steps into consecutive pairs and applies swingRatio to each pair.
     /// Odd remainder (count 3) keeps baseDuration for the last sub-step.
+    /// Every sub-step but the last strikes its notes again when it ends, so its gate lasts that long at most (GRA-U05).
     void computeSwungSubStepDurations(
         size_t stepDuration, uint8_t ratchetCount,
         float gateScale, float gateOffsetRatio) noexcept
@@ -1584,6 +1588,10 @@ private:
                 + static_cast<int32_t>(static_cast<float>(gate) * gateOffsetRatio);
             ratchetGateDurations_[lastIdx] = static_cast<size_t>(
                 std::max(int32_t{1}, humanizedGate));
+        }
+
+        for (size_t i = 0; i + 1 < static_cast<size_t>(ratchetCount); ++i) {
+            ratchetGateDurations_[i] = std::min(ratchetGateDurations_[i], ratchetSubStepDurations_[i]);
         }
     }
 
@@ -1887,11 +1895,15 @@ private:
     /// @param condition The condition to evaluate (TrigCondition enum as uint8_t)
     /// @return true if the step should fire, false if it should be treated as rest
     /// Consumes conditionRng_ only for probability conditions (Prob10-Prob90).
-    /// Uses loopCount_ for A:B ratio and First conditions.
+    /// Uses loopCount_ for A:B ratio and First conditions; the ratios count on backwards before cycle 0.
     /// Uses fillActive_ for Fill/NotFill conditions.
     /// Values >= kCount are treated as Always (defensive fallback).
     bool evaluateCondition(uint8_t condition) noexcept {
         const auto cond = static_cast<TrigCondition>(condition);
+        const auto cycle = [this](int64_t ratioLength) noexcept {
+            const int64_t rest = loopCount_ % ratioLength;
+            return rest < 0 ? rest + ratioLength : rest;
+        };
         switch (cond) {
             case TrigCondition::Always:
                 return true;
@@ -1906,23 +1918,23 @@ private:
             case TrigCondition::Prob90:
                 return conditionRng_.nextUnipolar() < 0.90f;
             case TrigCondition::Ratio_1_2:
-                return loopCount_ % 2 == 0;
+                return cycle(2) == 0;
             case TrigCondition::Ratio_2_2:
-                return loopCount_ % 2 == 1;
+                return cycle(2) == 1;
             case TrigCondition::Ratio_1_3:
-                return loopCount_ % 3 == 0;
+                return cycle(3) == 0;
             case TrigCondition::Ratio_2_3:
-                return loopCount_ % 3 == 1;
+                return cycle(3) == 1;
             case TrigCondition::Ratio_3_3:
-                return loopCount_ % 3 == 2;
+                return cycle(3) == 2;
             case TrigCondition::Ratio_1_4:
-                return loopCount_ % 4 == 0;
+                return cycle(4) == 0;
             case TrigCondition::Ratio_2_4:
-                return loopCount_ % 4 == 1;
+                return cycle(4) == 1;
             case TrigCondition::Ratio_3_4:
-                return loopCount_ % 4 == 2;
+                return cycle(4) == 2;
             case TrigCondition::Ratio_4_4:
-                return loopCount_ % 4 == 3;
+                return cycle(4) == 3;
             case TrigCondition::First:
                 return loopCount_ == 0;
             case TrigCondition::Fill:
@@ -1932,6 +1944,28 @@ private:
             default:
                 return true;  // Out-of-range: treat as Always (defensive)
         }
+    }
+
+    /// @brief What a lane's speed curve makes of its speed at a lane step: a table value of 0.5 leaves it, 0 takes
+    /// the depth off and 1 adds it. At least a tenth of the speed is left.
+    [[nodiscard]] float laneCurveFactor(size_t laneIdx, size_t step, size_t length, float depth) const noexcept {
+        const float loopPos = static_cast<float>(step) / std::max(1.0f, static_cast<float>(length));
+        const auto tableIdx = static_cast<size_t>(std::clamp(static_cast<int>(loopPos * 255.0f), 0, 255));
+        const float offset = (laneSpeedCurveTables_[laneIdx][tableIdx] - 0.5f) * 2.0f * depth;
+        return 1.0f + std::max(-0.9f, offset);
+    }
+
+    /// @brief The mean time the lane steps of one loop take under the curve, in units of the time at the lane's own
+    /// speed. The lane stays longer on its slow steps, so without this factor in the speed every curve would slow the
+    /// loop down. Audio thread; at most 32 table reads, when the table, the depth or the length has changed.
+    [[nodiscard]] float laneCurveMean(size_t laneIdx, size_t length, float depth) noexcept {
+        LaneCurveMean& cached = laneCurveMeans_[laneIdx];
+        if (cached.length != length || cached.depth != depth) {
+            float sum = 0.0f;
+            for (size_t step = 0; step < length; ++step) sum += 1.0f / laneCurveFactor(laneIdx, step, length, depth);
+            cached = {.length = length, .depth = depth, .mean = sum / static_cast<float>(length)};
+        }
+        return cached.mean;
     }
 
     /// @brief Fire a step: advance NoteSelector, emit NoteOn, schedule NoteOff.
@@ -2237,6 +2271,13 @@ private:
     // the same reason as laneSpeedCurveEnabled_ below.
     std::array<std::atomic<float>, kNumLanes> laneSpeedCurveDepths_{};
     std::array<std::atomic<bool>, kNumLanes> laneSpeedCurveEnabled_{};
+    /// laneCurveMean() and what it was worked out for (audio thread only). Length 0: not yet.
+    struct LaneCurveMean {
+        size_t length = 0;
+        float depth = 0.0f;
+        float mean = 1.0f;
+    };
+    std::array<LaneCurveMean, kNumLanes> laneCurveMeans_{};
 
     // =========================================================================
     // Modifier Configuration (073-per-step-mods)
@@ -2315,7 +2356,7 @@ private:
     // =========================================================================
 
     ArpLane<uint8_t> conditionLane_;     ///< Per-step condition (TrigCondition as uint8_t)
-    size_t loopCount_{0};                ///< Condition lane cycle counter
+    int64_t loopCount_{0};               ///< Condition lane cycle counter; negative before step 0 of the song
     bool fillActive_{false};             ///< Fill mode performance toggle
     Xorshift32 conditionRng_{kConditionSeed};      ///< Dedicated PRNG for probability (prime seed)
 

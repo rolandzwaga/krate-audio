@@ -191,6 +191,8 @@ private:
 
     // Clipboard for copy/paste: one for all windows, and kept when the last one closes
     Krate::Plugins::LaneClipboard clipboard_{};
+    /// The seven values of each step when clipboard_ holds a Delay lane, by MidiDelayLaneEditor::KnobRow.
+    std::array<std::array<float, 32>, 7> delayClipboard_{};
 
     // Preset manager
     /// Builds presetManager_ with its state/load providers. Empty paths keep the platform preset

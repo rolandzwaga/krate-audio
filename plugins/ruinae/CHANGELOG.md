@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Turning up the Distortion Mix from 0, or switching to Spectral Morph, during a note no longer plays old sound** — The Spectral distortion and the Spectral Morph kept what they held when they last ran, however long ago, and played it first as a loud burst of 20 to 60 ms.
 - **Repeating or replacing a note of a held chord keeps the Trance Gate pattern together** — When the new note took the voice of the chord's first note, its gate started over beside the others, at a free rate or with the host stopped.
 - **MPE expression sent with a note reaches it when the note steals a voice** — With Voice Steal on Hard, the tuning, volume and brightness that arrived with the note or up to 2 ms later went to the note being cut off, and the new one played untuned.
+- **Ratchet hits of the arpeggiator with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
 
 ## [1.3.2] - 2026-12-28
 

@@ -659,27 +659,34 @@ private:
                 if (child) {
                     child->setViewSize(newRect);
                     child->setMouseableArea(newRect);
-                    bool inViewport = (xMid + knobSize * 0.5f > kLeftMargin) &&
-                                      (xMid - knobSize * 0.5f < static_cast<float>(vs.getWidth()));
                     // Active row is always visible (if in viewport).
                     // Other rows are only visible if the step is active.
                     auto knobRow = static_cast<KnobRow>(row);
                     bool activeState = stepValues_[step][static_cast<int>(KnobRow::kActive)] >= 0.5f;
-                    bool visible = inViewport && (knobRow == KnobRow::kActive || activeState);
+                    bool visible = isInViewport(*child) && (knobRow == KnobRow::kActive || activeState);
                     child->setVisible(visible);
                 }
             }
         }
     }
 
-    /// Show/hide the 6 parameter controls below the ACTIVE toggle for a step.
+    /// Whether a control shows right of the row labels, where the scroll offset has put it.
+    [[nodiscard]] bool isInViewport(const VSTGUI::CView& control) const
+    {
+        const auto& rect = control.getViewSize();
+        return rect.right > kLeftMargin && rect.left < getViewSize().getWidth();
+    }
+
+    /// Show/hide the 6 parameter controls below the ACTIVE toggle for a step. A column that is scrolled out stays
+    /// hidden: it would lie over the row labels and take the clicks there.
     void updateColumnVisibility(int step, bool active)
     {
         for (int row = static_cast<int>(KnobRow::kTimeMode);
              row < kRowCount; ++row) {
             int idx = step * kRowCount + row;
             if (idx >= 0 && std::cmp_less(idx, controlPtrs_.size())) {
-                controlPtrs_[static_cast<size_t>(idx)]->setVisible(active);
+                auto* control = controlPtrs_[static_cast<size_t>(idx)];
+                control->setVisible(active && isInViewport(*control));
             }
         }
         setDirty(true);

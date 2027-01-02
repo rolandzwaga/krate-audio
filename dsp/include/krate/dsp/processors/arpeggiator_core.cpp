@@ -60,8 +60,12 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent
     return written;
 }
 
-void ArpeggiatorCore::seekLanesToStep(uint64_t steps) noexcept {
-    const auto seek = [this, steps](auto& lane, size_t laneIdx) noexcept {
+void ArpeggiatorCore::seekLanesToStep(int64_t step) noexcept {
+    // Speeds are quarters, so after 8 x length steps a lane and its swing stand where they began: a step before 0 has
+    // the phase of the one that many periods later.
+    const auto seek = [this, step](auto& lane, size_t laneIdx) noexcept {
+        const auto period = static_cast<int64_t>(8 * lane.length());
+        const auto steps = static_cast<uint64_t>(step < 0 ? (step % period + period) % period : step);
         const LanePhase phase = lanePhaseAfter(steps, laneSpeedMultipliers_[laneIdx], laneSwingAmounts_[laneIdx]);
         lane.setPosition(static_cast<size_t>(phase.advances % lane.length()));
         laneAccumulators_[laneIdx] = phase.accumulator;
@@ -79,17 +83,20 @@ void ArpeggiatorCore::seekLanesToStep(uint64_t steps) noexcept {
     seek(seqNoteLane_, 9);
 
     // fireStep() counts a condition cycle at every arp step that leaves the lane on step 0; at speed 1 that is
-    // steps / length. Speeds are quarters, so after 8 x length steps lane and swing stand where they began.
+    // step / length. Step 0 is in cycle 0, so the cycles before it are negative.
     const size_t length = conditionLane_.length();
-    const auto countUpTo = [this, length](uint64_t last) noexcept {
-        size_t count = 0;
-        for (uint64_t k = 1; k <= last; ++k) {
-            if (lanePhaseAfter(k, laneSpeedMultipliers_[5], laneSwingAmounts_[5]).advances % length == 0) ++count;
+    const auto countUpTo = [this, length](int64_t last) noexcept {
+        int64_t count = 0;
+        for (int64_t k = 1; k <= last; ++k) {
+            const LanePhase phase =
+                lanePhaseAfter(static_cast<uint64_t>(k), laneSpeedMultipliers_[5], laneSwingAmounts_[5]);
+            if (phase.advances % length == 0) ++count;
         }
         return count;
     };
-    const uint64_t period = uint64_t{8} * length;
-    loopCount_ = static_cast<size_t>(steps / period) * countUpTo(period) + countUpTo(steps % period);
+    const auto period = static_cast<int64_t>(8 * length);
+    const int64_t wholePeriods = step / period - (step % period < 0 ? 1 : 0);  // rounded down
+    loopCount_ = wholePeriods * countUpTo(period) + countUpTo(step - wholePeriods * period);
 }
 
 bool ArpeggiatorCore::seekToSongPosition() noexcept {
@@ -120,9 +127,10 @@ bool ArpeggiatorCore::seekToSongPosition() noexcept {
     const bool justBegan = sinceLatest > 0 && static_cast<double>(sinceLatest) <= MusicalStepClock::kMaxDriftSamples;
     if (sinceLatest > 0 && !justBegan) ++step;
 
-    // Before ppq 0 the pattern stands on its first step; the swing keeps its halves.
-    swingStepCounter_ = static_cast<size_t>(step < 0 ? step & 1 : step);
-    seekLanesToStep(static_cast<uint64_t>(std::max<int64_t>(step, 0)));
+    // Before ppq 0 the pattern counts backwards (GRA-U06). The swing counter wraps there: it keeps its halves and
+    // reaches 0 at ppq 0.
+    swingStepCounter_ = static_cast<size_t>(step);
+    seekLanesToStep(step);
     return !justBegan;
 }
 
@@ -740,7 +748,6 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // v1.5 Part 2: Length Jitter re-rolls pattern length on wrap.
             auto advanceLaneBySpeed = [this](auto& lane, size_t laneIdx) {
                 float& accum = laneAccumulators_[laneIdx];
-                float speed = laneSpeedMultipliers_[laneIdx];
 
                 // Apply speed curve modulation: curve offsets the center speed.
                 // Depth is written from the message thread, so load it once and
@@ -748,19 +755,17 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // separate loads could straddle a write and disagree.
                 const float curveDepth =
                     laneSpeedCurveDepths_[laneIdx].load(std::memory_order_relaxed);
-                if (laneSpeedCurveEnabled_[laneIdx].load(std::memory_order_relaxed) &&
-                    curveDepth > 0.0f) {
-                    float loopPos = static_cast<float>(lane.currentStep())
-                                  / std::max(1.0f, static_cast<float>(lane.length()));
-                    int tableIdx = std::clamp(
-                        static_cast<int>(loopPos * 255.0f), 0, 255);
-                    float curveVal = laneSpeedCurveTables_[laneIdx]
-                                     [static_cast<size_t>(tableIdx)];
-                    // curveVal 0.5 = no offset, 0.0 = -depth, 1.0 = +depth
-                    float offset = (curveVal - 0.5f) * 2.0f * curveDepth;
-                    speed *= (1.0f + offset);
-                    speed = std::clamp(speed, 0.1f, 8.0f);
-                }
+                const bool curved =
+                    laneSpeedCurveEnabled_[laneIdx].load(std::memory_order_relaxed) && curveDepth > 0.0f;
+                // Times the mean, so that one loop takes length / speed arp steps (GRA-031)
+                const float centerSpeed =
+                    laneSpeedMultipliers_[laneIdx] * (curved ? laneCurveMean(laneIdx, lane.length(), curveDepth) : 1.0f);
+                const auto speedHere = [&]() noexcept {
+                    if (!curved) return centerSpeed;
+                    const float factor = laneCurveFactor(laneIdx, lane.currentStep(), lane.length(), curveDepth);
+                    return std::clamp(centerSpeed * factor, 0.1f, 8.0f);
+                };
+                float speed = speedHere();
 
                 const float swing = laneSwingAmounts_[laneIdx];
                 uint8_t& counter = laneSwingCounters_[laneIdx];
@@ -807,6 +812,12 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
 
                     ++counter;
+                    if (curved) {
+                        // The rest of this arp step runs at the speed of the lane step it has reached
+                        const float reached = speedHere();
+                        accum *= reached / speed;
+                        speed = reached;
+                    }
                     threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };

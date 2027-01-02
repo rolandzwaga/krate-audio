@@ -5,13 +5,27 @@
 //
 // Covers the 13 scenarios from contracts/piano-roll-view.md Test Coverage
 // section. Tests use the humble-object logic header (no VSTGUI dependency)
-// per project convention (see pin_flag_strip_tests.cpp).
+// per project convention (see pin_flag_strip_tests.cpp); the last one drags over
+// the real view and reads the parameters.
 // =============================================================================
+
+#include <editor_lifecycle_harness.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include "controller/controller.h"
+#include "plugin_ids.h"
+#include "ui/piano_roll_view.h"
 #include "ui/piano_roll_view_logic.h"
+
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "vstgui/lib/cviewcontainer.h"
+
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <vector>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
 #ifndef KRATE_UNITY_ID
@@ -110,7 +124,7 @@ TEST_CASE("PianoRollView: click on a resting step places a note at the clicked r
 {
     Logic::MouseStateMachine sm;
     Logic::StepData restingC4{ 60, true };
-    sm.onLeftMouseDown(/*step=*/5, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/5, /*clickedPitch=*/67);
     auto edit = sm.onLeftMouseUp(restingC4);
     REQUIRE(edit.valid);
     CHECK(edit.step == 5);
@@ -126,7 +140,7 @@ TEST_CASE("PianoRollView: same-pitch click toggles rest",
 {
     Logic::MouseStateMachine sm;
     Logic::StepData noteAt67{ 67, false };
-    sm.onLeftMouseDown(/*step=*/5, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/5, /*clickedPitch=*/67);
     auto edit = sm.onLeftMouseUp(noteAt67);
     REQUIRE(edit.valid);
     CHECK(edit.step == 5);
@@ -142,7 +156,7 @@ TEST_CASE("PianoRollView: different-pitch click silently replaces",
 {
     Logic::MouseStateMachine sm;
     Logic::StepData noteAt67{ 67, false };
-    sm.onLeftMouseDown(/*step=*/5, /*pitch=*/70);
+    sm.onLeftMouseDown(/*clickedStep=*/5, /*clickedPitch=*/70);
     auto edit = sm.onLeftMouseUp(noteAt67);
     REQUIRE(edit.valid);
     CHECK(edit.step == 5);
@@ -158,7 +172,7 @@ TEST_CASE("PianoRollView: right-click sets rest on the clicked step",
 {
     Logic::MouseStateMachine sm;
     Logic::StepData noteAt67{ 67, false };
-    auto edit = sm.onRightMouseDown(/*step=*/10, noteAt67);
+    auto edit = Logic::MouseStateMachine::onRightMouseDown(/*clickedStep=*/10, noteAt67);
     REQUIRE(edit.valid);
     CHECK(edit.step == 10);
     CHECK(edit.pitch == 67); // preserved
@@ -172,7 +186,7 @@ TEST_CASE("PianoRollView: right-click on an already-resting step is idempotent",
 {
     Logic::MouseStateMachine sm;
     Logic::StepData restAt60{ 60, true };
-    auto edit = sm.onRightMouseDown(/*step=*/3, restAt60);
+    auto edit = Logic::MouseStateMachine::onRightMouseDown(/*clickedStep=*/3, restAt60);
     REQUIRE(edit.valid);
     CHECK(edit.isRest);          // still rest
     CHECK(edit.pitch == 60);
@@ -182,9 +196,8 @@ TEST_CASE("PianoRollView: right-click on an already-resting step is idempotent",
 TEST_CASE("PianoRollView: right-click out of range emits no edit",
           "[gradus][piano_roll][ui][fr032]")
 {
-    Logic::MouseStateMachine sm;
     Logic::StepData any{ 60, false };
-    auto edit = sm.onRightMouseDown(/*step=*/-1, any);
+    auto edit = Logic::MouseStateMachine::onRightMouseDown(/*clickedStep=*/-1, any);
     CHECK_FALSE(edit.valid);
 }
 
@@ -196,7 +209,7 @@ TEST_CASE("PianoRollView: drag locks pitch to start row and paints subsequent co
 {
     Logic::MouseStateMachine sm;
     // mouseDown at row 67, step 2.
-    sm.onLeftMouseDown(/*step=*/2, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/2, /*clickedPitch=*/67);
 
     // mouseMoved to step 3 — even with cursor at a different row, paint pitch
     // is the locked start pitch (67).
@@ -235,7 +248,7 @@ TEST_CASE("PianoRollView: drag NEVER toggles to rest even on a same-pitch cell",
           "[gradus][piano_roll][ui][fr031]")
 {
     Logic::MouseStateMachine sm;
-    sm.onLeftMouseDown(/*step=*/2, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/2, /*clickedPitch=*/67);
     // step 3 already has a note at pitch 67 — drag must still paint, NOT toggle.
     auto edit = sm.onMouseMovedDragging(3);
     REQUIRE(edit.valid);
@@ -340,7 +353,7 @@ TEST_CASE("PianoRollView: drag out of bounds clamps to in-range steps",
 
     // Drag locks pitch even when cursor moves off the grid.
     Logic::MouseStateMachine sm;
-    sm.onLeftMouseDown(/*step=*/2, /*pitch=*/80);
+    sm.onLeftMouseDown(/*clickedStep=*/2, /*clickedPitch=*/80);
     // After clamping, a "move to x=-50" yields step 0.
     int s = Logic::stepFromXClamped(-50.0f, kViewW, kLen);
     auto e = sm.onMouseMovedDragging(s);
@@ -356,13 +369,13 @@ TEST_CASE("PianoRollView: right-click during an in-flight drag emits rest and do
           "[gradus][piano_roll][ui][drag]")
 {
     Logic::MouseStateMachine sm;
-    sm.onLeftMouseDown(/*step=*/2, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/2, /*clickedPitch=*/67);
     auto paint = sm.onMouseMovedDragging(3);
     REQUIRE(paint.valid);
 
     // Right-click on a column mid-drag: emit a rest edit; drag remains.
     Logic::StepData any{ 70, false };
-    auto rest = sm.onRightMouseDown(/*step=*/5, any);
+    auto rest = Logic::MouseStateMachine::onRightMouseDown(/*clickedStep=*/5, any);
     REQUIRE(rest.valid);
     CHECK(rest.step == 5);
     CHECK(rest.isRest);
@@ -386,7 +399,7 @@ TEST_CASE("PianoRollView: state machine reset is idempotent",
           "[gradus][piano_roll][ui][lifecycle]")
 {
     Logic::MouseStateMachine sm;
-    sm.onLeftMouseDown(/*step=*/2, /*pitch=*/67);
+    sm.onLeftMouseDown(/*clickedStep=*/2, /*clickedPitch=*/67);
     auto e = sm.onMouseMovedDragging(3);
     REQUIRE(e.valid);
 
@@ -526,6 +539,182 @@ TEST_CASE("PianoRollView: hover transition changes report changed=true",
     CHECK(h3.step == 5);
     CHECK(h3.pitch == 72);
     CHECK(h3.changed == true);
+}
+
+// -----------------------------------------------------------------------------
+// A drag paints every column it touches, the first one too (Gradus audit GRA-027)
+// -----------------------------------------------------------------------------
+
+/// The edits the host sees, one letter per call, by parameter: "bpe" is one complete gesture.
+class GestureLog final : public Steinberg::Vst::IComponentHandler {
+public:
+    struct Call {
+        char action;
+        Steinberg::Vst::ParamID id;
+    };
+    std::vector<Call> calls;
+
+    Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID id) override { return log('b', id); }
+    Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue) override {
+        return log('p', id);
+    }
+    Steinberg::tresult PLUGIN_API endEdit(Steinberg::Vst::ParamID id) override { return log('e', id); }
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void** obj) override {
+        *obj = nullptr;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+
+private:
+    Steinberg::tresult log(char action, Steinberg::Vst::ParamID id) {
+        calls.push_back({.action = action, .id = id});
+        return Steinberg::kResultOk;
+    }
+};
+
+/// The view of a 16-step pattern on a controller; the mouse acts on the centre of a cell.
+class PianoRollMouse {
+public:
+    static constexpr int kColumnWidth = 20;
+
+    PianoRollMouse() {
+        Krate::TestSupport::ensureVstguiInitialized();
+        REQUIRE(controller_.initialize(nullptr) == Steinberg::kResultOk);
+        controller_.setComponentHandler(&host);
+        parent_ = VSTGUI::makeOwned<VSTGUI::CViewContainer>(size());
+        view_ = new ::Gradus::PianoRollView(size(), &controller_);
+        for (int step = 0; step < 16; ++step) setStep(step, 60, true);
+        REQUIRE(view_->attached(parent_.get()));
+        REQUIRE(view_->activeLengthForTest() == 16);
+    }
+    ~PianoRollMouse() {
+        view_->removed(parent_.get());
+        view_->forget();
+        controller_.setComponentHandler(nullptr);
+        controller_.terminate();
+    }
+    PianoRollMouse(const PianoRollMouse&) = delete;
+    PianoRollMouse& operator=(const PianoRollMouse&) = delete;
+    PianoRollMouse(PianoRollMouse&&) = delete;
+    PianoRollMouse& operator=(PianoRollMouse&&) = delete;
+
+    GestureLog host;
+
+    void setStep(int step, int pitch, bool rest) {
+        controller_.setParamNormalized(pitchId(step), pitch / 127.0);
+        controller_.setParamNormalized(restId(step), rest ? 1.0 : 0.0);
+    }
+    /// The view reads the parameters again, as it does when they change.
+    void refresh() {
+        view_->removed(parent_.get());
+        REQUIRE(view_->attached(parent_.get()));
+    }
+    void press(int step, int pitch) {
+        VSTGUI::CPoint where = cell(step, pitch);
+        REQUIRE(view_->onMouseDown(where, VSTGUI::kLButton) == VSTGUI::kMouseEventHandled);
+    }
+    void move(int step, int pitch) {
+        VSTGUI::CPoint where = cell(step, pitch);
+        (void)view_->onMouseMoved(where, VSTGUI::kLButton);
+    }
+    void release(int step, int pitch) {
+        VSTGUI::CPoint where = cell(step, pitch);
+        (void)view_->onMouseUp(where, VSTGUI::kLButton);
+    }
+    /// What the parameters hold: the pitch, "-" for a rest.
+    [[nodiscard]] std::string steps(int count) {
+        std::string text;
+        for (int step = 0; step < count; ++step) {
+            const bool rest = controller_.getParamNormalized(restId(step)) >= 0.5;
+            text += rest ? "-" : std::to_string(std::lround(controller_.getParamNormalized(pitchId(step)) * 127.0));
+            text += ' ';
+        }
+        return text;
+    }
+    /// How many complete gestures the host got for the pitch and for the rest flag of a step.
+    [[nodiscard]] std::size_t gestures(Steinberg::Vst::ParamID id) const {
+        std::string actions;
+        for (const auto& call : host.calls) {
+            if (call.id == id) actions += call.action;
+        }
+        std::size_t complete = 0;
+        for (std::size_t i = 0; i + 3 <= actions.size(); i += 3) complete += actions.compare(i, 3, "bpe") == 0 ? 1 : 0;
+        CHECK(actions.size() == 3 * complete);
+        return complete;
+    }
+    [[nodiscard]] static Steinberg::Vst::ParamID pitchId(int step) {
+        return ::Gradus::kArpSequencerNoteLaneStep0Id + static_cast<Steinberg::Vst::ParamID>(step);
+    }
+    [[nodiscard]] static Steinberg::Vst::ParamID restId(int step) {
+        return ::Gradus::kArpSequencerNoteLaneRestStep0Id + static_cast<Steinberg::Vst::ParamID>(step);
+    }
+
+private:
+    static VSTGUI::CRect size() { return {0, 0, 16 * kColumnWidth, Logic::kInnerContentHeight}; }
+    static VSTGUI::CPoint cell(int step, int pitch) {
+        return {(step + 0.5) * kColumnWidth, (Logic::kMidiHigh - pitch + 0.5) * Logic::kRowHeightPx};
+    }
+
+    ::Gradus::Controller controller_;
+    VSTGUI::SharedPointer<VSTGUI::CViewContainer> parent_;
+    ::Gradus::PianoRollView* view_ = nullptr;
+};
+
+TEST_CASE("PianoRollView: drag paint includes the start step", "[gradus][piano_roll][ui][fr031][GRA-027]")
+{
+    PianoRollMouse roll;
+    REQUIRE(roll.steps(5) == "- - - - - ");
+
+    SECTION("from a resting step 0 to step 3: four notes at the pitch of the press") {
+        roll.press(0, 67);
+        roll.move(1, 69);
+        roll.move(2, 65);
+        roll.move(3, 65);
+        roll.release(3, 65);
+        CHECK(roll.steps(5) == "67 67 67 67 - ");
+        for (int step = 0; step < 4; ++step) {
+            INFO("step " << step);
+            CHECK(roll.gestures(PianoRollMouse::pitchId(step)) == 1);
+            CHECK(roll.gestures(PianoRollMouse::restId(step)) == 1);
+        }
+    }
+
+    SECTION("a mouse that reports its next position three columns on paints the start step too") {
+        roll.press(0, 67);
+        roll.move(3, 67);
+        roll.release(3, 67);
+        CHECK(roll.steps(1) == "67 ");
+    }
+
+    SECTION("a start step that holds the pressed pitch stays a note: a drag never makes a rest") {
+        roll.setStep(4, 67, false);
+        roll.refresh();
+        roll.press(4, 67);
+        roll.move(3, 67);
+        roll.move(4, 67);
+        roll.release(4, 67);
+        CHECK(roll.steps(5) == "- - - 67 67 ");
+    }
+
+    SECTION("a start step that holds another pitch takes the pressed one") {
+        roll.setStep(0, 72, false);
+        roll.refresh();
+        roll.press(0, 67);
+        roll.move(1, 67);
+        roll.release(1, 67);
+        CHECK(roll.steps(3) == "67 67 - ");
+    }
+
+    SECTION("a click that stays in its column toggles the rest as before") {
+        for (const std::string expected : {"67 - ", "- - "}) {
+            roll.press(0, 67);
+            roll.move(0, 67);
+            roll.release(0, 67);
+            CHECK(roll.steps(2) == expected);
+        }
+    }
 }
 
 }} // namespace KRATE_UNITY_ID

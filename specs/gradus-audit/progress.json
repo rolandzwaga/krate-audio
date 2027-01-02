@@ -1351,6 +1351,173 @@
      "dsp_processors_tests": "green at bb8057f4 in /tmp/claude-0/s/383034252969/scratchpad/gradus-fix/run/b6-gate2.log; later commits change only nothing (no commit since)"
     }
    }
+  },
+  {
+   "n": 7,
+   "tasks": [
+    "T2.20",
+    "T2.21",
+    "T2.22",
+    "T2.24",
+    "T3.2"
+   ],
+   "base": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+   "cases": [
+    {
+     "task": "T2.20",
+     "findings": [
+      "GRA-025"
+     ],
+     "exe": "gradus_tests",
+     "name": "MidiDelayLaneEditor: sync does not show scrolled-out columns",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/midi_delay_lane_editor_test.cpp:107: FAILED:\n  CHECK_FALSE( timeKnob(*lane, 0).isVisible() )\nwith expansion:\n  !true\n\n-------------------------------------------------------------------------------\nMidiDelayLaneEditor: sync does not show scrolled-out columns\n  a sync changes nothing, wherever the lane stands\n-------------------------------------------------------------------------------\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/midi_delay_lane_editor_test.cpp:110",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "e7fb14d0524b01093443e9ea7d382c3c14181976"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"MidiDelayLaneEditor: sync does not show scrolled-out columns\"\nRandomness seeded to: 988683280\n===============================================================================\nAll tests passed (52 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.21",
+     "findings": [
+      "GRA-026"
+     ],
+     "exe": "gradus_tests",
+     "name": "Gradus: Delay lane paste restores every row",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/lane_clipboard_test.cpp:178: FAILED:\n  CHECK( setup.value(row.baseId, step) == Catch::Approx(step < 3 ? row.copied.at(step) : row.changed).margin(1e-6) )\nwith expansion:\n  0.0 == Approx( 1.0 )\nwith message:\n  Active of step 1\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/lane_clipboard_test.cpp:178: FAILED:\n  CHECK( setup.value(row.baseId, step) == Catch::Approx(step < 3 ? row.copied.at(step) : row.changed).margin(1e-6) )\nwith expansion:",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "4497de2ae909bfeb4c73c423382217c2afc52e9d"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gradus: Delay lane paste restores every row\"\nRandomness seeded to: 2915797554\n===============================================================================\nAll tests passed (294 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.22",
+     "findings": [
+      "GRA-027"
+     ],
+     "exe": "gradus_tests",
+     "name": "PianoRollView: drag paint includes the start step",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/piano_roll_view_test.cpp:676: FAILED:\n  CHECK( roll.steps(5) == \"67 67 67 67 - \" )\nwith expansion:\n  \"- 67 67 67 - \" == \"67 67 67 67 - \"\n\n/home/user/krate-audio/plugins/gradus/tests/unit/ui/piano_roll_view_test.cpp:679: FAILED:\n  CHECK( roll.gestures(PianoRollMouse::pitchId(step)) == 1 )\nwith expansion:\n  0 == 1\nwith message:",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "38129cc1c85b7ab1582537ceaa74b12bcfa23f0f"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"PianoRollView: drag paint includes the start step\"\nRandomness seeded to: 991488329\n===============================================================================\nAll tests passed (50 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.24",
+     "findings": [
+      "GRA-U05"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a ratchet hit with a long gate sounds until the next hit",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp:2327: FAILED:\n  CHECK( run.struckWhileSounding == 0 )\nwith expansion:\n  1 == 0\nwith message:\n  one key, ratchet 2, gate 105 %, ratchet swing 50 %, humanize 0 %, strum 0 ms\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp:2370: FAILED:\n  CHECK( tooShort == 0 )\nwith expansion:",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "33ec26dfcd687befcd326dc0ce4f8730b36d59c5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a ratchet hit with a long gate sounds until the next hit\"\nRandomness seeded to: 526057866\n===============================================================================\nAll tests passed (566 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.24",
+     "findings": [
+      "GRA-U05"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "Gate > 100% on ratcheted step: overlapping sub-notes",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp:1096: FAILED:\n  CHECK( noteOffs[0].sampleOffset == step0onset + 5512 )\nwith expansion:\n  8268 (0x204c) == 5512 (0x1588)\n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_ratcheting_test.cpp:1102: FAILED:\n  CHECK( std::prev(struckAgain)->type == ArpEvent::Type::NoteOff )\nwith expansion:\n  0 == 1\n",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "fa29284261ba3d20a08832b941cde2821f111526"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Gate > 100% on ratcheted step: overlapping sub-notes\"\nRandomness seeded to: 1716596880\n===============================================================================\nAll tests passed (9 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T2.24",
+     "findings": [
+      "GRA-U06"
+     ],
+     "exe": "gradus_tests",
+     "name": "Sequencer: the pattern counts backwards before beat 0",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/plugins/gradus/tests/unit/processor/sequencer_transport_gating_test.cpp:441: FAILED:\n  CHECK( std::equal(played.begin(), played.end(), expected.begin(), expected.end(), [](const SongNote& a, const SongNote& b) { return std::abs(a.ppq - b.ppq) <= kOnePosition && a.pitch == b.pitch && a.velocity == b.velocity; }) )\nwith expansion:\n  false\nwith messages:\n  start at beat -0.5\n  before beat 0\n  played pitch/velocity@beat: 60/100@-0.5 \n  expected:                   65/100@-0.5 \n",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "53b69d03149ae9362b69bd0405ee032df5f31df3"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Sequencer: the pattern counts backwards before beat 0\"\nRandomness seeded to: 355324618\n===============================================================================\nAll tests passed (534 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    },
+    {
+     "task": "T3.2",
+     "findings": [
+      "GRA-031"
+     ],
+     "exe": "dsp_processors_tests",
+     "name": "ArpeggiatorCore: a speed curve keeps the lane's mean speed",
+     "red": {
+      "result": "failed",
+      "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2131: FAILED:\n  CHECK( pace == Catch::Approx(static_cast<double>(speed)).margin(speed == 1.0f ? 0.05 : 0.03) )\nwith expansion:\n  0.88414252969368623 == Approx( 1.0 )\nwith message:\n  lane length 16, speed 1x, sine at depth 0.5: 0 1 2 3 4 6 7 9 9 10 11 11 12 12\n  13 13 14 15 15 0 1 2 4 5 7 8 9 10 10 11 12 12 \n\n/home/user/krate-audio/dsp/tests/unit/processors/arpeggiator_core_lanes_test.cpp:2131: FAILED:\n  CHECK( pace == Catch::Approx(static_cast<double>(speed)).margin(speed == 1.0f ? 0.05 : 0.03) )",
+      "head": "613fe7c23954b588c0815c34c10f9f7c937c53df",
+      "body": "128ed2c33e12c52dc5bd9c893977a213454af410"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"ArpeggiatorCore: a speed curve keeps the lane's mean speed\"\nRandomness seeded to: 1532318080\n===============================================================================\nAll tests passed (96 assertions in 1 test case)",
+      "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+      "dirty": false
+     }
+    }
+   ],
+   "closed": {
+    "head": "3e8b05495f963acff5b8792b37462a00d7054b0f",
+    "done": [
+     "T2.20",
+     "T2.21",
+     "T2.22",
+     "T2.24",
+     "T3.2"
+    ],
+    "checked_with": "validator",
+    "skipped_suites": {
+     "dsp_systems_tests": "no case affected (run-gate scope: 0 of 1957); the one reached TU under unit/systems, nonfinite_setters_test.cpp, builds into dsp_ieee_tests, gated green in gate-ieee.log"
+    }
+   }
   }
  ]
 }

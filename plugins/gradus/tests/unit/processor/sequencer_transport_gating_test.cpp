@@ -414,12 +414,13 @@ void buildSixStepPattern(ParamChanges& p)
     }
 }
 
-/// What the six steps play on the 1/8 grid lines of [from, to): the pitch follows from the position alone.
+/// What the six steps play on the 1/8 grid lines of [from, to): the pitch follows from the position alone. Before beat 0
+/// the pattern runs on backwards, so the sixth step is the last one before it.
 std::vector<SongNote> sixStepsBetween(double from, double to)
 {
     std::vector<SongNote> notes;
-    for (int step = 0; step * 0.5 < to - kOnePosition; ++step) {
-        if (step * 0.5 >= from - kOnePosition) notes.push_back({step * 0.5, 60 + step % 6, 100});
+    for (int step = static_cast<int>(std::floor(from * 2.0)); step * 0.5 < to - kOnePosition; ++step) {
+        if (step * 0.5 >= from - kOnePosition) notes.push_back({step * 0.5, 60 + ((step % 6) + 6) % 6, 100});
     }
     return notes;
 }
@@ -538,6 +539,115 @@ TEST_CASE("Sequencer: the note at a song position does not depend on where playb
         setup.add(static_cast<ParamID>(kArpConditionLaneStep0Id + 2),
                   static_cast<int>(Krate::DSP::TrigCondition::Ratio_2_3) / 17.0);
         checkAgainstSongStart();
+    }
+}
+
+// =============================================================================
+// A count-in: the host starts before beat 0 (Gradus audit T2.24, GRA-U06)
+// =============================================================================
+
+TEST_CASE("Sequencer: the pattern counts backwards before beat 0", "[gradus][processor][sequencer][transport]")
+{
+    constexpr double kEnd = 6.9;
+    constexpr std::array<double, 5> kStarts = {-0.5, -1.49, -2.0, -4.0, -8.0};
+    ParamChanges setup;
+    buildSixStepPattern(setup);
+
+    /// The count-in and the song on their own: each has its defect.
+    const auto checkCountIn = [](const std::vector<SongNote>& played, const std::vector<SongNote>& expected, double from,
+                                 double to) {
+        {
+            INFO("before beat 0");
+            checkSongNotes(notesBetween(played, from, 0.0), notesBetween(expected, from, 0.0));
+        }
+        INFO("from beat 0 on");
+        checkSongNotes(notesBetween(played, 0.0, to), notesBetween(expected, 0.0, to));
+    };
+
+    SECTION("six steps, starts from half a beat to two bars before beat 0") {
+        for (const double start : kStarts) {
+            INFO("start at beat " << start);
+            SongPlayer song(setup);
+            checkCountIn(song.play(start, kEnd), sixStepsBetween(start, kEnd), start, kEnd);
+            CHECK(song.stop() == 0);
+        }
+    }
+
+    SECTION("a locate from before beat 0 into the song and back") {
+        SongPlayer song(setup);
+        checkSongNotes(song.play(-2.0, 1.2), sixStepsBetween(-2.0, 1.2));
+        checkSongNotes(song.play(5.5, 7.2), sixStepsBetween(5.5, 7.2));
+        checkSongNotes(song.play(-1.0, 3.4), sixStepsBetween(-1.0, 3.4));
+        CHECK(song.stop() == 0);
+    }
+
+    // What plays from beat 0 in a song that starts there is the reference. The pattern repeats after `period` beats, so
+    // the count-in plays what the song plays as long before a later multiple of it, `repeat`.
+    const auto songAround = [](const std::vector<SongNote>& song, double repeat, double from, double to) {
+        std::vector<SongNote> notes = notesBetween(song, repeat + from, repeat);
+        for (auto& note : notes) note.ppq -= repeat;
+        const auto after = notesBetween(song, 0.0, to);
+        notes.insert(notes.end(), after.begin(), after.end());
+        return notes;
+    };
+    const auto checkAgainstSongStart = [&](double period, double repeat) {
+        SongPlayer fromStart(setup);
+        const auto reference = fromStart.play(0.0, repeat + period);
+        REQUIRE(reference.size() > 8);
+        {
+            INFO("the song repeats after " << period << " beats");
+            auto again = notesBetween(reference, repeat, repeat + period - 0.1);
+            for (auto& note : again) note.ppq -= period;
+            checkSongNotes(again, notesBetween(reference, repeat - period, repeat - 0.1));
+        }
+        for (const double start : kStarts) {
+            INFO("start at beat " << start);
+            SongPlayer song(setup);
+            checkCountIn(song.play(start, kEnd), songAround(reference, repeat, start, kEnd), start, kEnd);
+            CHECK(song.stop() == 0);
+        }
+        INFO("a locate from before beat 0 into the song and back");
+        SongPlayer song(setup);
+        checkSongNotes(song.play(-2.0, 1.2), songAround(reference, repeat, -2.0, 1.2));
+        checkSongNotes(song.play(5.5, 7.2), notesBetween(reference, 5.5, 7.2));
+        checkSongNotes(song.play(-4.0, 3.4), songAround(reference, repeat, -4.0, 3.4));
+        CHECK(song.stop() == 0);
+    };
+
+    SECTION("with Swing 50 %") {
+        setup.add(Gradus::kArpSwingId, 50.0 / 75.0);
+        checkAgainstSongStart(3.0, 12.0);
+    }
+
+    SECTION("with a lane at another speed and with lane swing") {
+        using namespace Gradus;
+        setup.add(kArpVelocityLaneLengthId, 4.0 / 31.0);  // length 5
+        for (int i = 0; i < 5; ++i) setup.add(static_cast<ParamID>(kArpVelocityLaneStep0Id + i), 0.2 * (i + 1));
+        setup.add(kArpVelocityLaneSpeedId, 1.0 / 9.0);  // 0.5x
+        setup.add(kArpVelocityLaneSwingId, 50.0 / 75.0);
+        setup.add(kArpSequencerNoteLaneSpeedId, 2.0 / 9.0);  // 0.75x
+        // Two cycles of the velocity lane (its swing goes long, short over five steps) and five of the notes: 40 steps
+        checkAgainstSongStart(20.0, 20.0);
+    }
+
+    SECTION("with conditions: 1:2 and 1:3 count backwards too, First plays at beat 0 and not before") {
+        using namespace Gradus;
+        setup.add(kArpConditionLaneLengthId, 2.0 / 31.0);  // length 3: First, 1:2, 1:3
+        constexpr std::array<Krate::DSP::TrigCondition, 3> kConditions = {
+            Krate::DSP::TrigCondition::First, Krate::DSP::TrigCondition::Ratio_1_2, Krate::DSP::TrigCondition::Ratio_1_3};
+        for (size_t i = 0; i < kConditions.size(); ++i) {
+            setup.add(static_cast<ParamID>(kArpConditionLaneStep0Id + i), static_cast<int>(kConditions.at(i)) / 17.0);
+        }
+        {
+            SongPlayer song(setup);
+            const auto atStart = song.play(-3.0, 1.4);
+            CHECK(notesBetween(atStart, 0.0, 0.4).size() == 1);  // First
+            CHECK(notesBetween(atStart, -1.5, -1.4).empty());    // the cycle before it
+            CHECK(song.stop() == 0);
+        }
+        // Six cycles of the lane are 18 steps. First belongs to the first of them alone, so the count-in is read before
+        // beat 18, where no cycle is the first.
+        checkAgainstSongStart(9.0, 18.0);
     }
 }
 

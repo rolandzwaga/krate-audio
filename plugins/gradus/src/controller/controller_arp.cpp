@@ -4,13 +4,27 @@
 
 #include "controller.h"
 #include "../plugin_ids.h"
+#include "../ui/midi_delay_lane_editor.h"
 #include "ui/arp_lane_editor.h"
 #include "ui/arp_modifier_lane.h"
 #include "ui/arp_condition_lane.h"
 #include "ui/arp_chord_lane.h"
 #include "ui/arp_inversion_lane.h"
 
+#include <array>
+#include <tuple>
+
 namespace Gradus {
+
+namespace {
+
+// The first step's parameter of each row of the Delay lane, by KnobRow.
+constexpr std::array<uint32_t, MidiDelayLaneEditor::kRowCount> kDelayRowBaseIds = {
+    kArpMidiDelayActiveStep0Id,   kArpMidiDelayTimeModeStep0Id, kArpMidiDelayTimeStep0Id,
+    kArpMidiDelayFeedbackStep0Id, kArpMidiDelayVelDecayStep0Id, kArpMidiDelayPitchShiftStep0Id,
+    kArpMidiDelayGateScaleStep0Id};
+
+} // namespace
 
 // Gradus addresses its arp lanes in TWO different orders, and they disagree at
 // indices 3/4/5:
@@ -94,6 +108,15 @@ void Controller::onLaneCopy(EditorWindows::Window& window, int laneIndex) {
     for (int32_t i = 0; i < len; ++i) {
         clipboard_.values[static_cast<size_t>(i)] = lane->getNormalizedStepValue(i);
     }
+    if (const auto* delayLane = dynamic_cast<const MidiDelayLaneEditor*>(lane)) {
+        static_assert(std::tuple_size_v<decltype(delayClipboard_)> == kDelayRowBaseIds.size());
+        for (size_t row = 0; row < delayClipboard_.size(); ++row) {
+            for (int32_t i = 0; i < len; ++i) {
+                delayClipboard_[row][static_cast<size_t>(i)] =
+                    delayLane->getStepValue(i, static_cast<MidiDelayLaneEditor::KnobRow>(row));
+            }
+        }
+    }
     clipboard_.length = len;
     clipboard_.sourceType = static_cast<Krate::Plugins::ClipboardLaneType>(
         lane->getLaneTypeId());
@@ -101,8 +124,8 @@ void Controller::onLaneCopy(EditorWindows::Window& window, int laneIndex) {
 
     windows_.forEach([](EditorWindows::Window& each) {
         for (int i = 0; i < kArpLaneCount; ++i) {
-            if (auto* l = getArpLane(each, i))
-                l->setPasteEnabled(true);
+            if (auto* laneOfWindow = getArpLane(each, i))
+                laneOfWindow->setPasteEnabled(true);
         }
     });
 }
@@ -117,24 +140,33 @@ void Controller::onLanePaste(EditorWindows::Window& window, int targetLaneIndex)
     uint32_t lengthParamId = getArpLaneLengthParamId(targetLaneIndex);
     if (stepBaseId == 0 || lengthParamId == 0) return;
 
-    for (int32_t i = 0; i < clipboard_.length; ++i) {
-        uint32_t paramId = stepBaseId + static_cast<uint32_t>(i);
-        float value = clipboard_.values[static_cast<size_t>(i)];
-
+    const auto edit = [this](uint32_t paramId, float value) {
         beginEdit(paramId);
         performEdit(paramId, static_cast<double>(value));
         setParamNormalized(paramId, static_cast<double>(value));
         endEdit(paramId);
+    };
 
-        lane->setNormalizedStepValue(i, value);
+    auto* delayLane = dynamic_cast<MidiDelayLaneEditor*>(lane);
+    if (delayLane != nullptr && static_cast<int32_t>(clipboard_.sourceType) == delayLane->getLaneTypeId()) {
+        // Delay lane to Delay lane: all seven rows
+        for (size_t row = 0; row < delayClipboard_.size(); ++row) {
+            for (int32_t i = 0; i < clipboard_.length; ++i) {
+                const float value = delayClipboard_[row][static_cast<size_t>(i)];
+                edit(kDelayRowBaseIds[row] + static_cast<uint32_t>(i), value);
+                delayLane->setStepValue(i, static_cast<MidiDelayLaneEditor::KnobRow>(row), value);
+            }
+        }
+    } else {
+        for (int32_t i = 0; i < clipboard_.length; ++i) {
+            const float value = clipboard_.values[static_cast<size_t>(i)];
+            edit(stepBaseId + static_cast<uint32_t>(i), value);
+            lane->setNormalizedStepValue(i, value);
+        }
     }
 
     if (clipboard_.length != lane->getActiveLength()) {
-        float normalizedLength = static_cast<float>(clipboard_.length - 1) / 31.0f;
-        beginEdit(lengthParamId);
-        performEdit(lengthParamId, static_cast<double>(normalizedLength));
-        setParamNormalized(lengthParamId, static_cast<double>(normalizedLength));
-        endEdit(lengthParamId);
+        edit(lengthParamId, static_cast<float>(clipboard_.length - 1) / 31.0f);
 
         lane->setLength(clipboard_.length);
     }
