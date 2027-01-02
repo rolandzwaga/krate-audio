@@ -92,6 +92,8 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     // What the host sends the MIDI controllers to (getMidiControllerAssignment): not for the user, never saved
     parameters.addParameter(STR16("MIDI Panic"), nullptr, 0, 0.0,
         ParameterInfo::kCanAutomate | ParameterInfo::kIsHidden, kMidiPanicId);
+    parameters.addParameter(STR16("Sustain Pedal"), nullptr, 1, 0.0,
+        ParameterInfo::kCanAutomate | ParameterInfo::kIsHidden, kMidiSustainId);
 
     // Preset manager
     createPresetManager({}, {});
@@ -282,11 +284,17 @@ tresult PLUGIN_API Controller::getMidiControllerAssignment(
 {
     if (busIndex != 0)
         return kResultFalse;
-    if (midiControllerNumber == kCtrlAllSoundsOff || midiControllerNumber == kCtrlAllNotesOff) {
-        id = kMidiPanicId;
-        return kResultOk;
+    switch (midiControllerNumber) {
+        case kCtrlAllSoundsOff:
+        case kCtrlAllNotesOff:
+            id = kMidiPanicId;
+            return kResultOk;
+        case kCtrlSustainOnOff:
+            id = kMidiSustainId;
+            return kResultOk;
+        default:
+            return kResultFalse;
     }
-    return kResultFalse;
 }
 
 // ==============================================================================

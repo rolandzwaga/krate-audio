@@ -378,6 +378,10 @@ Gradus shares arpeggiator parameter IDs (3000-3387) with Ruinae's arpeggiator se
 
 ---
 
+## Sustain Pedal
+
+In Live, the sustain pedal (CC 64) holds the arp: keys you release while it is down keep playing until it goes up. Keys you still hold at that moment play on, and a chord that Latch holds stays latched. In Sequencer mode the pedal does nothing.
+
 ## MIDI Output
 
 Gradus outputs arpeggiated notes as standard VST3 MIDI events. To use Gradus as a pattern source for another instrument:

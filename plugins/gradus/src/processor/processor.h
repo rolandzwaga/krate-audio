@@ -104,10 +104,10 @@ public:
     void snapToParameters() noexcept;
 
     /// At least every parameter the controller registers: every ID lies in [kArpBaseId, kArpSequencerNoteLaneEndId]
-    /// or in [kAuditionEnabledId, kAuditionDecayId], or is kMidiPanicId.
+    /// or in [kAuditionEnabledId, kAuditionDecayId], or is kMidiPanicId or kMidiSustainId.
     static constexpr std::size_t kMaxParamQueues = 1024;
     static_assert(static_cast<std::size_t>(kArpSequencerNoteLaneEndId - kArpBaseId + 1)
-                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1) + 1
+                          + static_cast<std::size_t>(kAuditionDecayId - kAuditionEnabledId + 1) + 2
                       <= kMaxParamQueues,
                   "one automation queue per registered parameter");
 
@@ -150,6 +150,20 @@ private:
     // Set on setActive(false) when note-off obligations were recorded for the
     // first process() after reactivation to discharge; see setActive().
     bool pendingDeactivateFlush_{false};
+
+    // The sustain pedal (GRA-F303). In Live it holds back the release of a key, so the key stays in the arp; in Sequencer
+    // mode nothing is held back. The arp counts the presses of a key (GRA-F301) and has to get one release for each, so
+    // these are counts too, which the shared SustainLatch does not keep.
+    bool pedalDown_{false};
+    /// Per key: presses without a release, since the last panic or activation. A late release holds back nothing.
+    std::array<std::uint8_t, 128> keysDown_{};
+    std::array<std::uint8_t, 128> heldBackReleases_{};
+    /// Any release is held back: the arp plays on without a key, for getTailSamples (any thread).
+    std::atomic<bool> pedalHoldsKeys_{false};
+    /// The releases that the pedal held back reach the arp now.
+    void sendHeldBackReleases() noexcept;
+    /// The arp has forgotten every key (a panic, an activation): no release of them counts.
+    void forgetKeys() noexcept;
 
     // Transport state
     bool wasTransportPlaying_{false};

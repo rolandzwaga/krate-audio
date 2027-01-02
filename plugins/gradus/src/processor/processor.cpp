@@ -142,6 +142,8 @@ tresult PLUGIN_API Processor::setActive(TBool state)
             midiDelay_.reset();
         (*slicer_).reset();
         wasTransportPlaying_ = false;  // a transport that plays on gives Sequencer mode its rising edge
+        forgetKeys();
+        pedalDown_ = false;
         // setActive(false) silenced the audition voices, and a fresh voice starts at phase 0; they are also allocated as
         // on a fresh instance.
         auditionAllocator_.reset();
@@ -244,9 +246,9 @@ namespace {
 
 } // namespace
 
-// BR-136 (block-rate design 2.6): kInfiniteTail while Latch is Hold or Add (the arp
-// plays on after the keys are released) or the Source is Sequencer (it plays from the
-// transport with no key). Otherwise the audition voice's release plus the longest
+// BR-136 (block-rate design 2.6): kInfiniteTail while Latch is Hold or Add, or the pedal
+// holds a released key (the arp plays on after the keys are released), or the Source is
+// Sequencer (it plays from the transport with no key). Otherwise the audition voice's release plus the longest
 // MIDI-echo chain over the active delay steps with repeats, by MidiNoteDelay's own law
 // (toNextRepeat): with d the step's delay (calculateDelaySamples: Free clamp(ms, 10, 2000),
 // Synced the note value at the last call's tempo), n the repeats (0 to 16) that a source
@@ -259,7 +261,8 @@ uint32 PLUGIN_API Processor::getTailSamples()
 {
     using Krate::DSP::MidiNoteDelay;
     constexpr auto kRelaxed = std::memory_order_relaxed;
-    if (arpParams_.latchMode.load(kRelaxed) != 0 || arpParams_.sourceMode.load(kRelaxed) == 1) {
+    if (arpParams_.latchMode.load(kRelaxed) != 0 || pedalHoldsKeys_.load(kRelaxed)
+        || arpParams_.sourceMode.load(kRelaxed) == 1) {
         return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
     }
 
@@ -466,7 +469,7 @@ void Processor::onNoteOn(int16 pitch, float velocity) noexcept
     // NaN passes the dispatcher's velocity <= 0 test: a non-finite velocity is a note-off here, as before. Treating
     // it as a note-on would hold the pitch forever and over-count physicalKeysHeld_.
     if (!Krate::DSP::detail::isFinite(velocity)) {
-        arpCore_.noteOff(static_cast<uint8_t>(pitch));
+        onNoteOff(pitch);
         return;
     }
     // Round, do not truncate. The output path divides by
@@ -480,14 +483,42 @@ void Processor::onNoteOn(int16 pitch, float velocity) noexcept
     // hardening, not a live-path change).
     const long midiVelocity = std::lround(
         static_cast<double>(velocity) * 127.0);
-    arpCore_.noteOn(
-        static_cast<uint8_t>(pitch),
-        static_cast<uint8_t>(std::clamp(midiVelocity, 1L, 127L)));
+    const auto key = static_cast<uint8_t>(pitch);
+    arpCore_.noteOn(key, static_cast<uint8_t>(std::clamp(midiVelocity, 1L, 127L)));
+    if (key < keysDown_.size() && keysDown_[key] < UINT8_MAX) {
+        ++keysDown_[key];
+    }
 }
 
 void Processor::onNoteOff(int16 pitch) noexcept
 {
-    arpCore_.noteOff(static_cast<uint8_t>(pitch));
+    const auto key = static_cast<uint8_t>(pitch);
+    if (key < keysDown_.size() && keysDown_[key] > 0) {
+        --keysDown_[key];
+        if (pedalDown_ && arpCore_.sourceMode() == SourceMode::Live && heldBackReleases_[key] < UINT8_MAX) {
+            ++heldBackReleases_[key];
+            pedalHoldsKeys_.store(true, std::memory_order_relaxed);
+            return;
+        }
+    }
+    arpCore_.noteOff(key);
+}
+
+void Processor::sendHeldBackReleases() noexcept
+{
+    for (size_t key = 0; key < heldBackReleases_.size(); ++key) {
+        for (; heldBackReleases_[key] > 0; --heldBackReleases_[key]) {
+            arpCore_.noteOff(static_cast<uint8_t>(key));
+        }
+    }
+    pedalHoldsKeys_.store(false, std::memory_order_relaxed);
+}
+
+void Processor::forgetKeys() noexcept
+{
+    keysDown_.fill(0);
+    heldBackReleases_.fill(0);
+    pedalHoldsKeys_.store(false, std::memory_order_relaxed);
 }
 
 void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept
@@ -944,7 +975,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
     // Block-rate adoption step 3 (T3.23, design 2.7 and 5.1). The class follows the controller's registration
     // (registerArpParams, registerSequencerNoteLaneParams, Controller::initialize): stepCount > 0 is Discrete (a step
     // at its offset), stepCount 0 Continuous (the host's curve at the reference cell's ticks), Dice and the MIDI panic
-    // Trigger.
+    // Trigger, the sustain pedal Pedal.
     // Gradus_BlockRate_PolicyFollowsStepCount compares this table with the controller.
     using Krate::Plugins::AutomationPolicy;
     constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
@@ -996,6 +1027,7 @@ Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
         {.lo = kAuditionWaveformId, .hi = kAuditionWaveformId, .is = kDiscrete},  // 3-entry list
         {.lo = kAuditionDecayId, .hi = kAuditionDecayId, .is = kContinuous},  // 10-2000 ms
         {.lo = kMidiPanicId, .hi = kMidiPanicId, .is = AutomationPolicy::Trigger},  // CC 123 sends 0 again and again
+        {.lo = kMidiSustainId, .hi = kMidiSustainId, .is = AutomationPolicy::Pedal},
     };
     for (const Range& r : kTable) {
         if (id >= r.lo && id <= r.hi) {
@@ -1024,8 +1056,18 @@ void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPoli
     // All Sound Off or All Notes Off, 0 included: the keys, the latch and the waiting echoes are gone, and the slice
     // that starts here sends the NoteOffs (GRA-F302).
     if (id == kMidiPanicId) {
+        forgetKeys();
         arpCore_.allNotesOff();
         midiDelay_.flushWithNoteOffs();
+        return;
+    }
+
+    // The sustain pedal going up is the release of the keys that it held (GRA-F303).
+    if (id == kMidiSustainId) {
+        pedalDown_ = value >= 0.5;
+        if (!pedalDown_) {
+            sendHeldBackReleases();
+        }
         return;
     }
 
@@ -1344,6 +1386,8 @@ void Processor::applyParamsToEngine()
         const int newSourceMode = std::clamp(
             arpParams_.sourceMode.load(std::memory_order_relaxed), 0, 1);
         if (newSourceMode != prevSourceMode_) {
+            // The Sequencer knows no pedal: a key that only the pedal held would transpose the pattern (GRA-F303).
+            sendHeldBackReleases();
             // Panic note-off for any sounding programmed note BEFORE handing
             // the pipeline to the new source. requestPanicNoteOff() sets the
             // arp's needsDisableNoteOff_ flag; the next processBlock() emits
