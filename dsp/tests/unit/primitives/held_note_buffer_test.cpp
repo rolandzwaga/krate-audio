@@ -10,6 +10,8 @@
 #include <krate/dsp/primitives/held_note_buffer.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <set>
 #include <vector>
 
@@ -1472,6 +1474,78 @@ TEST_CASE("NoteSelector: reseed restarts the random sequence", "[primitives][hel
     fresh.setMode(ArpMode::Random);
     fresh.setOctaveRange(1);
     CHECK(picks(fresh) == first);
+}
+
+// Gradus audit GRA-046: each degree kept one held note, Chromatic only the first seven keys, and the eighth degree of
+// the diminished scales was refused, so keys the player held stayed silent.
+TEST_CASE("NoteSelector - Markov reaches every held note", "[note_selector_markov]") {
+    struct HeldSet {
+        const char* name;
+        ScaleType scale;
+        std::vector<uint8_t> keys;
+    };
+    const std::vector<HeldSet> sets{
+        {"Major, an octave doubling", ScaleType::Major, {60, 72}},
+        {"Major, a triad with its octave", ScaleType::Major, {60, 64, 67, 72}},
+        {"Major, a key outside the scale", ScaleType::Major, {60, 61}},
+        {"Chromatic, nine keys", ScaleType::Chromatic, {60, 62, 64, 65, 67, 69, 71, 72, 74}},
+        {"Diminished W-H, all eight degrees", ScaleType::DiminishedWH, {60, 62, 63, 65, 66, 68, 69, 71}},
+    };
+    for (const auto& set : sets) {
+        HeldNoteBuffer held;
+        for (const uint8_t key : set.keys) held.noteOn(key, 100);
+
+        NoteSelector selector(42);
+        selector.setMarkovMatrix(makeUniformMatrix());
+        selector.setMarkovScaleContext(set.scale, 0);
+        selector.setMode(ArpMode::Markov);
+        selector.setOctaveRange(1);
+
+        std::array<int, 128> plays{};
+        for (int i = 0; i < 7000; ++i) {
+            const auto r = selector.advance(held);
+            REQUIRE(r.count == 1);
+            ++plays[r.notes[0]];
+        }
+        for (const uint8_t key : set.keys) {
+            INFO(set.name << ": key " << static_cast<int>(key));
+            CHECK(plays[key] >= 200);
+        }
+    }
+}
+
+// Gradus audit GRA-014: the note nearest to the last one was the last one itself, so the mode never moved.
+TEST_CASE("NoteSelector - Gravity visits every held note, nearest first", "[note_selector_gravity]") {
+    const auto play = [](const std::vector<uint8_t>& keys, int steps) {
+        HeldNoteBuffer held;
+        for (const uint8_t key : keys) held.noteOn(key, 100);
+        NoteSelector selector(42);
+        selector.setMode(ArpMode::Gravity);
+        selector.setOctaveRange(1);
+        std::vector<int> notes;
+        for (int i = 0; i < steps; ++i) {
+            const auto r = selector.advance(held);
+            REQUIRE(r.count == 1);
+            notes.push_back(r.notes[0]);
+        }
+        return notes;
+    };
+
+    SECTION("a triad") {
+        CHECK(play({60, 64, 67}, 9) == std::vector<int>{60, 64, 67, 64, 60, 64, 67, 64, 60});
+    }
+    SECTION("seven keys") {
+        const std::vector<uint8_t> keys{48, 50, 55, 62, 64, 69, 71};
+        const auto notes = play(keys, 70);
+        for (const uint8_t key : keys) {
+            INFO("key " << static_cast<int>(key));
+            CHECK(std::count(notes.begin(), notes.end(), static_cast<int>(key)) >= 5);
+        }
+        CHECK(std::adjacent_find(notes.begin(), notes.end()) == notes.end());  // never twice in a row
+    }
+    SECTION("one key repeats") {
+        CHECK(play({60}, 5) == std::vector<int>(5, 60));
+    }
 }
 
 }} // namespace KRATE_UNITY_ID
