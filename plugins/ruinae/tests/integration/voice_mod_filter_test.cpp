@@ -452,6 +452,7 @@ const Krate::DSP::RuinaeVoice& soundingVoice(const VoiceRouteTestProcessor& proc
 
 /// Plays `pitch` at `velocity` with `params` in the first block, renders `numBlocks`
 /// blocks of `blockSize` samples and calls `afterBlock(blockIndex)` after each block.
+/// What `afterBlock` puts into `params` reaches the next block.
 template <typename AfterBlock>
 void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData& params,
               int numBlocks, size_t blockSize, AfterBlock&& afterBlock) {
@@ -463,7 +464,6 @@ void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData&
     Steinberg::Vst::AudioBusBuffers outputBus{};
     outputBus.numChannels = 2;
     outputBus.channelBuffers32 = channelBuffers;
-    MockParameterChanges emptyParams;
     Steinberg::Vst::ProcessData data{};
     data.processMode = Steinberg::Vst::kRealtime;
     data.symbolicSampleSize = Steinberg::Vst::kSample32;
@@ -474,9 +474,9 @@ void playNote(Ruinae::Processor& proc, float velocity, MockParamChangesWithData&
     data.inputEvents = &events;
     for (int b = 0; b < numBlocks; ++b) {
         proc.process(data);
+        params.clear();
         afterBlock(b);
         events.clear();
-        data.inputParameterChanges = &emptyParams;
     }
 }
 
@@ -535,23 +535,34 @@ TEST_CASE("Voice route curve and smoothing are applied",
         sendVoiceModRoute(*proc, 0, /*GateOutput*/ 4, /*FilterCutoff*/ 0, 1.0,
                           /*curve*/ 0, /*smoothMs*/ 50.0);
         constexpr size_t kBlock = 32;
-        constexpr int kBlocks = 600;  // ~0.44 s
+        constexpr int kBlocks = 800;  // ~0.58 s
+        constexpr int kOpenAfter = 300;  // ~0.22 s
         std::vector<float> offsets;
         offsets.reserve(kBlocks);
+        // The step comes while the note sounds: every step of the trance gate is
+        // closed, then the gate is switched off, which reads as open. A note on a
+        // silent voice starts on its route's value, without a rise (RUI-F103).
         MockParamChangesWithData params;
-        playNote(*proc, 1.0f, params, kBlocks, kBlock, [&](int) {
+        params.addChange(Ruinae::kTranceGateEnabledId, 1.0);
+        for (Steinberg::Vst::ParamID i = 0; i < 16; ++i) {
+            params.addChange(Ruinae::kTranceGateStepLevel0Id + i, 0.0);
+        }
+        playNote(*proc, 1.0f, params, kBlocks, kBlock, [&](int block) {
             offsets.push_back(soundingVoice(*proc).getModRouteOffset(VoiceModDest::FilterCutoff));
+            if (block == kOpenAfter) params.addChange(Ruinae::kTranceGateEnabledId, 0.0);
         });
+        const float closedValue = offsets[kOpenAfter];
         const float finalValue = offsets.back();
-        INFO("settled offset " << finalValue << " st");
+        INFO("offset " << closedValue << " st with the gate closed, settled " << finalValue << " st");
+        REQUIRE(closedValue == Approx(0.0f).margin(0.5f));
         REQUIRE(finalValue == Approx(48.0f).margin(0.5f));
 
         // First crossing of `level` (fraction of the settled value), interpolated
         // between block ends, in ms after the note-on.
         auto crossingMs = [&](float level) {
             const float threshold = level * finalValue;
-            float prev = 0.0f;
-            for (size_t b = 0; b < offsets.size(); ++b) {
+            float prev = closedValue;
+            for (size_t b = kOpenAfter; b < offsets.size(); ++b) {
                 if (offsets[b] >= threshold) {
                     const float frac = (offsets[b] > prev)
                         ? (threshold - prev) / (offsets[b] - prev) : 1.0f;
