@@ -619,7 +619,11 @@ TEST_CASE("Sequencer: re-activation while the transport plays does not strand th
         h.proc->setActive(static_cast<TBool>(true));
         started.clear();
         call(true);
-        CHECK(started == std::vector<int>{60});  // the play edge still restarts the pattern
+        CHECK(started.empty());  // the play edge waits for the next grid line (ruling on GRA-021)
+        for (int b = 0; b < 50 && started.empty(); ++b) call(true);
+        CHECK(started == std::vector<int>{63});  // and goes on with the step of the song position
+        CHECK(ppq > 1.5);  // that call held the grid line of step 3
+        CHECK(ppq - kBlockSize / h.ctx.sampleRate * 2.0 <= 1.5);
         for (int b = 0; b < 190; ++b) call(false);  // stopped, 2 s
         checkNothingHangs();
         CHECK(h.outstanding() == 0);
