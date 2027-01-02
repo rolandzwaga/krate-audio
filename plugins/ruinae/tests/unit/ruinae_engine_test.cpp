@@ -3449,10 +3449,12 @@ struct PanRig {
         render(0.2);
     }
 
-    /// The change happens now; no channel may step harder in the next 128 samples than before.
-    void checkNoStepAt(size_t changeAt) const {
+    /// The change happens now; no channel may step harder in the next 128 samples than before. A change that makes
+    /// a channel louder for good has settled from `settledFrom` on: the louder of the two levels is the measure.
+    void checkNoStepAt(size_t changeAt, size_t settledFrom = std::numeric_limits<size_t>::max()) const {
         for (const auto* channel : {&left, &right}) {
-            const float before = largestStep(*channel, 1, changeAt);
+            const float before = std::max(largestStep(*channel, 1, changeAt),
+                                          largestStep(*channel, settledFrom, channel->size()));
             const float after = largestStep(*channel, changeAt, changeAt + 128);
             INFO((channel == &left ? "left" : "right") << ": largest step " << before << " before, " << after
                                                        << " in the 128 samples after the change");
@@ -3519,8 +3521,8 @@ TEST_CASE("RuinaeEngine: a polyphony change does not move sounding voices", "[ru
         rig.renderApplied(0.2, 2, 1.0f);
         const size_t changeAt = rig.left.size();
         rig.renderApplied(0.5, 2, 0.0f);
-        rig.checkNoStepAt(changeAt);
         const size_t tail = rig.left.size() - 4800;
+        rig.checkNoStepAt(changeAt, tail);
         const float l = computeRMS(rig.left.data() + tail, 4800);
         const float r = computeRMS(rig.right.data() + tail, 4800);
         INFO("RMS at spread 0: left " << l << ", right " << r);
