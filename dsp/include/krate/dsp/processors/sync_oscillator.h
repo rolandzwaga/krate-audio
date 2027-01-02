@@ -474,6 +474,7 @@ private:
 
         const float after = static_cast<float>(sinceWrap);
         const float before = 1.0f - after;
+        // float-state-ok: corrected once, then output by the next process(); nothing accumulates
         heldSample_ += slopeChange * after * after * after / 6.0f;
         return slopeChange * before * before * before / 6.0f;
     }

@@ -3913,7 +3913,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/sync_oscillator.h",
-      "line": 100
+      "line": 103
     },
     {
       "name": "SynthVoice",
