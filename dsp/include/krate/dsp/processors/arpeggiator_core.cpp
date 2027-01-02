@@ -1200,7 +1200,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             const std::array<uint8_t, 32> slidFromNotes = currentArpNotes_;
             const size_t slidFromCount = (isSlide && slideReleasesPrevious_) ? currentArpNoteCount_ : 0;
             const auto releaseSlidFromNotes = [&](bool struckAgain) noexcept {
-                const auto newEnd = result.notes.begin() + static_cast<std::ptrdiff_t>(result.count);
+                const uint8_t* const newNotes = result.notes.data();
+                const uint8_t* const newEnd = newNotes + result.count;
                 int32_t releaseOffset = humanizedSampleOffset;
                 if (!struckAgain && result.count > 1) {  // the strum offsets are this chord's only then
                     for (size_t i = 0; i < result.count; ++i) {
@@ -1211,7 +1212,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 }
                 for (size_t i = 0; i < slidFromCount; ++i) {
                     const uint8_t old = slidFromNotes[i];
-                    if ((std::find(result.notes.begin(), newEnd, old) != newEnd) != struckAgain) continue;
+                    if ((std::find(newNotes, newEnd, old) != newEnd) != struckAgain) continue;
                     // An old note whose own strum has not reached it yet does not start in this step.
                     dropUnsoundedNoteOns(old, humanizedSampleOffset, samplesProcessed);
                     if (!emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = old, .velocity = 0,
