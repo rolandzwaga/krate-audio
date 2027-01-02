@@ -25,6 +25,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp:465: FAILED:\n  CHECK( controller.getParamNormalized(id) == kMutedGateLevels[i] )\nwith expansion:\n  1.0 == 0.0\nwith message:\n  step 0\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/controller/editor_lifecycle_test.cpp:466: FAILED:\n  CHECK( std::count(host.performed.begin(), host.performed.end(), id) == 0 )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "f61863071970091f04aefc3eb06119af1f5409f3"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Opening the editor keeps muted Euclidean trance-gate steps\"\nRandomness seeded to: 453000804\n===============================================================================\nAll tests passed (134 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -39,6 +45,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/shared/tests/test_step_pattern_editor.cpp:585: FAILED:\n  CHECK( bare == 0 )\nwith expansion:\n  4 == 0\nwith message:\n  Euclidean on: 4 step writes, 4 of them outside an edit\n\n/home/user/krate-audio/plugins/shared/tests/test_step_pattern_editor.cpp:586: FAILED:\n  CHECK( edits == writes )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "69ccfe789e81993107e98e840e239bae0b4608d5"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Euclidean step writes are enclosed in beginEdit and endEdit\"\nRandomness seeded to: 2710497420\n===============================================================================\nAll tests passed (12 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -53,6 +65,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3360: FAILED:\n  CHECK( level.lateDb <= level.earlyDb - 6.0f )\nwith expansion:\n  3.835810661f <= -27.206293106f\nwith message:\n  feedback 0.4: -21.2063 dBFS at 1-2 s, 3.83581 dBFS at 10-11 s\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/ruinae_effects_chain_test.cpp:3360: FAILED:\n  CHECK( level.lateDb <= level.earlyDb - 6.0f )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "d8fd1973b09c523ba64e524396d185bc5cbe0177"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"RuinaeEffectsChain_TapeFeedback_DecaysAtDefault\"\nRandomness seeded to: 69403365\n===============================================================================\nAll tests passed (17 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -67,6 +85,12 @@
       "evidence": "\n/home/user/krate-audio/plugins/ruinae/tests/unit/state_migration_test.cpp:2220: FAILED:\n  CHECK( std::abs(got[0] - c.expected) < 1e-5 )\nwith expansion:\n  0.50000000596046446 < 0.00001\nwith message:\n  three heads at 0 dB, stored 0.25: processor 0.25, controller 0.25\n\n/home/user/krate-audio/plugins/ruinae/tests/unit/state_migration_test.cpp:2221: FAILED:\n  CHECK( std::abs(got[1] - c.expected) < 1e-5 )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "cc13c1596b53598e5da48996ba90d8002756ec8c"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"State v9 loads the Tape feedback that keeps its tail (RUI-006)\"\nRandomness seeded to: 3647073458\n===============================================================================\nAll tests passed (96 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -81,6 +105,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2644: FAILED:\n  CHECK( std::abs(atCutoff - 0.5 * static_cast<double>(gainDb)) <= 0.2 )\nwith expansion:\n  9.00688133854081308 <= 0.20000000000000001\nwith messages:\n  LowShelf -24 dB, smoothing off, setGain last\n  at the cutoff -2.99312 dB, outside 0..gain by 0 dB at 0 Hz, turns back by 0\n  dB at 0 Hz, off the published curve by 10.0596 dB at 793.701 Hz\n\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2647: FAILED:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "42944032317ea1e09246debe9855b80b46e22ca7"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SVF shelves are monotonic with the half-gain point at the cutoff\"\nRandomness seeded to: 1595624907\n===============================================================================\nAll tests passed (392 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -95,6 +125,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2682: FAILED:\n  CHECK( asymmetry <= 0.1 )\nwith expansion:\n  1.92014229583676355 <= 0.10000000000000001\nwith messages:\n  Peak +-6 dB, Q 0.7071, smoothing off, setGain last\n  worst at 500 Hz: boost 3.80251 dB, cut -1.88237 dB; off the published curve\n  by 0.97841 dB\n\n/home/user/krate-audio/dsp/tests/unit/primitives/svf_test.cpp:2683: FAILED:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "fe9e64c02cc84240f93c77ef7ccd56cfd31036c9"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"SVF peak boost and cut are mirror images\"\nRandomness seeded to: 2828635101\n===============================================================================\nAll tests passed (154 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -109,6 +145,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp:2016: FAILED:\n  CHECK( std::sqrt(errorSq / idealSq) < 0.01 )\nwith expansion:\n  0.26095871209765448 < 0.01\nwith message:\n  ResonantSaw at distortion 0.5: RMS 0.38801, ideal 0.392991\n\n/home/user/krate-audio/dsp/tests/unit/processors/phase_distortion_oscillator_test.cpp:2016: FAILED:\n  CHECK( std::sqrt(errorSq / idealSq) < 0.01 )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "d9137250902892605f57648c04c2291484ec8eff"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"PhaseDistortionOscillator: resonant waveforms resonate over the whole period\"\nRandomness seeded to: 1214231286\n===============================================================================\nAll tests passed (7 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -123,6 +165,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:890: FAILED:\n  CHECK( correlation < 0.5 )\nwith expansion:\n  1.0 < 0.5\nwith message:\n  2 voices, spread 180 degrees: correlation 1, side -273.433 dB re left\n\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:891: FAILED:\n  CHECK( sideDb > -6.0 )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "2d0b64680bf4b1727656847ef25182955d4ec028"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Chorus spread widens the image at every voice count\"\nRandomness seeded to: 2316859941\n===============================================================================\nAll tests passed (28 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     },
     {
@@ -137,6 +185,12 @@
       "evidence": "\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:915: FAILED:\n  CHECK( std::abs(db - one) <= 1.0 )\nwith expansion:\n  2.99938719251846475 <= 1.0\nwith message:\n  2 voices: wet -3.89044 dB re dry, one voice -0.891057 dB\n\n/home/user/krate-audio/dsp/tests/unit/processors/chorus_test.cpp:915: FAILED:\n  CHECK( std::abs(db - one) <= 1.0 )\nwith expansion:",
       "head": "e65484e79a1999def5940e4fb3d6288452742d00",
       "body": "c8f1098a02211c4edf9ff9dd3a955a8b99a2a355"
+     },
+     "green": {
+      "result": "passed",
+      "evidence": "Filters: \"Chorus wet level does not fall with the voice count\"\nRandomness seeded to: 2526785947\n===============================================================================\nAll tests passed (4 assertions in 1 test case)",
+      "head": "bd8904d2cb67178ca40211bd40ef234525f4bb98",
+      "dirty": false
      }
     }
    ],
