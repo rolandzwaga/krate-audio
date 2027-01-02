@@ -484,11 +484,12 @@ const RingOn kRingOn[] = {
      "Tape 400 ms, Feedback 0.28 on 3 heads: loop gain 0.891, -1.00 dB per pass = -2.5 dB/s "
      "(measured -2.5 dB/s), into a size 0.8 Plate: last second -65.6 dBFS; -121 with "
      "Feedback 0 (T5.3d)"},
-    {"Tape_Shuffle", RingCause::DelayFeedback,
-     "Tape 1/8D (375 ms), Feedback 0.22 on 3 heads: loop gain 0.761, -2.37 dB per pass = "
-     "-6.3 dB/s (measured -6.3 dB/s): -22.7 dBFS 1 s after release reaches -80 at ~10.1 s "
-     "(last second -78.0 with the tape noise off); Wear 0.5 / Age 0.4 hiss (-56 dB) holds "
-     "it at -73.7; -176 with Feedback 0 (T5.3d)"},
+    {"Tape_Shuffle", RingCause::TapeNoise,
+     "Wear 0.5 / Age 0.4 hiss (-56 dB) after the tape loop: with Feedback 0 the output holds "
+     "-75.9 dBFS; the echoes (1/8D = 375 ms, loop gain 0.761 on 3 heads = -6.3 dB/s) fall to "
+     "-80.8 with the tape noise off. Both oscillators start at their set phase since T1.15; "
+     "other Osc B phases move that reading from -82.8 to -78.5, and the former free phases "
+     "read -78.0"},
     {"Spectral_Drift", RingCause::DelayFeedback,
      "Spectral delay 600 ms + Spread 400 ms High-to-Low, Feedback 0.4 with Tilt -0.3: the "
      "C4/C5 bins feed back 0.52 every ~995 ms = -5.7 dB/s (measured -6.0 dB/s): last second "
