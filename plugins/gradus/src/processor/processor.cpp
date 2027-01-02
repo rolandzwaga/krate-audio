@@ -24,7 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
-
+#include <random>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -35,6 +35,13 @@ namespace Gradus {
 Processor::Processor()
 {
     setControllerClass(kControllerUID);
+}
+
+FUnknown* Processor::createInstance(void* /*context*/)
+{
+    auto processor = std::make_unique<Processor>();
+    processor->arpParams_.randomSeed.store(std::random_device{}(), std::memory_order_relaxed);
+    return static_cast<IAudioProcessor*>(processor.release());
 }
 
 tresult PLUGIN_API Processor::initialize(FUnknown* context)
@@ -784,6 +791,9 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
     makeFreshArpState(*loaded);
     if (!readComponentState(state, *loaded))
         return kResultFalse;
+    // A preset leaves the instance its own random choices; only a project brings them along (GRA-066).
+    if (presetLoad_)
+        loaded->randomSeed.store(arpParams_.randomSeed.load(std::memory_order_relaxed), std::memory_order_relaxed);
     assignArpState(arpParams_, *loaded);
     // Block-rate design 2.3 (T3.23): a host point still waiting for its cell tick never overwrites this state; the
     // next call drops it and pushes the loaded values to the arp (applyParamsToEngine). An atomic request.
@@ -832,7 +842,10 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
     // apply as a host load. Both run on the message thread, as setState does.
     {
         tresult result = kResultFalse;
-        if (Krate::Plugins::handlePresetStateMessage(*this, message, result))
+        presetLoad_ = true;
+        const bool handled = Krate::Plugins::handlePresetStateMessage(*this, message, result);
+        presetLoad_ = false;
+        if (handled)
             return result;
     }
 
@@ -1173,6 +1186,8 @@ void Processor::applyParamsToEngine()
     arpCore_.setFillActive(arpParams_.fillToggle.load(std::memory_order_relaxed));
 
     // --- Dice & Humanize ---
+    // The seed first: the Dice draws from it.
+    arpCore_.setRandomSeed(arpParams_.randomSeed.load(std::memory_order_relaxed));
     {
         bool expected = true;
         if (arpParams_.diceTrigger.compare_exchange_strong(

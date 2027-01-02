@@ -1076,6 +1076,15 @@ public:
     /// Get current Humanize amount.
     [[nodiscard]] float humanize() const noexcept { return humanize_; }
 
+    /// The seed of this instance's random choices, all of them but the starting Spice pattern (GRA-066). 0, the default,
+    /// keeps the construction seeds, so cores that never set one choose alike. Safe to call on every block: only a
+    /// change acts, and it restarts every generator, as the next activation does.
+    void setRandomSeed(uint32_t seed) noexcept {
+        if (seed == randomSeed_) return;
+        randomSeed_ = seed;
+        reseedRandomState();
+    }
+
     /// Generate new random overlay values for all four lanes (FR-005).
     /// Real-time safe: no allocation, no exceptions, no I/O.
     void triggerDice() noexcept { rollOverlays(spiceDiceRng_); }
@@ -2174,15 +2183,19 @@ private:
         }
     }
 
-    /// @brief Every PRNG back at its construction seed and the Humanize drift at 0, as on a fresh object. The Dice
-    /// overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b), FR-022).
+    /// @brief Every PRNG back at its construction seed, or at the one derived from it and randomSeed_, and the Humanize
+    /// drift at 0, as on a fresh object. The Dice overlays, spice_, humanize_ and fillActive_ are left alone (R17 (b),
+    /// FR-022).
     void reseedRandomState() noexcept {
-        selector_.reseed(kSelectorSeed);
-        strumRandomState_ = kStrumSeed;
-        lengthJitterRng_ = kLengthJitterSeed;
-        conditionRng_.seed(kConditionSeed);
-        spiceDiceRng_.seed(kSpiceDiceSeed);
-        humanizeRng_.seed(kHumanizeSeed);
+        const auto seedOf = [this](uint32_t constructionSeed) noexcept {
+            return randomSeed_ == 0 ? constructionSeed : deriveStreamSeed(randomSeed_, constructionSeed);
+        };
+        selector_.reseed(seedOf(kSelectorSeed));
+        strumRandomState_ = seedOf(kStrumSeed);
+        lengthJitterRng_ = seedOf(kLengthJitterSeed);
+        conditionRng_.seed(seedOf(kConditionSeed));
+        spiceDiceRng_.seed(seedOf(kSpiceDiceSeed));
+        humanizeRng_.seed(seedOf(kHumanizeSeed));
         humanizeDrift_ = 0.0f;
     }
 
@@ -2239,6 +2252,7 @@ private:
     /// one whose first step is mild (velocity 0.72, gate 0.67, one hit, condition Always), and no condition of it is
     /// First or Fill, which would leave a short condition lane silent.
     static constexpr uint32_t kStartingOverlaySeed = 687531;
+    uint32_t randomSeed_ = 0;  ///< setRandomSeed(); 0: the construction seeds themselves
 
     // =========================================================================
     // Composed Components (Layer 1)

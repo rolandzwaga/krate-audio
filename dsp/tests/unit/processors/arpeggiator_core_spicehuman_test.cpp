@@ -3047,4 +3047,45 @@ TEST_CASE("ArpeggiatorCore: the starting Spice pattern comes back after Dice",
     CHECK(firstDifference(dicedAgain, dicedTwice) == -1);
 }
 
+// =============================================================================
+// A seed per instance (Gradus audit T5.6: GRA-066)
+// =============================================================================
+
+TEST_CASE("ArpeggiatorCore: setRandomSeed gives a core its own random choices",
+          "[processors][arpeggiator_core][random]") {
+    // The notes of Random mode; the last seed given is the one that counts.
+    const auto playWith = [](const std::vector<uint32_t>& seeds) {
+        ArpeggiatorCore arp;
+        arp.prepare(48000.0, 500);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Random);
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        for (const uint8_t key : {uint8_t{60}, uint8_t{64}, uint8_t{67}, uint8_t{71}}) arp.noteOn(key, 100);
+        for (const uint32_t seed : seeds) arp.setRandomSeed(seed);
+
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = 500;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        std::vector<int> notes;
+        for (int part = 0; part < 4; ++part) {
+            for (const auto& e : collectEvents(arp, ctx, 2 * 48000 / 500)) {
+                if (e.type == ArpEvent::Type::NoteOn) notes.push_back(e.note);
+            }
+            if (!seeds.empty()) arp.setRandomSeed(seeds.back());  // the same seed again restarts nothing
+        }
+        return notes;
+    };
+
+    const auto constructionSeeds = playWith({});
+    REQUIRE(constructionSeeds.size() > 32);
+    CHECK(playWith({0}) == constructionSeeds);
+    CHECK(playWith({1}) != constructionSeeds);
+    CHECK(playWith({1}) == playWith({1}));
+    CHECK(playWith({1}) != playWith({2}));
+    CHECK(playWith({2, 1}) == playWith({1}));
+    CHECK(playWith({1, 0}) == constructionSeeds);
+}
+
 }} // namespace KRATE_UNITY_ID

@@ -71,10 +71,9 @@ public:
     Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream* state) override;
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
-    static Steinberg::FUnknown* createInstance(void*)
-    {
-        return static_cast<Steinberg::Vst::IAudioProcessor*>(new Processor());
-    }
+    /// The factory's instance: with a random seed of its own (GRA-066). A Processor made directly, as by the preset
+    /// generator and the tests, has none and chooses as every instance did before.
+    static Steinberg::FUnknown* createInstance(void*);
 
     /// Test seam: the arp engine, read-only.
     [[nodiscard]] const Krate::DSP::ArpeggiatorCore& arpCoreForTest() const noexcept { return arpCore_; }
@@ -123,6 +122,7 @@ private:
     std::array<Krate::DSP::ArpEvent, 128> arpEvents_{};
     std::array<Krate::DSP::ArpEvent, 512> combinedEvents_{};  // arp + delay echoes
     ArpeggiatorParams arpParams_;
+    bool presetLoad_ = false;  ///< setState runs for the preset browser (notify); message thread only
 
     // MIDI delay post-processor (echo scheduling; lane tracking is inside arpCore_)
     Krate::DSP::MidiNoteDelay midiDelay_;

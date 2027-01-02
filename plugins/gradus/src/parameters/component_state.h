@@ -19,8 +19,8 @@
 //
 // Layout: state version (int32, kCurrentStateVersion), the arp block
 // (saveArpParams), the Sequencer Note lane appendix (saveSequencerNoteLaneParams), and, when one
-// of them is not off and flat, the speed curves of the MIDI Delay and Sequencer Note lanes
-// (saveLateSpeedCurves).
+// of them is not off and flat or the instance has a random seed, the speed curves of the MIDI Delay and
+// Sequencer Note lanes (saveLateSpeedCurves), then the seed (uint32), if there is one.
 // Audition params are session-only and never saved.
 // ==============================================================================
 
@@ -49,8 +49,12 @@ inline Steinberg::tresult writeComponentState(const ArpeggiatorParams& params, S
     // 3. Sequencer Note lane appendix (spec 142, v3)
     saveSequencerNoteLaneParams(params, streamer);
 
-    // 4. The speed curves of the two last lanes, if one is in use
+    // 4. The speed curves of the two last lanes, if one is in use or the seed follows
     saveLateSpeedCurves(params, streamer);
+
+    // 5. The seed of the instance's random choices, if it has one (GRA-066)
+    if (const auto seed = params.randomSeed.load(std::memory_order_relaxed); seed != 0)
+        streamer.writeInt32u(seed);
 
     return Steinberg::kResultOk;
 }
@@ -64,7 +68,7 @@ inline void makeFreshArpState(ArpeggiatorParams& params)
 
 /// Stream -> @p params: the one reader of the Gradus component state. @p params should be fresh (makeFreshArpState):
 /// whatever the stream does not carry (v1 / v2: the Sequencer Note lane appendix; an older arp block: its later
-/// sections; the two curves at the end) keeps that default (FR-039a). @return false when the stream is not a loadable Gradus state (no version,
+/// sections; the two curves and the seed at the end) keeps that default (FR-039a). @return false when the stream is not a loadable Gradus state (no version,
 /// a version isLoadableStateVersion refuses, or a section cut inside its data).
 inline bool readComponentState(Steinberg::IBStreamer& streamer, ArpeggiatorParams& params)
 {
@@ -79,6 +83,8 @@ inline bool readComponentState(Steinberg::IBStreamer& streamer, ArpeggiatorParam
         return false;
     if (!loadLateSpeedCurves(params, streamer))
         return false;
+    if (Steinberg::uint32 seed = 0; streamer.readInt32u(seed))
+        params.randomSeed.store(seed, std::memory_order_relaxed);
     // The arp is always on in Gradus: MIDI mode whatever the stream says
     params.operatingMode.store(kArpMIDI, std::memory_order_relaxed);
     return true;
