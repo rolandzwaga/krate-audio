@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scrolled-out steps of the Delay lane stay out of view** — With more than ten steps, turning a knob or an automated delay parameter brought the knobs of the steps at the left back over the row names, where they took the clicks and changed a step that was not on the screen.
 - **Copy and Paste on the Delay lane carry every row** — Only Feedback and the length came back; Active, Sync, Time, Decay, Pitch and Gate silently kept what you had changed since. Between the Delay lane and another lane, the Feedback row is pasted as before.
 - **Dragging in the piano roll paints the step you start on** — A drag from step 1 to step 6 set steps 2 to 6 and left step 1 as it was, so the sequence missed its first note.
+- **Ratchet hits with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
+- **Source Sequencer: with a count-in, beat 0 plays the first step** — When the host started before beat 0, the pattern counted from there, so the whole song could play other notes than without the count-in. It now runs backwards from beat 0, with the speed and swing of each lane and the conditions, and First plays at beat 0.
 
 ## [1.12.2] - 2026-12-28
 

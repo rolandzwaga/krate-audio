@@ -1375,9 +1375,10 @@ private:
     /// kMaxDriftSamples before this sample (the host rounds a loop start to whole samples), so the caller starts it now.
     bool seekToSongPosition() noexcept;
 
-    /// @brief Put every lane where `steps` arp steps from step 0 leave it, as fireStep() advances them. Length
-    /// jitter and speed curves are left out: they vary the pattern by design.
-    void seekLanesToStep(uint64_t steps) noexcept;
+    /// @brief Put every lane where `step` arp steps from step 0 leave it, as fireStep() advances them. A negative
+    /// step counts the pattern backwards, so that it stands at its beginning on step 0 (GRA-U06). Length jitter and
+    /// speed curves are left out: they vary the pattern by design.
+    void seekLanesToStep(int64_t step) noexcept;
 
     /// @brief The host sync with swing (R-066). The swung grid repeats every PAIR of steps: the step that starts a
     /// pair runs long and the next one short (R-199). The host's grid is built in a MusicalStepClock of its own: the
@@ -1501,6 +1502,7 @@ private:
     /// @brief Compute per-sub-step durations and gate durations with ratchet swing.
     /// Groups sub-steps into consecutive pairs and applies swingRatio to each pair.
     /// Odd remainder (count 3) keeps baseDuration for the last sub-step.
+    /// Every sub-step but the last strikes its notes again when it ends, so its gate lasts that long at most (GRA-U05).
     void computeSwungSubStepDurations(
         size_t stepDuration, uint8_t ratchetCount,
         float gateScale, float gateOffsetRatio) noexcept
@@ -1548,6 +1550,10 @@ private:
                 + static_cast<int32_t>(static_cast<float>(gate) * gateOffsetRatio);
             ratchetGateDurations_[lastIdx] = static_cast<size_t>(
                 std::max(int32_t{1}, humanizedGate));
+        }
+
+        for (size_t i = 0; i + 1 < static_cast<size_t>(ratchetCount); ++i) {
+            ratchetGateDurations_[i] = std::min(ratchetGateDurations_[i], ratchetSubStepDurations_[i]);
         }
     }
 
@@ -1851,11 +1857,15 @@ private:
     /// @param condition The condition to evaluate (TrigCondition enum as uint8_t)
     /// @return true if the step should fire, false if it should be treated as rest
     /// Consumes conditionRng_ only for probability conditions (Prob10-Prob90).
-    /// Uses loopCount_ for A:B ratio and First conditions.
+    /// Uses loopCount_ for A:B ratio and First conditions; the ratios count on backwards before cycle 0.
     /// Uses fillActive_ for Fill/NotFill conditions.
     /// Values >= kCount are treated as Always (defensive fallback).
     bool evaluateCondition(uint8_t condition) noexcept {
         const auto cond = static_cast<TrigCondition>(condition);
+        const auto cycle = [this](int64_t ratioLength) noexcept {
+            const int64_t rest = loopCount_ % ratioLength;
+            return rest < 0 ? rest + ratioLength : rest;
+        };
         switch (cond) {
             case TrigCondition::Always:
                 return true;
@@ -1870,23 +1880,23 @@ private:
             case TrigCondition::Prob90:
                 return conditionRng_.nextUnipolar() < 0.90f;
             case TrigCondition::Ratio_1_2:
-                return loopCount_ % 2 == 0;
+                return cycle(2) == 0;
             case TrigCondition::Ratio_2_2:
-                return loopCount_ % 2 == 1;
+                return cycle(2) == 1;
             case TrigCondition::Ratio_1_3:
-                return loopCount_ % 3 == 0;
+                return cycle(3) == 0;
             case TrigCondition::Ratio_2_3:
-                return loopCount_ % 3 == 1;
+                return cycle(3) == 1;
             case TrigCondition::Ratio_3_3:
-                return loopCount_ % 3 == 2;
+                return cycle(3) == 2;
             case TrigCondition::Ratio_1_4:
-                return loopCount_ % 4 == 0;
+                return cycle(4) == 0;
             case TrigCondition::Ratio_2_4:
-                return loopCount_ % 4 == 1;
+                return cycle(4) == 1;
             case TrigCondition::Ratio_3_4:
-                return loopCount_ % 4 == 2;
+                return cycle(4) == 2;
             case TrigCondition::Ratio_4_4:
-                return loopCount_ % 4 == 3;
+                return cycle(4) == 3;
             case TrigCondition::First:
                 return loopCount_ == 0;
             case TrigCondition::Fill:
@@ -2279,7 +2289,7 @@ private:
     // =========================================================================
 
     ArpLane<uint8_t> conditionLane_;     ///< Per-step condition (TrigCondition as uint8_t)
-    size_t loopCount_{0};                ///< Condition lane cycle counter
+    int64_t loopCount_{0};               ///< Condition lane cycle counter; negative before step 0 of the song
     bool fillActive_{false};             ///< Fill mode performance toggle
     Xorshift32 conditionRng_{kConditionSeed};      ///< Dedicated PRNG for probability (prime seed)
 

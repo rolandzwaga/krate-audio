@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The arpeggiator's Retrigger Beat restarts the pattern at every bar line of the host** — A bar line that passed while no key was held was missed, and after a time signature change the restarts could fall in the middle of the bars.
 - **The AUv3 version sends the arpeggiator's MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, also with MIDI Out on.
 - **Lowering or modulating the arpeggiator's octave range takes effect on the next note** — The arpeggiator stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
+- **Ratchet hits of the arpeggiator with a long gate sound until the next hit** — With a gate above 100 %, and with Humanize from about 95 %, the end of one hit cut the next one, so every hit after the first was a short blip. A hit now ends where the next one starts, and the last hit of the step keeps its full gate.
 
 ## [1.3.2] - 2026-12-28
 

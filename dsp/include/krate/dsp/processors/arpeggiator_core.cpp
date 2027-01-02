@@ -60,8 +60,12 @@ size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent
     return written;
 }
 
-void ArpeggiatorCore::seekLanesToStep(uint64_t steps) noexcept {
-    const auto seek = [this, steps](auto& lane, size_t laneIdx) noexcept {
+void ArpeggiatorCore::seekLanesToStep(int64_t step) noexcept {
+    // Speeds are quarters, so after 8 x length steps a lane and its swing stand where they began: a step before 0 has
+    // the phase of the one that many periods later.
+    const auto seek = [this, step](auto& lane, size_t laneIdx) noexcept {
+        const auto period = static_cast<int64_t>(8 * lane.length());
+        const auto steps = static_cast<uint64_t>(step < 0 ? (step % period + period) % period : step);
         const LanePhase phase = lanePhaseAfter(steps, laneSpeedMultipliers_[laneIdx], laneSwingAmounts_[laneIdx]);
         lane.setPosition(static_cast<size_t>(phase.advances % lane.length()));
         laneAccumulators_[laneIdx] = phase.accumulator;
@@ -79,17 +83,20 @@ void ArpeggiatorCore::seekLanesToStep(uint64_t steps) noexcept {
     seek(seqNoteLane_, 9);
 
     // fireStep() counts a condition cycle at every arp step that leaves the lane on step 0; at speed 1 that is
-    // steps / length. Speeds are quarters, so after 8 x length steps lane and swing stand where they began.
+    // step / length. Step 0 is in cycle 0, so the cycles before it are negative.
     const size_t length = conditionLane_.length();
-    const auto countUpTo = [this, length](uint64_t last) noexcept {
-        size_t count = 0;
-        for (uint64_t k = 1; k <= last; ++k) {
-            if (lanePhaseAfter(k, laneSpeedMultipliers_[5], laneSwingAmounts_[5]).advances % length == 0) ++count;
+    const auto countUpTo = [this, length](int64_t last) noexcept {
+        int64_t count = 0;
+        for (int64_t k = 1; k <= last; ++k) {
+            const LanePhase phase =
+                lanePhaseAfter(static_cast<uint64_t>(k), laneSpeedMultipliers_[5], laneSwingAmounts_[5]);
+            if (phase.advances % length == 0) ++count;
         }
         return count;
     };
-    const uint64_t period = uint64_t{8} * length;
-    loopCount_ = static_cast<size_t>(steps / period) * countUpTo(period) + countUpTo(steps % period);
+    const auto period = static_cast<int64_t>(8 * length);
+    const int64_t wholePeriods = step / period - (step % period < 0 ? 1 : 0);  // rounded down
+    loopCount_ = wholePeriods * countUpTo(period) + countUpTo(step - wholePeriods * period);
 }
 
 bool ArpeggiatorCore::seekToSongPosition() noexcept {
@@ -120,9 +127,10 @@ bool ArpeggiatorCore::seekToSongPosition() noexcept {
     const bool justBegan = sinceLatest > 0 && static_cast<double>(sinceLatest) <= MusicalStepClock::kMaxDriftSamples;
     if (sinceLatest > 0 && !justBegan) ++step;
 
-    // Before ppq 0 the pattern stands on its first step; the swing keeps its halves.
-    swingStepCounter_ = static_cast<size_t>(step < 0 ? step & 1 : step);
-    seekLanesToStep(static_cast<uint64_t>(std::max<int64_t>(step, 0)));
+    // Before ppq 0 the pattern counts backwards (GRA-U06). The swing counter wraps there: it keeps its halves and
+    // reaches 0 at ppq 0.
+    swingStepCounter_ = static_cast<size_t>(step);
+    seekLanesToStep(step);
     return !justBegan;
 }
 
