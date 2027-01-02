@@ -275,6 +275,22 @@ public:
         noteFrequency_ = (frequency < 0.0f) ? 0.0f : frequency;
         velocity_ = std::clamp(velocity, 0.0f, 1.0f);
 
+        // The values held per grid interval are the new note's from its first
+        // sample, whether it starts on a tick or between two: kept, they were
+        // the last note's for up to one interval (RUI-010). The gate restarts
+        // first, the router reads it. The envelopes keep their level when they
+        // are gated below, and the LFO restarts.
+        (*tranceGate_).reset();
+        // A route with Smooth has nothing to glide from either when the voice
+        // is silent; a sounding voice glides on (RUI-F103).
+        if (!isActive()) modRouter_.snapSmoothingOnNextCompute();
+        const float keyTrack = (noteFrequency_ > 0.0f)
+            ? (frequencyToMidiNote(noteFrequency_) - 60.0f) / 60.0f
+            : 0.0f;
+        modRouter_.computeOffsets(ampEnv_.getOutput(), filterEnv_.getOutput(), modEnv_.getOutput(),
+                                  0.0f, getGateValue(), velocity_, keyTrack, aftertouch_);
+        takeHeldOffsets();
+
         // An idle voice has nothing to stay continuous with, so it starts clean:
         // otherwise the filter, distortion, DC blocker and morph FIFO replay the
         // previous note under this note's attack (R-026, R-017). A sounding
@@ -283,9 +299,19 @@ public:
         if (!isActive()) {
             startOscillators();
             resetActiveFilter();
+            // The distortion and the morph filter snap their smoothers on
+            // reset, so they get the new note's values before it.
+            setActiveDistortionDrive(std::clamp(
+                distortionDrive_ + heldDriveOffset_, 0.0f, 1.0f));
             resetActiveDistortion();
             dcBlocker_.reset();
-            if (spectralMorph_) (*spectralMorph_).reset();
+            if (spectralMorph_) {
+                // Only where a route moves them: without one the filter starts
+                // from the values it has, as ever.
+                if (modRouter_.hasRouteTo(VoiceModDest::MorphPosition)) applySpectralMorphAmount();
+                if (modRouter_.hasRouteTo(VoiceModDest::SpectralTilt)) applySpectralTilt();
+                (*spectralMorph_).reset();
+            }
             morphPad_.reset();
             clearVcaGainDelay();
             // Nothing to glide from: the levels and the mix start on their
@@ -352,9 +378,8 @@ public:
             filterSelfOsc_->noteOn(std::clamp(midiNote, 0, 127), std::clamp(vel, 1, 127));
         }
 
-        // Reset per-voice LFO and TranceGate on note start
+        // Reset per-voice LFO on note start (the TranceGate restarted above)
         voiceLfo_.reset();
-        (*tranceGate_).reset();
     }
 
     /// @brief Trigger release phase of all envelopes (FR-029).
@@ -500,27 +525,7 @@ public:
                     oscFrequenciesStale = true;
                 }
             }
-            // The Gate Output source: the gate runs after the per-sample
-            // modulation loop, so the loop reads one gate value per interval.
-            heldGateValue_ = getGateValue();
-            heldDriveOffset_ =
-                modRouter_.getOffset(VoiceModDest::DistortionDrive)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
-            heldGateDepthOffset_ =
-                modRouter_.getOffset(VoiceModDest::TranceGateDepth)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
-            heldSpectralOscALevel_ =
-                modRouter_.getOffset(VoiceModDest::OscALevel)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)];
-            heldSpectralOscBLevel_ =
-                modRouter_.getOffset(VoiceModDest::OscBLevel)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
-            heldSpectralMorphOffset_ =
-                modRouter_.getOffset(VoiceModDest::MorphPosition)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
-            heldSpectralTiltOffset_ =
-                modRouter_.getOffset(VoiceModDest::SpectralTilt)
-                * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+            takeHeldOffsets();
             // The Spectral Morph input levels: the smoothers where they are now.
             heldSpectralOscALevelBase_ = oscALevelSmoother_.getCurrentValue();
             heldSpectralOscBLevelBase_ = oscBLevelSmoother_.getCurrentValue();
@@ -586,17 +591,13 @@ public:
             // The per-sample crossfade path that applies it is CrossfadeMix only.
             // The morph base is the target: the morph filter glides its
             // amount with its own smoother, at frame rate.
-            const float morphBase = std::clamp(
-                mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
-            spectralMorph_->setMorphAmount(
-                std::clamp(morphBase + heldSpectralMorphOffset_, 0.0f, 1.0f));
+            applySpectralMorphAmount();
 
             // Per-voice SpectralTilt modulation (R-025): the same block-rate
             // scheme. Applied here, before the frames run, on top of the base
             // tilt; setMixTilt() only stores the base, so the engine's
             // per-sub-block base forward cannot discard the offset.
-            spectralMorph_->setSpectralTilt(
-                std::clamp(mixTilt_ + heldSpectralTiltOffset_, -12.0f, 12.0f));
+            applySpectralTilt();
 
             // SpectralMorph mode: FFT-based spectral interpolation (FR-006)
             spectralMorph_->processBlock(oscABuffer_.data(), oscBBuffer_.data(),
@@ -2050,6 +2051,50 @@ private:
                 break;
             default: break;
         }
+    }
+
+    // =========================================================================
+    // Values Held per Grid Interval
+    // =========================================================================
+
+    /// @brief Take the values held for a grid interval from the router: at a
+    /// tick, and at a note-on, whose first interval may have begun before it.
+    void takeHeldOffsets() noexcept {
+        // The Gate Output source: the gate runs after the per-sample
+        // modulation loop, so the loop reads one gate value per interval.
+        heldGateValue_ = getGateValue();
+        heldDriveOffset_ =
+            modRouter_.getOffset(VoiceModDest::DistortionDrive)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::DistortionDrive)];
+        heldGateDepthOffset_ =
+            modRouter_.getOffset(VoiceModDest::TranceGateDepth)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::TranceGateDepth)];
+        heldSpectralOscALevel_ =
+            modRouter_.getOffset(VoiceModDest::OscALevel)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::OscALevel)];
+        heldSpectralOscBLevel_ =
+            modRouter_.getOffset(VoiceModDest::OscBLevel)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::OscBLevel)];
+        heldSpectralMorphOffset_ =
+            modRouter_.getOffset(VoiceModDest::MorphPosition)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::MorphPosition)];
+        heldSpectralTiltOffset_ =
+            modRouter_.getOffset(VoiceModDest::SpectralTilt)
+            * modDestScales_[static_cast<size_t>(VoiceModDest::SpectralTilt)];
+    }
+
+    /// @brief Set the morph filter's amount: base plus the held route offset.
+    void applySpectralMorphAmount() noexcept {
+        const float morphBase = std::clamp(
+            mixPosition_ + mixPositionModOffset_, 0.0f, 1.0f);
+        spectralMorph_->setMorphAmount(
+            std::clamp(morphBase + heldSpectralMorphOffset_, 0.0f, 1.0f));
+    }
+
+    /// @brief Set the morph filter's tilt: base plus the held route offset.
+    void applySpectralTilt() noexcept {
+        spectralMorph_->setSpectralTilt(
+            std::clamp(mixTilt_ + heldSpectralTiltOffset_, -12.0f, 12.0f));
     }
 
     // =========================================================================
