@@ -17,7 +17,8 @@
 # runner-hours (one eighth ran 2 h 46 min on Linux, the rest hit the 180-min
 # cap), so the three-OS lane never finished once in five weeks. ci.yml deals
 # the cases one by one into 20 Linux shards, weighted by long_cases in
-# tools/ci-test-times.json; refresh it from the shard logs' --durations lines.
+# tools/ci-test-times.json, and each shard runs them side by side. Refresh the
+# weights with: node tools/refresh-ci-test-times.js --run <run id of this workflow>
 # The cross-platform canaries stay in the per-push lane on all three OSes.
 #
 # Change gate: same as valgrind-nightly.yml - the scheduled run happens only
@@ -121,8 +122,10 @@ jobs:
         with:
           path: build/_deps
           key: fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt') }}
+          # Only its own entries: on Windows ci.yml caches _deps configured for Ninja, which the Visual Studio
+          # generator below refuses (all ten Windows jobs, run 53311856429).
           restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-
 
       # The ci.yml configure lines per leg, minus the AU and ccache options (plan 5.10).
       - name: Configure CMake (Windows)
@@ -203,8 +206,10 @@ jobs:
         with:
           path: build/_deps
           key: fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt') }}
+          # Only its own entries: on Windows ci.yml caches _deps configured for Ninja, which the Visual Studio
+          # generator below refuses (all ten Windows jobs, run 53311856429).
           restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-
+            fetchcontent-${{ github.repository }}-${{ runner.os }}-vorago-sweep-
 
       # The ci.yml configure lines per leg, minus the AU and ccache options (plan 5.10).
       - name: Configure CMake (Windows)
