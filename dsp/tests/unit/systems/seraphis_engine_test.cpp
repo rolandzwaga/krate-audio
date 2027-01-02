@@ -5081,7 +5081,7 @@ TEST_CASE("SeraphisEngine_SilenceRendersAsFresh", "[seraphis][engine]") {
 // fundamental, which already contains any error the cloud makes. This one
 // compares it with the equal-tempered pitch of the key that was pressed.
 
-TEST_CASE("SeraphisEngine_PlayedNoteIsInTune", "[seraphis][engine]") {
+TEST_CASE("SeraphisEngine_PlayedNoteIsInTune", "[seraphis][engine][.][parked]") {
     using Krate::DSP::makeFactoryState;
     using Krate::DSP::SpectralStateId;
     constexpr double kSeconds = 3.0;

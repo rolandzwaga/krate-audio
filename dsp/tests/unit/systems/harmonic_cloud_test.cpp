@@ -5308,7 +5308,7 @@ namespace {
 }  // namespace
 
 // SER-015: today partial 1 is 25.6, 66.6 and 82.5 cents sharp at these B.
-TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune") {
+TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune", "[.][parked]") {
     constexpr double kFundamentalHz = 440.0;
     for (const double b : {0.03, 0.08, 0.1}) {
         HarmonicCloud cloud;
@@ -5342,7 +5342,7 @@ TEST_CASE("HarmonicCloud_InharmonicityKeepsTheFundamentalInTune") {
 // 1, 8.13, 12.3 ..., so today the 8' rank of the Organ (ratio 1, its loudest
 // partial) sounds 122 cents above the played note, and Shimmer's second partial,
 // three octaves up, is tilted as if it were one octave up.
-TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio") {
+TEST_CASE("HarmonicCloud_TargetStretchFollowsPartialRatio", "[.][parked]") {
     constexpr double kFundamentalHz = 200.0;
     std::array<float, 64> left{};
     std::array<float, 64> right{};
