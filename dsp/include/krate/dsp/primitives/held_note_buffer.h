@@ -50,7 +50,7 @@ enum class ArpMode : uint8_t {
     Walk,         ///< Random +/-1 step, clamped to bounds
     AsPlayed,     ///< Insertion order (chronological)
     Chord,        ///< All notes simultaneously
-    Gravity,      ///< Nearest-neighbor: next note = held note closest to the last-played note
+    Gravity,      ///< Nearest-neighbor: next note = closest held note not yet played in this pass
     Markov        ///< Transition probability matrix over scale degrees (7x7 diatonic)
 };
 
@@ -339,6 +339,7 @@ public:
         convergeStep_ = 0;
         direction_ = 1;
         lastGravityNote_ = -1;
+        gravityVisited_.fill(false);
         lastMarkovDegree_ = -1;
     }
 
@@ -607,26 +608,40 @@ private:
     }
 
     /// @brief Gravity mode: pick the held note closest in pitch to the last
-    /// played note. On the first advance (no last note), picks the lowest
-    /// held note. Creates smooth stepwise motion through chords.
+    /// played note among those not yet played in this pass (the lower one on a
+    /// tie), so a pass visits every held note. On the first advance (no last
+    /// note), picks the lowest held note. Creates smooth stepwise motion
+    /// through chords.
     void advanceGravity(std::span<const HeldNote> pitched, size_t size,
                          ArpNoteResult& result) noexcept {
-        size_t pickIdx = 0;
-        if (lastGravityNote_ < 0) {
-            // First advance: start from lowest held note
-            pickIdx = 0;
-        } else {
-            // Find held note closest in pitch to lastGravityNote_
+        // size when every held note was played in this pass
+        const auto nearestUnvisited = [this, pitched, size]() noexcept {
+            size_t nearest = size;
             int bestDistance = 256;
             for (size_t i = 0; i < size; ++i) {
-                int d = std::abs(static_cast<int>(pitched[i].note)
-                                 - lastGravityNote_);
+                const int note = static_cast<int>(pitched[i].note);
+                if (note == lastGravityNote_ || gravityVisited(pitched[i].note)) continue;
+                const int d = std::abs(note - lastGravityNote_);
                 if (d < bestDistance) {
                     bestDistance = d;
-                    pickIdx = i;
+                    nearest = i;
                 }
             }
+            return nearest;
+        };
+
+        size_t pickIdx = 0;  // first advance: start from lowest held note
+        if (lastGravityNote_ >= 0) {
+            pickIdx = nearestUnvisited();
+            if (pickIdx == size) {
+                // The pass is complete: the next one starts from the last note
+                gravityVisited_.fill(false);
+                gravityVisited(static_cast<uint8_t>(lastGravityNote_)) = true;
+                pickIdx = nearestUnvisited();
+            }
+            if (pickIdx == size) pickIdx = 0;  // the only held note repeats
         }
+        gravityVisited(pitched[pickIdx].note) = true;
 
         result.notes[0] = applyOctave(pitched[pickIdx].note, octaveOffset_);
         result.velocities[0] = pitched[pickIdx].velocity;
@@ -641,6 +656,11 @@ private:
                 octaveOffset_ = 0;
             }
         }
+    }
+
+    /// @brief The Gravity mark of a note (a host may send a pitch above 127).
+    [[nodiscard]] bool& gravityVisited(uint8_t note) noexcept {
+        return gravityVisited_[note & 0x7Fu];
     }
 
     /// @brief Markov mode: walk the 7x7 transition matrix over the scale
@@ -808,6 +828,7 @@ private:
     size_t walkIndex_{0};
     int octaveOffset_{0};
     int lastGravityNote_{-1};  ///< Last note emitted by Gravity mode (-1 = none)
+    std::array<bool, 128> gravityVisited_{};  ///< Per pitch: played in the current pass of Gravity mode
 
     // v1.7 Markov mode state
     static constexpr int kMaxMarkovDraws = 64;             ///< Draws per step until a held degree comes up

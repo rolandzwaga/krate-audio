@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Markov mode keeps the character of its matrix on any chord** — A degree you do not hold was played as the nearest held key, so Jazz and Classical on a triad in the default scale played the top key 85 % of the time, and Uniform was far from equal. The chain now runs on silently until it reaches a note you hold, so the held notes keep their proportions.
 - **Markov mode plays every held note** — Of notes with the same scale degree, such as an octave doubling, only the lowest sounded, and the eighth and later keys in Chromatic and the eighth degree of the diminished scales never did.
 - **Quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
+- **Gravity mode plays every held note** — It repeated the lowest key for ever. It now moves to the nearest held note that has not played yet, until all have played, and starts again from there. The presets Key-Locked Wander, Fading Canon, Full Kitchen Sink and Cascading Harp use it and play more notes.
 
 ## [1.12.2] - 2026-12-28
 

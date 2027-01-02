@@ -92,7 +92,7 @@ Gradus offers 12 arpeggiator modes that determine the order in which held notes 
 | **Walk** | Random walk: move up or down one note from the current position |
 | **As Played** | Play notes in the order they were pressed |
 | **Chord** | All held notes play simultaneously on each step |
-| **Gravity** | Pick the held note closest in pitch to the last played note — creates smooth stepwise voice-leading |
+| **Gravity** | Pick the closest held note that has not played yet, until all have played, then start again — creates smooth stepwise voice-leading |
 | **Markov** | Probabilistic mode using a 7x7 transition matrix keyed by scale degree (see [Markov Chain Mode](#markov-chain-mode)) |
 
 ---
