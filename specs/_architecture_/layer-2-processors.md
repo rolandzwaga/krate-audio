@@ -2702,6 +2702,7 @@ class SpectralMorphFilter {
     // Morphing parameters
     void setMorphAmount(float amount) noexcept;        // [0, 1]
     void setPhaseSource(PhaseSource source) noexcept;  // A, B, Blend
+    void sourceWaveformChanged() noexcept;             // Blend: settle the polarity of the sources again
 
     // Spectral effects
     void setSpectralShift(float semitones) noexcept;   // [-24, +24]

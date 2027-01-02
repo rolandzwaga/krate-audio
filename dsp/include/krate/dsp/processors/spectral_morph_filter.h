@@ -102,6 +102,9 @@ public:
     /// Smoothing time constant (ms)
     static constexpr float kSmoothingTimeMs = 50.0f;
 
+    /// Shortest time for the half turn between two sources in antiphase (ms)
+    static constexpr float kHalfTurnMs = 100.0f;
+
     /// Sentinel value for invalid bin mapping (source beyond Nyquist)
     static constexpr std::size_t kInvalidBin = std::numeric_limits<std::size_t>::max();
 
@@ -179,8 +182,8 @@ public:
         tiltSmoother_.configure(kSmoothingTimeMs, frameRate);
         tiltSmoother_.snapTo(spectralTilt_);
 
-        polarityKnown_ = false;
-        invertB_ = false;
+        turnStep_ = kPi / std::max(1.0f, kHalfTurnMs * 0.001f * frameRate);
+        resetPolarity();
 
         // Clear snapshot state
         hasSnapshot_ = false;
@@ -225,8 +228,7 @@ public:
         captureRequested_ = false;
         // Note: hasSnapshot_ and snapshotSpectrum_ preserved intentionally
 
-        polarityKnown_ = false;
-        invertB_ = false;
+        resetPolarity();
 
         morphSmoother_.reset();
         morphSmoother_.snapTo(morphAmount_);
@@ -433,6 +435,15 @@ public:
         phaseSource_ = source;
     }
 
+    /// @brief Tell the filter that a source of processBlock() plays another waveform from
+    ///        the next sample on
+    /// @note PhaseSource::Blend then looks again whether the sources are in antiphase, in
+    ///       every frame up to the first that holds only the new waveform (at 50 % overlap
+    ///       the third). Nothing else may change that decision within a note: the phases of
+    ///       detuned sources drift past each other all the time.
+    /// @note Real-time safe
+    void sourceWaveformChanged() noexcept { polarityFramesLeft_ = 3; }
+
     /// @brief Set spectral pitch shift
     /// @param semitones Shift amount (-24 to +24 semitones)
     /// @note Uses nearest-neighbor bin rounding
@@ -545,7 +556,7 @@ private:
         const float morph = morphSmoother_.process();
         const float tilt = tiltSmoother_.process();
 
-        if (phaseSource_ == PhaseSource::Blend) alignPolarityOfB();
+        if (phaseSource_ == PhaseSource::Blend) alignPolarity(morph);
 
         // Step 1: Magnitude interpolation (FR-004)
         applyMagnitudeInterpolation(spectrumA_, spectrumB_, outputSpectrum_, morph);
@@ -626,16 +637,31 @@ private:
         captureRequested_ = false;
     }
 
-    /// @brief Blend: give source B the polarity of source A if the two are in antiphase
+    /// @brief Forget the polarity of the sources: the next frame in which both sound settles it
+    void resetPolarity() noexcept {
+        polarityFramesLeft_ = 1;
+        antiphase_ = false;
+        turn_ = 0.0;
+    }
+
+    /// @brief How far the output is turned at a morph amount when the sources are in antiphase
+    ///
+    /// Not at all up to the middle, so that the output keeps source A's polarity and
+    /// waveform there, then up to half a turn at source B, which so keeps its own polarity.
+    [[nodiscard]] static float turnAt(float morph) noexcept {
+        return kPi * std::clamp(2.0f * morph - 1.0f, 0.0f, 1.0f);
+    }
+
+    /// @brief Blend: morph two sources in antiphase without passing through silence
     ///
     /// A saw and a square at the same pitch have opposite signs. Their blend passes through
     /// zero on the way from one to the other, where its phase flips from one frame to the
     /// next: the two frames cancel where they overlap, a dropout in the middle of a morph.
-    /// The polarity alone is not heard. It is settled once, in the first frame after a
-    /// reset in which both sources sound, so it never changes within a note.
-    void alignPolarityOfB() noexcept {
+    /// So source B is blended with its sign turned over, and the half turn that is then
+    /// missing at B's end is made gradually, as a phase rotation of both sources.
+    void alignPolarity(float morph) noexcept {
         const std::size_t numBins = spectrumB_.numBins();
-        if (!polarityKnown_) {
+        if (polarityFramesLeft_ > 0) {
             const Complex* const a = std::as_const(spectrumA_).data();
             const Complex* const b = std::as_const(spectrumB_).data();
             double dot = 0.0;
@@ -648,16 +674,27 @@ private:
             }
             constexpr double kSilence = 1e-6;
             if (energyA > kSilence && energyB > kSilence) {
-                polarityKnown_ = true;
-                invertB_ = dot < -0.5 * std::sqrt(energyA * energyB);
+                --polarityFramesLeft_;
+                const bool antiphase = dot < -0.5 * std::sqrt(energyA * energyB);
+                // At once to its place, so that either end goes on playing its own source
+                if (antiphase != antiphase_) turn_ = antiphase ? turnAt(morph) : 0.0;
+                antiphase_ = antiphase;
             }
         }
-        if (invertB_) {
-            Complex* const b = spectrumB_.data();
-            for (std::size_t bin = 0; bin < numBins; ++bin) {
-                b[bin].real = -b[bin].real;
-                b[bin].imag = -b[bin].imag;
-            }
+        if (!antiphase_) return;
+
+        // A jump of the morph is spread over several frames: a large turn between two
+        // frames would cancel them as the flip does.
+        turn_ += std::clamp(static_cast<double>(turnAt(morph)) - turn_, -turnStep_, turnStep_);
+        const auto cosTurn = static_cast<float>(std::cos(turn_));
+        const auto sinTurn = static_cast<float>(std::sin(turn_));
+        Complex* const a = spectrumA_.data();
+        Complex* const b = spectrumB_.data();
+        for (std::size_t bin = 0; bin < numBins; ++bin) {
+            a[bin] = {.real = a[bin].real * cosTurn - a[bin].imag * sinTurn,
+                      .imag = a[bin].real * sinTurn + a[bin].imag * cosTurn};
+            b[bin] = {.real = b[bin].imag * sinTurn - b[bin].real * cosTurn,
+                      .imag = -b[bin].real * sinTurn - b[bin].imag * cosTurn};
         }
     }
 
@@ -852,9 +889,11 @@ private:
     OnePoleSmoother morphSmoother_;
     OnePoleSmoother tiltSmoother_;
 
-    // alignPolarityOfB(): settled once after a reset
-    bool polarityKnown_ = false;
-    bool invertB_ = false;
+    // alignPolarity()
+    int polarityFramesLeft_ = 1;  ///< frames that still decide whether the sources are in antiphase
+    bool antiphase_ = false;
+    double turn_ = 0.0;           ///< rotation of both sources in radians, 0 to pi
+    double turnStep_ = kPi;       ///< largest change of turn_ per frame
 
     // Temp buffers for spectral shift
     std::vector<float> shiftedMagnitudes_;
