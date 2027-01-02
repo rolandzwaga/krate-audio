@@ -643,7 +643,7 @@ BR_CASE("Presets_Events_3", "[long]", runPresets(caseName, T::BlockRateCheck::Ev
 BR_CASE("Presets_State", "", runPresets(caseName, T::BlockRateCheck::ReconfigureState, 0, 1))
 
 // ---- the automation class of every registered parameter (design 2.7, 5.1; T3.23) ----
-// Processor::policyOf against the controller's registration: stepCount > 0 is Discrete (Dice: Trigger), stepCount 0
+// Processor::policyOf against the controller's registration: stepCount > 0 is Discrete (Dice, MIDI panic: Trigger), stepCount 0
 // Continuous. No ID keeps the migration policy BlockStart, and none is classed Discrete to keep a test green.
 TEST_CASE("Gradus_BlockRate_PolicyFollowsStepCount", "[block-rate][gradus][params]") {
     using Krate::Plugins::AutomationPolicy;
@@ -659,7 +659,7 @@ TEST_CASE("Gradus_BlockRate_PolicyFollowsStepCount", "[block-rate][gradus][param
         REQUIRE(controller.getParameterInfo(i, info) == Steinberg::kResultOk);
         const AutomationPolicy policy = G::Processor::policyOf(info.id);
         INFO("parameter " << info.id << ", stepCount " << info.stepCount << ", policy " << static_cast<int>(policy));
-        if (info.id == G::kArpDiceTriggerId) {
+        if (info.id == G::kArpDiceTriggerId || info.id == G::kMidiPanicId) {
             CHECK(policy == AutomationPolicy::Trigger);
             ++trigger;
         } else if (info.stepCount > 0) {
@@ -672,6 +672,6 @@ TEST_CASE("Gradus_BlockRate_PolicyFollowsStepCount", "[block-rate][gradus][param
     }
     CHECK(discrete > 0);
     CHECK(continuous > 0);
-    CHECK(trigger == 1);
+    CHECK(trigger == 2);
     controller.terminate();
 }
