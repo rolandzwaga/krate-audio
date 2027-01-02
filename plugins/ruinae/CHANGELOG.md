@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Humanize with ratchets and Tie or Slide steps leaves no arpeggiator note hanging** — The NoteOff of one ratchet hit made the arpeggiator forget a later hit of the same note, and after a Tie or Slide step nothing ended it, not even releasing the keys.
 - **The arpeggiator's Retrigger Beat restarts the pattern at every bar line of the host** — A bar line that passed while no key was held was missed, and after a time signature change the restarts could fall in the middle of the bars.
 - **The AUv3 version sends the arpeggiator's MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, also with MIDI Out on.
+- **Lowering or modulating the arpeggiator's octave range takes effect on the next note** — The arpeggiator stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 
 ## [1.3.2] - 2026-12-28
 

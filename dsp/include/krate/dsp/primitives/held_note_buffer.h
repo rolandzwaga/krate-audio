@@ -237,8 +237,12 @@ public:
     }
 
     /// @brief Set the octave range (1-4). 1 = no transposition.
+    /// An octave the new range no longer has ends at once: the pattern goes on at its position, in the first octave.
     void setOctaveRange(int octaves) noexcept {
         octaveRange_ = std::clamp(octaves, 1, 4);
+        if (octaveOffset_ >= octaveRange_) {
+            octaveOffset_ = 0;
+        }
     }
 
     /// @brief Set the octave ordering mode (Sequential or Interleaved).
@@ -349,7 +353,7 @@ public:
 private:
     /// @brief Apply octave transposition with MIDI clamping (FR-028).
     static uint8_t applyOctave(uint8_t baseNote, int octaveOffset) noexcept {
-        return static_cast<uint8_t>(std::min(127, static_cast<int>(baseNote) + octaveOffset * 12));
+        return static_cast<uint8_t>(std::clamp(static_cast<int>(baseNote) + octaveOffset * 12, 0, 127));
     }
 
     /// @brief Advance octave state for Sequential mode after pattern index wraps.

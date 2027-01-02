@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The end of an audition note is not cut off** — Gradus told the host that a buffer was silent although the end of a note was in it, and a host that uses this left the whole buffer out.
 - **Dense patterns leave no note hanging in a host with little room for events** — The AUv2 build gets room for 128 events per buffer. Chords with ratchets and echoes can need more in a large buffer, and the note-offs beyond the limit were lost. They now go out at the start of the next buffer.
 - **The AUv3 version sends its MIDI output** — A host showed no MIDI output for the AUv3 version and got no note from it, so it could not play another instrument.
+- **Lowering Octave Range while the arp plays takes effect on the next note** — The arp stayed in an octave that no longer existed, up to three octaves too high, or too low in Down. With one key in Up/Down or Down/Up it stayed there for good.
 
 ## [1.12.2] - 2026-12-28
 
