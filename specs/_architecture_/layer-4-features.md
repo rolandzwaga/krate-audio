@@ -200,6 +200,8 @@ Per-frequency-band delay times via FFT.
 
 **Controls:** Time base, Time spread (low→high frequency delay curve), Feedback, Freeze, Spectral filtering, Mix
 
+**Freeze:** repeats one captured input frame; every bin's phase advances per hop by the frequency of its spectral peak, so the held sound keeps its pitches
+
 ```cpp
 class SpectralDelay {
     void prepare(double sampleRate, size_t maxBlockSize, size_t fftSize) noexcept;
