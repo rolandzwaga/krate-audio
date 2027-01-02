@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The harmonizer's Phase Vocoder mode plays the interval you set** — Voices shifted down often sounded at a wrong pitch or hardly at all (A4 an octave down came out at 237 Hz instead of 220 Hz), and voices shifted up by a fifth or more lost up to 8 dB to a rough warble. Every interval is now in tune, clean and at full level. Patches that use this mode sound clearer.
 - **Formant Preserve keeps the level of Phase Vocoder voices** — Switching it on made them 4 to 9 dB quieter.
 - **Spectral Morph plays OSC B at the OSC B end of the pad** — With the oscillators at different pitches it gave a rough buzz there, with most of the energy away from OSC B's notes. Positions between the two are clean now as well, and the clicks that a Shift adds are much quieter; its metallic sound stays. A shifted sound is up to about 4 dB quieter than before (about 3 dB at +12 semitones). A single pure tone could always drop out at certain notes under a Shift; those notes are now other ones. Patches that use Spectral Morph with differently tuned oscillators change their sound, older ones included.
+- **Ratchet hits of the arpeggiator keep the velocity of every chord note** — With a chord on the Chord lane, every hit after the first played all notes but the lowest at velocity 1.
+- **A released key plays no more ratchet hits of the arpeggiator** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
+- **A silent arpeggiator step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
+- **The arpeggiator's scale quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
+- **The arpeggiator's Chord lane plays each note of a chord once** — Chord notes that ended on one pitch at the top of the keyboard were all sent, each starting a voice. An inversion or a voicing now leaves a note that would pass the highest MIDI note in its octave.
+- **Drop-2 and Spread move the right voice of an inverted 9th chord** — On the arpeggiator's Chord lane, Drop-2 took the top or a middle voice down, and the chord got the wrong bass note.
+- **The arpeggiator's Humanize keeps the notes in order and moves a ratchet as a whole** — Only the first hit of a ratchet was late, so the burst stumbled. At fast rates a late note could sound after the next one. It is now late by half a step, or half a ratchet hit, at most.
+- **An arpeggiator gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step. Its notes now keep their full gate; a note that the next chord strikes again ends there.
+- **The arpeggiator lanes light the step that sounds** — The playhead was one step ahead for as long as a step sounded.
 
 ## [1.3.2] - 2026-12-28
 

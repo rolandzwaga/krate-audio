@@ -221,4 +221,58 @@ TEST_CASE("ArpeggiatorCore: reset keeps the continuous randomness, resetRetainin
     }
 }
 
+// Gradus audit T2.6 (GRA-028): a humanized step releases the notes before it up to 20 ms late, and until then the
+// release waits in the deferred queue only. Deactivating there must not lose it.
+TEST_CASE("Deferred releases survive resetRetainingPanicNoteOff", "[processors][arpeggiator][reconfigure][stuck]") {
+    const auto base = [](ArpeggiatorCore& arp) {
+        arp.prepare(48000.0, 50);
+        arp.setEnabled(true);
+        arp.setMode(ArpMode::Up);
+        arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+        arp.setGateLength(150.0f);
+        arp.setHumanize(1.0f);
+        for (const uint8_t key : {48, 61, 74}) arp.noteOn(key, 100);
+    };
+    const auto triads = [](ArpeggiatorCore& arp) {
+        arp.chordLane().setLength(1);
+        arp.chordLane().setStep(0, static_cast<uint8_t>(ChordType::Triad));
+    };
+
+    // Deactivate and activate at every block end of the first eight steps: every NoteOn ever sent gets a NoteOff.
+    const auto checkEveryStop = [](const auto& configure) {
+        const StopSweepResult r = sweepStops(configure,
+                                             [](ArpeggiatorCore& arp, BlockContext&) {
+                                                 arp.requestPanicNoteOff();
+                                                 arp.resetRetainingPanicNoteOff();
+                                             },
+                                             size_t{8} * 6000);
+        INFO(r.stops << " stops, the first that leaves a note hanging at sample " << r.firstHang);
+        CHECK(r.soundingAtStop > r.stops / 2);
+        CHECK(r.hangs == 0);
+    };
+
+    SECTION("chord lane steps of different roots") {
+        checkEveryStop([&](ArpeggiatorCore& arp) {
+            base(arp);
+            triads(arp);
+        });
+    }
+    SECTION("chords that slide into each other") {
+        checkEveryStop([&](ArpeggiatorCore& arp) {
+            base(arp);
+            triads(arp);
+            arp.setSlideReleasesPrevious(true);  // as Gradus does
+            arp.modifierLane().setLength(1);
+            arp.modifierLane().setStep(0, static_cast<uint8_t>(kStepActive | kStepSlide));
+        });
+    }
+    SECTION("ratcheted single notes") {
+        checkEveryStop([&](ArpeggiatorCore& arp) {
+            base(arp);
+            arp.ratchetLane().setLength(1);
+            arp.ratchetLane().setStep(0, static_cast<uint8_t>(2));
+        });
+    }
+}
+
 }} // namespace KRATE_UNITY_ID

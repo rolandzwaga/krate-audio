@@ -51,6 +51,11 @@ tresult PLUGIN_API Processor::initialize(FUnknown* context)
     // Audio output: stereo (for audition sound)
     addAudioOutput(STR16("Audio Output"), SpeakerArr::kStereo);
 
+    // Gradus writes plain MIDI: a Slide step has to end the notes it slides from (GRA-001)
+    arpCore_.setSlideReleasesPrevious(true);
+    // A loop wrap inside a host block cuts the block there (nextCut / onCut, GRA-013)
+    slicer_->transport().setFoldsAtCycleEnd(true);
+
     return kResultOk;
 }
 
@@ -269,18 +274,19 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
         };
 
+        // The step that sounds, not the lane's own position, which is the next one (GRA-053)
         const std::pair<ParamID, size_t> playheads[] = {
-            {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
-            {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
-            {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
-            {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
-            {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
-            {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
-            {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
-            {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
-            {kArpMidiDelayPlayheadId, arpCore_.midiDelayLane().currentStep()},
+            {kArpVelocityPlayheadId,  arpCore_.firedLaneStep(0)},
+            {kArpGatePlayheadId,      arpCore_.firedLaneStep(1)},
+            {kArpPitchPlayheadId,     arpCore_.firedLaneStep(2)},
+            {kArpModifierPlayheadId,  arpCore_.firedLaneStep(3)},
+            {kArpRatchetPlayheadId,   arpCore_.firedLaneStep(4)},
+            {kArpConditionPlayheadId, arpCore_.firedLaneStep(5)},
+            {kArpChordPlayheadId,     arpCore_.firedLaneStep(6)},
+            {kArpInversionPlayheadId, arpCore_.firedLaneStep(7)},
+            {kArpMidiDelayPlayheadId, arpCore_.firedLaneStep(8)},
             // Spec 142: Sequencer Note lane (lane 9) playhead for UI piano-roll cursor.
-            {kArpSequencerNoteLanePlayheadId, arpCore_.seqNoteLane().currentStep()},
+            {kArpSequencerNoteLanePlayheadId, arpCore_.firedLaneStep(9)},
         };
         for (const auto& [id, step] : playheads) {
             outputPlayhead(id, static_cast<float>(step) / kMaxLaneStepsF);
@@ -535,6 +541,11 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             if (piece.projectTimeMusicValid) {
                 piece.projectTimeMusic += static_cast<double>(pieceStart) / piece.sampleRate * (piece.tempoBPM / 60.0);
             }
+        }
+        // The host's loop wrap ahead (this call is cut there, nextCut): its downbeat belongs to the restarted pattern.
+        const size_t loopEnd = slicer_->transport().samplesToCycleEnd();
+        if (loopEnd > offset + pieceStart) {
+            arpCore_.notifyLoopEndAhead(loopEnd - offset - pieceStart);
         }
         size_t consumed = 0;
         size_t numArpEvents = arpCore_.processBlock(

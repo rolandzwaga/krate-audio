@@ -154,7 +154,8 @@ struct ChordResult {
 /// 2nd inversion: bottom 2 notes moved up 12 semitones
 /// 3rd inversion: bottom 3 notes moved up 12 semitones (only for 7th/9th)
 ///
-/// Notes are clamped to MIDI range [0, 127].
+/// A note that would pass 127 stays in its octave. The notes end in ascending order, so the next rotation and
+/// applyVoicing() find the lowest and the second-highest voice by index, also in a chord wider than an octave (GRA-034).
 /// Inversions beyond chord size are clamped (e.g., 3rd inversion on triad
 /// acts as 2nd inversion).
 ///
@@ -168,17 +169,19 @@ inline void applyInversion(ChordResult& chord, InversionType inv) noexcept {
     // Number of notes to rotate up = min(inversion index, count - 1)
     size_t rotations = static_cast<size_t>(inv);
     rotations = std::min(rotations, chord.count - 1);
+    const size_t count = std::min(chord.count, chord.notes.size());
 
     for (size_t r = 0; r < rotations; ++r) {
-        // Move bottom note up an octave
-        int raised = static_cast<int>(chord.notes[0]) + 12;
-        raised = std::clamp(raised, 0, 127);
+        // Move bottom note up an octave; when even that one has no room above it, no other has
+        const int raised = static_cast<int>(chord.notes[0]) + 12;
+        if (raised > 127) return;
 
-        // Shift all notes down one position
-        for (size_t i = 0; i + 1 < chord.count; ++i) {
+        // Insert it into the other notes, which shift down one position
+        size_t i = 0;
+        for (; i + 1 < count && chord.notes[i + 1] <= raised; ++i) {
             chord.notes[i] = chord.notes[i + 1];
         }
-        chord.notes[chord.count - 1] = static_cast<uint8_t>(raised);
+        chord.notes[i] = static_cast<uint8_t>(raised);
     }
 }
 
@@ -189,7 +192,7 @@ inline void applyInversion(ChordResult& chord, InversionType inv) noexcept {
 /// Spread: odd-indexed notes (1st, 3rd) raised up an octave
 /// Random: each non-root note may be raised an octave based on rngState
 ///
-/// Notes are clamped to MIDI range [0, 127].
+/// A raised note that would pass 127 stays in its octave; a dropped note is clamped at 0.
 ///
 /// @param chord     ChordResult to modify in-place
 /// @param mode      Voicing mode
@@ -217,9 +220,8 @@ inline void applyVoicing(ChordResult& chord, VoicingMode mode,
         case VoicingMode::Spread: {
             // Raise odd-indexed notes up an octave
             for (size_t i = 1; i < count; i += 2) {
-                int raised = static_cast<int>(chord.notes[i]) + 12;
-                chord.notes[i] = static_cast<uint8_t>(
-                    std::clamp(raised, 0, 127));
+                const int raised = static_cast<int>(chord.notes[i]) + 12;
+                if (raised <= 127) chord.notes[i] = static_cast<uint8_t>(raised);
             }
             break;
         }
@@ -232,9 +234,8 @@ inline void applyVoicing(ChordResult& chord, VoicingMode mode,
                 state ^= state >> 17;
                 state ^= state << 5;
                 if (state & 1) {
-                    int raised = static_cast<int>(chord.notes[i]) + 12;
-                    chord.notes[i] = static_cast<uint8_t>(
-                        std::clamp(raised, 0, 127));
+                    const int raised = static_cast<int>(chord.notes[i]) + 12;
+                    if (raised <= 127) chord.notes[i] = static_cast<uint8_t>(raised);
                 }
             }
             break;

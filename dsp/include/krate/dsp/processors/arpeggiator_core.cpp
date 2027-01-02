@@ -8,15 +8,37 @@
 
 namespace Krate::DSP {
 
+namespace {
+
+/// A lane accumulator this close below its threshold has reached it, so rounding never holds a step back (GRA-074).
+constexpr float kLaneAdvanceTolerance = 1e-4f;
+
+/// What a lane's accumulator must reach to leave lane step `counter`, in lane steps: 1 + swing for the even ones and
+/// 1 - swing for the odd ones, with the swing rounded to whole arp steps and the short half at least one arp step
+/// long. A lane is read once per arp step, so a finer swing would skip lane steps; at speed 1 and above nothing is
+/// left of it (GRA-008, ruling T1.4 (a)).
+[[nodiscard]] float laneAdvanceThreshold(float speed, float swing, uint8_t counter) noexcept {
+    if (swing <= 0.0f) return 1.0f;
+    const float wholeSteps =
+        std::clamp(std::round((1.0f + swing) / speed) * speed - 1.0f, 0.0f, std::max(0.0f, 1.0f - speed));
+    return (counter & 1u) == 0u ? 1.0f + wholeSteps : 1.0f - wholeSteps;
+}
+
+}  // namespace
+
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx,
                                std::span<ArpEvent> outputEvents) noexcept {
     size_t consumed = 0;
-    return processBlockImpl(ctx, outputEvents, false, consumed);
+    const size_t written = processBlockImpl(ctx, outputEvents, false, consumed);
+    countStrikes(outputEvents.first(written));
+    return written;
 }
 
 size_t ArpeggiatorCore::processBlock(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
                                      size_t& consumedSamples) noexcept {
-    return processBlockImpl(ctx, outputEvents, true, consumedSamples);
+    const size_t written = processBlockImpl(ctx, outputEvents, true, consumedSamples);
+    countStrikes(outputEvents.first(written));
+    return written;
 }
 
 size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpEvent> outputEvents,
@@ -28,6 +50,11 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // holds for one processBlock, the call it was made for (R-071).
         const bool hostSynced = hostSyncedThisBlock_;
         hostSyncedThisBlock_ = false;
+        // A step or bar line this close before the loop end is the loop start's downbeat: the restart plays it.
+        const size_t loopEnd = std::exchange(loopEndAhead_, SIZE_MAX);
+        const auto heldForLoopStart = [loopEnd](size_t position) noexcept {
+            return position < loopEnd && loopEnd - position <= kLoopEndHoldSamples;
+        };
 
         // (a) Zero blockSize guard (FR-032) -- no state change
         if (ctx.blockSize == 0) {
@@ -68,22 +95,10 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // (d) Transport not playing check (FR-031)
         if (!ctx.isPlaying) {
             if (wasPlaying_) {
-                // Transport just stopped -- emit NoteOffs for all currently
-                // sounding arp notes at sampleOffset 0.
-                // currentArpNotes_ tracks all notes with active gate;
-                // pendingNoteOffs_ tracks the same notes' scheduled NoteOffs.
-                // We emit from currentArpNotes_ only to avoid duplicates.
-                for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                    outputEvents[eventCount++] = ArpEvent{
-                        .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
-                }
-                // Deferred releases go out with them; deferred NoteOns are dropped (BR-071).
-                flushDeferredEvents(outputEvents, eventCount, maxEvents);
-                currentArpNoteCount_ = 0;
-                pendingNoteOffCount_ = 0;
-                ratchetSubStepsRemaining_ = 0;  // 074-ratcheting (FR-027)
-                ratchetSubStepCounter_ = 0;
-                ratchetSubStepIndex_ = 0;
+                // Transport just stopped -- every sounding arp note ends at
+                // sampleOffset 0, one that still waits never starts (GRA-076);
+                // the ratchet stops too (FR-027).
+                emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             }
             wasPlaying_ = false;
             return eventCount;
@@ -93,17 +108,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         // notes, reset lanes/selector, and prepare for immediate step 0.
         if (transportLoopPending_) {
             transportLoopPending_ = false;
-            // Emit NoteOffs for all currently sounding arp notes
-            for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
-                outputEvents[eventCount++] = ArpEvent{
-                    .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i], .velocity = 0, .sampleOffset = 0};
-            }
-            flushDeferredEvents(outputEvents, eventCount, maxEvents);
-            currentArpNoteCount_ = 0;
-            pendingNoteOffCount_ = 0;
-            ratchetSubStepsRemaining_ = 0;
-            ratchetSubStepCounter_ = 0;
-            ratchetSubStepIndex_ = 0;
+            emitPanicNoteOffs(outputEvents, eventCount, maxEvents);
             tieActive_ = false;
             // Reset pattern state for clean restart
             firstStepPending_ = true;
@@ -174,6 +179,9 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         size_t barBoundaryOffset = SIZE_MAX;  // SIZE_MAX = no boundary
         if (retriggerMode_ == ArpRetriggerMode::Beat) {
             barBoundaryOffset = detectBarBoundary(ctx);
+            if (heldForLoopStart(barBoundaryOffset)) {
+                barBoundaryOffset = SIZE_MAX;
+            }
         }
 
         // Jump-ahead main loop
@@ -184,6 +192,9 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
         while (samplesProcessed < blockSize) {
             // How many samples until next step boundary? The step clock decides.
             size_t samplesUntilStep = samplesUntilNextStep();
+            if (samplesUntilStep < blockSize && heldForLoopStart(samplesProcessed + samplesUntilStep)) {
+                samplesUntilStep = SIZE_MAX;
+            }
 
             // A full span cannot take a due NoteOff or deferred event: those wait
             // (saturated at 0) and go out at offset 0 of the next call.
@@ -355,7 +366,7 @@ size_t ArpeggiatorCore::processBlockImpl(const BlockContext& ctx, std::span<ArpE
 
                 // After emitting NoteOffs, check if step boundary also fires
                 // at this exact sample
-                if (stepDueNow()) {
+                if (stepDueNow() && !heldForLoopStart(samplesProcessed)) {
                     // Step fires at same offset -- process it
                     // 074-ratcheting: size the step before fireStep (FR-025)
                     beginStepAtEdge();
@@ -512,6 +523,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                           size_t maxEvents,
                           [[maybe_unused]] size_t samplesProcessed,
                           [[maybe_unused]] size_t blockSize) noexcept {
+        // Ratchet hits the last step still had (a rate or tempo change shortened it) end with it; the ratchet branch
+        // arms this step's own (GRA-063).
+        ratchetSubStepsRemaining_ = 0;
+
         // Spec 142 T030b/T030c: in Sequencer mode the source pitch comes from
         // lane 9 (seqNoteLane_), bypassing ArpMode/Octave/Markov/etc. The
         // selector_ is NOT consulted at all — it would mutate internal state
@@ -589,6 +604,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 static_cast<uint8_t>(ratchetStep), static_cast<uint8_t>(condStep),
                 static_cast<uint8_t>(chordLane_.currentStep()),
                 static_cast<uint8_t>(inversionLane_.currentStep())};
+            // The same for the playheads, with the MIDI Delay lane and the lane that only Sequencer mode plays (GRA-053)
+            std::copy(firedLaneSteps.begin(), firedLaneSteps.end(), firedLaneSteps_.begin());
+            firedLaneSteps_[8] = stepDelayStep_;
+            if (seqMode) firedLaneSteps_[9] = static_cast<uint8_t>(seqNoteLane_.currentStep());
 
             // Read current lane values BEFORE speed-based advancement
             float velScale = velocityLane_.currentValue();
@@ -602,7 +621,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
             // Advance lanes using per-lane speed accumulators with per-lane swing
             // v1.5: Per-lane swing skews the advance threshold — even advances
-            // take (1+swing) ticks, odd advances take (1-swing) ticks.
+            // take (1+swing) ticks, odd advances take (1-swing) ticks, in whole
+            // arp steps (laneAdvanceThreshold).
             // v1.5 Part 2: Length Jitter re-rolls pattern length on wrap.
             auto advanceLaneBySpeed = [this](auto& lane, size_t laneIdx) {
                 float& accum = laneAccumulators_[laneIdx];
@@ -633,54 +653,47 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 accum += speed;
                 // Swing lengthens even-numbered sub-steps and shortens odd ones.
-                float threshold = 1.0f;
-                if (swing > 0.0f) {
-                    threshold = ((counter & 1u) == 0u) ? 1.0f + swing : 1.0f - swing;
-                }
+                float threshold = laneAdvanceThreshold(speed, swing, counter);
 
-                while (accum >= threshold) {
-                    accum -= threshold;
+                while (accum + kLaneAdvanceTolerance >= threshold) {
+                    accum = std::max(0.0f, accum - threshold);
 
                     // v1.5: Per-lane length jitter — skip this advance if pending skips
-                    if (lanePendingSkips_[laneIdx] > 0) {
-                        --lanePendingSkips_[laneIdx];
+                    int8_t& pendingSkips = lanePendingSkips_[laneIdx];
+                    if (pendingSkips > 0) {
+                        --pendingSkips;
                     } else {
-                        const int prevStep = static_cast<int>(lane.currentStep());
-                        lane.advance();
-                        const int newStep = static_cast<int>(lane.currentStep());
+                        const size_t prevStep = lane.currentStep();
+                        // A shortened cycle goes back to step 0 that many steps before its end, so every cycle plays
+                        // its downbeat (GRA-064); it keeps at least one step.
+                        const bool endsEarly =
+                            pendingSkips < 0 && prevStep + 1 + static_cast<size_t>(-pendingSkips) >= lane.length();
+                        if (endsEarly) {
+                            // Count the dropped steps too, so the per-lane swing
+                            // phase stays aligned with the step position.
+                            counter = static_cast<uint8_t>(counter + (lane.length() - 1 - prevStep));
+                            lane.reset();
+                            pendingSkips = 0;
+                        } else {
+                            lane.advance();
+                        }
 
-                        // Detect wrap (new step < previous step)
+                        // On a wrap the jitter draws the length of the cycle that starts now
                         const int laneJitter = laneLengthJitters_[laneIdx];
-                        if (laneJitter > 0 && newStep < prevStep) {
+                        if (laneJitter > 0 && (endsEarly || lane.currentStep() < prevStep)) {
                             uint32_t& s = lengthJitterRng_;
                             s ^= s << 13; s ^= s >> 17; s ^= s << 5;
                             const int range = 2 * laneJitter + 1;
                             const int jitter =
                                 static_cast<int>(s % static_cast<uint32_t>(range))
                                 - laneJitter;
-                            if (jitter > 0) {
-                                // Extra advances now: shorten this cycle.
-                                // Also increment the swing counter for each so
-                                // per-lane swing phase stays aligned with the
-                                // actual step position.
-                                for (int j = 0; j < jitter; ++j) {
-                                    lane.advance();
-                                    ++counter;
-                                }
-                            } else if (jitter < 0) {
-                                // Schedule skips: lengthen next cycle
-                                lanePendingSkips_[laneIdx] =
-                                    static_cast<int8_t>(-jitter);
-                            }
+                            // Negative: hold step 0 that much longer. Positive: end early.
+                            pendingSkips = static_cast<int8_t>(-jitter);
                         }
                     }
 
                     ++counter;
-                    if (swing > 0.0f) {
-                        threshold = (counter & 1u) == 0u
-                            ? 1.0f + swing
-                            : 1.0f - swing;
-                    }
+                    threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };
             advanceLaneBySpeed(velocityLane_,  0);
@@ -948,8 +961,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             // arp-chord-lane: Chord expansion
             // =================================================================
             // Expand single-note result to chord BEFORE pitch offset.
-            // Skipped when ArpMode is Chord (already playing all held notes).
+            // Skipped when ArpMode is Chord (already playing all held notes), which Sequencer mode ignores (GRA-037).
             // Skipped when chord type is None (default single-note behavior).
+            // Skipped on a pinned step, which plays the pin note alone (GRA-029).
             auto chordType = static_cast<ChordType>(
                 std::clamp(static_cast<int>(chordTypeVal), 0,
                            static_cast<int>(ChordType::kCount) - 1));
@@ -958,7 +972,8 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                            static_cast<int>(InversionType::kCount) - 1));
 
             if (chordType != ChordType::None &&
-                arpMode_ != ArpMode::Chord &&
+                (seqMode || arpMode_ != ArpMode::Chord) &&
+                !isPinnedStep &&
                 result.count == 1) {
                 // Generate chord from the single base note
                 ChordResult chord = generateChordNotes(
@@ -966,6 +981,9 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 applyInversion(chord, invType);
                 applyVoicing(chord, voicingMode_,
                     static_cast<uint32_t>(sampleCounter_ ^ swingStepCounter_));
+                // The strum runs by index, so from low to high: a voicing moves notes past each other (GRA-035)
+                std::sort(chord.notes.begin(),
+                          chord.notes.begin() + static_cast<std::ptrdiff_t>(std::min(chord.count, chord.notes.size())));
 
                 // Expand result to contain all chord notes
                 // Use same velocity for all chord tones
@@ -973,6 +991,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 for (size_t ci = 0; ci < chord.count && ci < 32; ++ci) {
                     result.notes[ci] = chord.notes[ci];
                     result.velocities[ci] = baseVelocity;
+                    preAccentVelocities[ci] = preAccentVelocities[0];  // the ratchet hits' velocity (GRA-006)
                 }
                 result.count = chord.count < 32 ? chord.count : 32;
             }
@@ -1030,21 +1049,33 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             if (!isPinnedStep && !seqMode && (rangeLow_ > 0 || rangeHigh_ < 127)) {
                 const int lo = std::min(rangeLow_, rangeHigh_);
                 const int hi = std::max(rangeLow_, rangeHigh_);
-                const int span = hi - lo + 1;
+                // The range limit next to an out-of-range note, moved into the range to the first scale note (GRA-030);
+                // without a scale, or with none of its notes in the range, the limit itself.
+                const auto clampToRange = [&](int note) noexcept {
+                    const int limit = std::clamp(note, lo, hi);
+                    if (scaleHarmonizer_.getScale() == ScaleType::Chromatic) return limit;
+                    const int inward = (note > hi) ? -1 : 1;
+                    for (int n = limit; n >= lo && n <= hi; n += inward) {
+                        if (scaleHarmonizer_.getScaleDegree(n) >= 0) return n;
+                    }
+                    return limit;
+                };
                 size_t writeIdx = 0;
                 for (size_t i = 0; i < result.count; ++i) {
                     int note = static_cast<int>(result.notes[i]);
                     bool keep = true;
                     if (note < lo || note > hi) {
                         switch (rangeMode_) {
-                            case 0: // Wrap
-                                if (span > 0) {
-                                    int offset = ((note - lo) % span + span) % span;
-                                    note = lo + offset;
-                                }
+                            case 0: { // Wrap: by octaves, which keeps the pitch class (GRA-011)
+                                const int original = note;
+                                while (note > hi) note -= 12;
+                                while (note < lo) note += 12;
+                                // A range narrower than an octave that does not contain the pitch class
+                                if (note > hi) note = clampToRange(original);
                                 break;
+                            }
                             case 1: // Clamp
-                                note = std::clamp(note, lo, hi);
+                                note = clampToRange(note);
                                 break;
                             case 2: // Skip
                                 keep = false;
@@ -1059,11 +1090,54 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                         result.notes[writeIdx] = static_cast<uint8_t>(note);
                         if (writeIdx != i) {
                             result.velocities[writeIdx] = result.velocities[i];
+                            preAccentVelocities[writeIdx] = preAccentVelocities[i];
                         }
                         ++writeIdx;
                     }
                 }
                 result.count = writeIdx;
+
+                // Skip dropped every note: the step is a rest, on the modifier rest's path (GRA-007)
+                if (result.count == 0) {
+                    cancelPendingNoteOffsForCurrentNotes();
+                    for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
+                        (void)releaseArpNote(currentArpNotes_[i], sampleOffset, samplesProcessed, outputEvents, eventCount, maxEvents);
+                    }
+                    currentArpNoteCount_ = 0;
+                    tieActive_ = false;
+                    ratchetSubStepsRemaining_ = 0;
+                    ++swingStepCounter_;
+                    (void)humanizeRng_.nextFloat();  // timing (discarded)
+                    (void)humanizeRng_.nextFloat();  // velocity (discarded)
+                    (void)humanizeRng_.nextFloat();  // gate (discarded)
+                    if (eventCount < maxEvents) {
+                        outputEvents[eventCount++] = ArpEvent{
+                            .type = ArpEvent::Type::kSkip,
+                            .note = static_cast<uint8_t>(velStep), .velocity = 0, .sampleOffset = sampleOffset};
+                        lastSkipLaneSteps_ = firedLaneSteps;
+                    }
+                    return;
+                }
+            }
+
+            // The range and the 0..127 clamps can put several notes on one pitch: strike it once, as loud as the
+            // loudest of them (GRA-041)
+            if (result.count > 1) {
+                size_t kept = 0;
+                for (size_t i = 0; i < result.count; ++i) {
+                    size_t same = 0;
+                    while (same < kept && result.notes[same] != result.notes[i]) ++same;
+                    if (same == kept) {
+                        result.notes[kept] = result.notes[i];
+                        result.velocities[kept] = result.velocities[i];
+                        preAccentVelocities[kept] = preAccentVelocities[i];
+                        ++kept;
+                    } else {
+                        result.velocities[same] = std::max(result.velocities[same], result.velocities[i]);
+                        preAccentVelocities[same] = std::max(preAccentVelocities[same], preAccentVelocities[i]);
+                    }
+                }
+                result.count = kept;
             }
 
             // 077-spice-dice-humanize: Humanize offsets (FR-014, FR-022 steps 11-14)
@@ -1072,14 +1146,31 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             const float velocityRand = humanizeRng_.nextFloat();  // [-1, 1]
             const float gateRand = humanizeRng_.nextFloat();      // [-1, 1]
 
+            // Compute humanized gate offset ratio (FR-017, FR-021)
+            float gateOffsetRatio = gateRand * 0.10f * humanize_;
+
+            // The time a strike of this step has to itself: the step, or the shortest sub-step of a ratchet
+            size_t strikeDuration = currentStepDuration_;
+            if (ratchetCount > 1) {
+                // 078-ratchet-swing: compute per-sub-step durations with swing
+                computeSwungSubStepDurations(currentStepDuration_, ratchetCount,
+                                             gateScale, gateOffsetRatio);
+                for (size_t i = 0; i < ratchetCount && i < ratchetSubStepDurations_.size(); ++i) {
+                    strikeDuration = std::min(strikeDuration, ratchetSubStepDurations_[i]);
+                }
+            }
+
             // Compute humanized timing offset (FR-015)
             const int32_t maxTimingOffsetSamples =
                 static_cast<int32_t>(sampleRate_ * 0.020f);  // 20ms
             int32_t timingOffsetSamples =
                 static_cast<int32_t>(timingRand * static_cast<float>(maxTimingOffsetSamples) * humanize_);
             // R11 (a): an early offset is clamped at the step (no look-ahead, no latency); a late one is exact and
-            // may fall past the call end, where the deferred queue carries it (BR-071)
-            const int32_t humanizedSampleOffset = sampleOffset + std::max(int32_t{0}, timingOffsetSamples);
+            // may fall past the call end, where the deferred queue carries it (BR-071). At most half of the strike's own
+            // time, so a note never sounds after the next one (GRA-039, GRA-077)
+            const int32_t humanizeDelay =
+                std::clamp(timingOffsetSamples, int32_t{0}, static_cast<int32_t>(strikeDuration / 2));
+            const int32_t humanizedSampleOffset = sampleOffset + humanizeDelay;
 
             // Compute humanized velocity offset (FR-016)
             int velocityOffset = static_cast<int>(velocityRand * 15.0f * humanize_);
@@ -1088,9 +1179,6 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 int humanizedVel = static_cast<int>(result.velocities[i]) + velocityOffset;
                 result.velocities[i] = static_cast<uint8_t>(std::clamp(humanizedVel, 1, 127));
             }
-
-            // Compute humanized gate offset ratio (FR-017, FR-021)
-            float gateOffsetRatio = gateRand * 0.10f * humanize_;
 
             // Calculate gate duration with lane multiplier (FR-014)
             size_t gateDuration = calculateGateDuration(gateScale);
@@ -1130,13 +1218,46 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                                    (nextModFlags & kStepSlide) != 0;
             bool suppressGateNoteOff = nextStepIsTie || nextStepIsSlide;
 
+            // setSlideReleasesPrevious: the notes a Slide step slides from. A pitch this step strikes again is released
+            // before the new NoteOns (after them its NoteOff would end the new note), every other one after them, so a
+            // mono synth sees an overlapping legato change (GRA-001). With strum that is at the last new NoteOn, but
+            // inside this step: the next one may strike the old pitch again.
+            const std::array<uint8_t, 32> slidFromNotes = currentArpNotes_;
+            const size_t slidFromCount = (isSlide && slideReleasesPrevious_) ? currentArpNoteCount_ : 0;
+            const auto releaseSlidFromNotes = [&](bool struckAgain) noexcept {
+                const uint8_t* const newNotes = result.notes.data();
+                const uint8_t* const newEnd = newNotes + result.count;
+                int32_t releaseOffset = humanizedSampleOffset;
+                if (!struckAgain && result.count > 1) {  // the strum offsets are this chord's only then
+                    for (size_t i = 0; i < result.count; ++i) {
+                        releaseOffset = std::max(releaseOffset, humanizedSampleOffset + strumOffsetFor(i));
+                    }
+                    const int32_t stepEnd = sampleOffset + static_cast<int32_t>(currentStepDuration_) - 1;
+                    releaseOffset = std::max(std::min(releaseOffset, stepEnd), humanizedSampleOffset);
+                }
+                for (size_t i = 0; i < slidFromCount; ++i) {
+                    const uint8_t old = slidFromNotes[i];
+                    if ((std::find(newNotes, newEnd, old) != newEnd) != struckAgain) continue;
+                    // An old note whose own strum has not reached it yet does not start in this step.
+                    dropUnsoundedNoteOns(old, humanizedSampleOffset, samplesProcessed);
+                    if (!needsNoteOff(old, outputEvents.first(eventCount))) continue;
+                    if (!emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = old, .velocity = 0,
+                                              .sampleOffset = releaseOffset},
+                                     samplesProcessed, outputEvents, eventCount, maxEvents) &&
+                        currentArpNoteCount_ < 32) {
+                        // The span cap stopped the release: keep the note tracked.
+                        currentArpNotes_[currentArpNoteCount_++] = old;
+                    }
+                }
+            };
+
             // =================================================================
             // 074-ratcheting: Ratchet subdivision (FR-007 through FR-013)
             // =================================================================
             if (ratchetCount > 1) {
-                // 078-ratchet-swing: compute per-sub-step durations with swing
-                computeSwungSubStepDurations(currentStepDuration_, ratchetCount,
-                                             gateScale, gateOffsetRatio);
+                // The sub-steps after the first are timed from the step: a longer first one moves the whole burst by
+                // the humanize delay (GRA-039)
+                ratchetSubStepDurations_[0] += static_cast<size_t>(humanizeDelay);
                 ratchetSubStepIndex_ = 0;
                 ratchetTotalSubSteps_ = ratchetCount;
 
@@ -1146,6 +1267,10 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // Slide handling for first sub-step (FR-019)
                 if (isSlide) {
                     cancelPendingNoteOffsForCurrentNotes();
+                    if (slideReleasesPrevious_) {
+                        currentArpNoteCount_ = 0;
+                        releaseSlidFromNotes(true);
+                    }
                 }
 
                 // Emit noteOffs for currently sounding notes (replace previous)
@@ -1169,7 +1294,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // 077-spice-dice-humanize: Emit first sub-step noteOns at humanized offset (FR-019)
                 // v1.5: Precompute strum offsets once per chord for consistent direction
                 // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
-                prepareStrumOffsets(result.count);
+                prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                 size_t emittedNoteOns = 0;
                 for (; emittedNoteOns < result.count; ++emittedNoteOns) {
                     const ArpEvent noteOn{
@@ -1188,6 +1313,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 for (size_t i = 0; i < emittedNoteOns && currentArpNoteCount_ < 32; ++i) {
                     currentArpNotes_[currentArpNoteCount_++] = result.notes[i];
                 }
+                releaseSlidFromNotes(false);
 
                 // Store ratchet state for remaining sub-steps (FR-011)
                 ratchetSubStepCounter_ = 0;
@@ -1224,12 +1350,13 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
             if (isSlide) {
                 // Slide: suppress previous noteOffs, emit legato noteOns (FR-015)
                 cancelPendingNoteOffsForCurrentNotes();
-                // Do NOT emit noteOffs for currently sounding notes
+                // Do NOT emit noteOffs for currently sounding notes (releaseSlidFromNotes does, when the plugin asks)
+                releaseSlidFromNotes(true);
 
                 if (result.count > 1) {
                     // Chord slide: emit legato noteOns for all new chord notes
                     // v1.5: Precompute strum offsets once per chord
-                    prepareStrumOffsets(result.count);
+                    prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                     for (size_t i = 0; i < result.count; ++i) {
                         const ArpEvent noteOn{
                             .type = ArpEvent::Type::NoteOn,
@@ -1258,6 +1385,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     currentArpNotes_[0] = result.notes[0];
                     currentArpNoteCount_ = 1;
                 }
+                releaseSlidFromNotes(false);
 
                 // Schedule gate-based noteOffs for the new slide notes
                 // (unless next step is Tie or Slide)
@@ -1270,14 +1398,14 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                     }
                 }
             } else if (result.count > 1) {
-                // FR-022: Chord mode -- emit NoteOff for all previously
-                // sounding notes first (to replace the previous chord). Drop
-                // their scheduled gate NoteOffs first: with gate > 100% a
-                // pending off outlives the step that scheduled it, and
-                // addPendingNoteOff does not dedup, so a leftover would fire
-                // mid-step and cut the note this step re-strikes. Matches the
-                // rest/tie/slide paths, which all cancel before releasing.
-                cancelPendingNoteOffsForCurrentNotes();
+                // FR-022: Chord mode -- first emit NoteOff for the sounding
+                // notes this chord strikes again, and for those without a
+                // scheduled NoteOff (held for a Tie or Slide). Drop a scheduled
+                // one with it: with gate > 100% it outlives the step that
+                // scheduled it, and addPendingNoteOff does not dedup, so a
+                // leftover would fire mid-step and cut the note this step
+                // re-strikes. Every other note keeps its overlapping gate, as
+                // in the single-note path (GRA-040, ruling T2.3 (a)).
                 // Release at the HUMANIZED offset, not the raw step offset.
                 // Negative humanize puts humanizedSampleOffset before
                 // sampleOffset, and MidiNoteDelay sorts strictly by offset, so a
@@ -1288,19 +1416,36 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // carries no strum, so this offset is <= every NoteOn here, and
                 // the equal case is resolved by the stable sort (the release is
                 // emitted first in code order).
-                size_t releasedCount = 0;
-                for (; releasedCount < currentArpNoteCount_ &&
-                       releaseArpNote(currentArpNotes_[releasedCount], humanizedSampleOffset, samplesProcessed,
-                                      outputEvents, eventCount, maxEvents);
-                     ++releasedCount) {
+                const auto struckAgain = [&result](uint8_t note) noexcept {
+                    return std::any_of(result.notes.data(), result.notes.data() + result.count,
+                                       [note](uint8_t struck) { return struck == note; });
+                };
+                const auto endsByItself = [this](uint8_t note) noexcept {
+                    return std::any_of(pendingNoteOffs_.data(), pendingNoteOffs_.data() + pendingNoteOffCount_,
+                                       [note](const PendingNoteOff& off) { return off.note == note; });
+                };
+                size_t keptCount = 0;
+                for (size_t n = 0; n < currentArpNoteCount_; ++n) {
+                    const uint8_t old = currentArpNotes_[n];
+                    // The new chord needs its room in the tracking array too
+                    const bool overlaps = !struckAgain(old) && endsByItself(old) &&
+                                          keptCount + result.count < currentArpNotes_.size();
+                    if (!overlaps) {
+                        cancelPendingNoteOffsFor(old);
+                        if (releaseArpNote(old, humanizedSampleOffset, samplesProcessed, outputEvents, eventCount,
+                                           maxEvents)) {
+                            continue;
+                        }
+                        // The span cap stopped the release: keep the note tracked.
+                    }
+                    currentArpNotes_[keptCount++] = old;
                 }
-                // Keep whatever the span cap stopped us from releasing.
-                retainUnreleasedArpNotes(releasedCount);
+                currentArpNoteCount_ = keptCount;
 
                 // Emit NoteOn for ALL chord notes at the same humanized offset
                 // v1.5: Precompute strum offsets once per chord
                 // A NoteOn past this sample waits in the deferred queue (BR-071, BR-078)
-                prepareStrumOffsets(result.count);
+                prepareStrumOffsets(result.count, strikeDuration, humanizeDelay);
                 size_t emittedNoteOns = 0;
                 for (; emittedNoteOns < result.count; ++emittedNoteOns) {
                     const ArpEvent noteOn{
@@ -1317,7 +1462,7 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
                 // scheduled: a pending NoteOff for a note that never sounded is
                 // emitted later as a phantom release to the host and the mono
                 // audition voice. Appends, because the release loop above may
-                // have left un-released notes in the array.
+                // have left overlapping or un-released notes in the array.
                 for (size_t i = 0; i < emittedNoteOns && currentArpNoteCount_ < 32; ++i) {
                     currentArpNotes_[currentArpNoteCount_++] = result.notes[i];
                 }
@@ -1390,20 +1535,13 @@ void ArpeggiatorCore::fireStep([[maybe_unused]] const BlockContext& ctx,
 
                 accum += speed;
                 // Swing lengthens even-numbered sub-steps and shortens odd ones.
-                float threshold = 1.0f;
-                if (swing > 0.0f) {
-                    threshold = ((counter & 1u) == 0u) ? 1.0f + swing : 1.0f - swing;
-                }
+                float threshold = laneAdvanceThreshold(speed, swing, counter);
 
-                while (accum >= threshold) {
-                    accum -= threshold;
+                while (accum + kLaneAdvanceTolerance >= threshold) {
+                    accum = std::max(0.0f, accum - threshold);
                     lane.advance();
                     ++counter;
-                    if (swing > 0.0f) {
-                        threshold = (counter & 1u) == 0u
-                            ? 1.0f + swing
-                            : 1.0f - swing;
-                    }
+                    threshold = laneAdvanceThreshold(speed, swing, counter);
                 }
             };
             advanceLaneDefensive(modifierLane_,  3);

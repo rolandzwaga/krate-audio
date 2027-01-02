@@ -431,4 +431,66 @@ TEST_CASE("ArpeggiatorCore_LockedSyncIsANoOp", "[processors][arpeggiator][block-
     }
 }
 
+TEST_CASE("ArpeggiatorCore: a key pressed after an idle gap does not play the released key's ratchet sub-steps",
+          "[processors][arpeggiator][ratchet]") {
+    // Gradus audit GRA-022: 1/4 at 120 BPM and 48 kHz, ratchet 4, the host playing. Key 60 goes up inside the step
+    // that began on beat 1; key 72 goes down at beat 4.3 and waits for beat 5.
+    constexpr double kFs = 48000.0;
+    constexpr std::int64_t kBeat = 24000;
+    constexpr std::int64_t kBlock = 480;
+    constexpr std::int64_t kRelease = 31200;  // beat 1.3
+    constexpr std::int64_t kPress = 103200;   // beat 4.3
+
+    auto arp = std::make_unique<ArpeggiatorCore>();
+    arp->prepare(kFs, static_cast<std::size_t>(kBlock));
+    arp->setEnabled(true);
+    arp->setMode(ArpMode::Up);
+    arp->setTempoSync(true);
+    arp->setNoteValue(NoteValue::Quarter, NoteModifier::None);
+    arp->ratchetLane().setLength(1);
+    arp->ratchetLane().setStep(0, static_cast<std::uint8_t>(4));
+
+    std::vector<AbsEvent> ons;
+    std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+    for (std::int64_t start = 0; start < 6 * kBeat; start += kBlock) {
+        if (start == 0) arp->noteOn(60, 100);
+        if (start == kRelease) arp->noteOff(60);
+        if (start == kPress) arp->noteOn(72, 100);
+        const double ppq = static_cast<double>(start) / static_cast<double>(kBeat);
+        BlockContext ctx;
+        ctx.sampleRate = kFs;
+        ctx.blockSize = static_cast<std::size_t>(kBlock);
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+        ctx.projectTimeMusic = ppq;
+        ctx.projectTimeMusicValid = true;
+        ctx.transportPositionSamples = start;
+        arp->syncToMusicalPosition(ppq);
+        const std::size_t count = arp->processBlock(ctx, events);
+        for (std::size_t i = 0; i < count; ++i) {
+            if (events[i].type == ArpEvent::Type::NoteOn) {
+                ons.push_back({events[i].type, events[i].note, events[i].velocity, start + events[i].sampleOffset});
+            }
+        }
+    }
+
+    std::string list;
+    for (const auto& on : ons) {
+        list += std::to_string(on.note);
+        list += '@';
+        list += std::to_string(on.sample);
+        list += ' ';
+    }
+    INFO("NoteOns, note@sample (a beat is 24000 samples): " << list);
+
+    const auto oldNotesAfterRelease = std::count_if(
+        ons.begin(), ons.end(), [](const AbsEvent& e) { return e.note == 60 && e.sample > kRelease; });
+    CHECK(oldNotesAfterRelease == 0);
+
+    const auto next = std::find_if(ons.begin(), ons.end(), [](const AbsEvent& e) { return e.sample > kPress; });
+    REQUIRE(next != ons.end());
+    CHECK(next->note == 72);
+    CHECK(std::abs(next->sample - 5 * kBeat) <= 1);
+}
+
 }} // namespace KRATE_UNITY_ID

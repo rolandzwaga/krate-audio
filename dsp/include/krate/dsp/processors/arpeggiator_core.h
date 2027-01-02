@@ -174,6 +174,9 @@ public:
     /// Below this room the walk stops before the position (BR-030).
     static constexpr size_t kEventHeadroom = 64;
     static_assert(kEventHeadroom <= kMaxEvents);
+    /// notifyLoopEndAhead(): the samples before the loop end in which no step starts (the clock's drift, plus one for
+    /// the rounding of both positions).
+    static constexpr size_t kLoopEndHoldSamples = static_cast<size_t>(MusicalStepClock::kMaxDriftSamples) + 1;
     /// 0=velocity, 1=gate, 2=pitch, 3=modifier, 4=ratchet, 5=condition,
     /// 6=chord, 7=inversion, 8=MIDI delay, 9=sequencer note (spec 142, lane 10).
     /// Lane 9 is conditionally inert in Live mode (`sourceMode_ == Live`).
@@ -290,13 +293,19 @@ public:
     }
 
     /// @brief The activation reset: the core starts as a fresh one does (the PRNGs from their construction seeds,
-    /// then reset()), keeping only an outstanding panic note-off obligation, which the next `processBlock` discharges.
+    /// then reset()), keeping only an outstanding panic note-off obligation, which the next `processBlock` discharges:
+    /// every note that sounds, and every NoteOff still waiting in either queue (GRA-028). Waiting NoteOns are dropped.
     /// reset() alone keeps the continuous randomness of FR-035 (bar, loop and transport restarts call it).
     void resetRetainingPanicNoteOff() noexcept {
         const bool panic = panicRequested_;
         const bool disableNoteOff = needsDisableNoteOff_;
         const auto savedNotes = currentArpNotes_;
         const size_t savedCount = currentArpNoteCount_;
+        const auto savedNoteOffs = pendingNoteOffs_;
+        const size_t savedNoteOffCount = pendingNoteOffCount_;
+        const auto savedDeferred = deferredEvents_;
+        const size_t savedDeferredCount = deferredEventCount_;
+        const auto savedStrikes = soundingStrikes_;
 
         reseedRandomState();
         reset();
@@ -304,6 +313,14 @@ public:
         if (panic) {
             currentArpNotes_ = savedNotes;
             currentArpNoteCount_ = savedCount;
+            pendingNoteOffs_ = savedNoteOffs;
+            pendingNoteOffCount_ = savedNoteOffCount;
+            for (size_t i = 0; i < savedDeferredCount; ++i) {
+                if (savedDeferred[i].event.type == ArpEvent::Type::NoteOff) {
+                    deferredEvents_[deferredEventCount_++] = savedDeferred[i];
+                }
+            }
+            soundingStrikes_ = savedStrikes;
             panicRequested_ = true;
             needsDisableNoteOff_ = disableNoteOff;
         }
@@ -326,6 +343,7 @@ public:
         pendingNoteOffCount_ = 0;
         deferredEventCount_ = 0;
         deferredOverflowCount_ = 0;
+        soundingStrikes_.fill(0);
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
         physicalKeysHeld_ = 0;
@@ -667,6 +685,13 @@ public:
         return lane < lastSkipLaneSteps_.size() ? lastSkipLaneSteps_[lane] : uint8_t{0};
     }
 
+    /// @brief The step each lane played at the last arp step, for a playhead: currentStep() is already the next one,
+    /// because a lane moves on in the sample that plays it (GRA-053). `lane` uses the lane index of setLaneSpeed(),
+    /// 0-9; out of range returns 0. Step 0 after a lane reset. Lane 9 keeps its step while the source is Live.
+    [[nodiscard]] uint8_t firedLaneStep(size_t lane) const noexcept {
+        return lane < firedLaneSteps_.size() ? firedLaneSteps_[lane] : uint8_t{0};
+    }
+
     // =========================================================================
     // MIDI Delay Lane Accessor
     // =========================================================================
@@ -740,6 +765,12 @@ public:
     [[nodiscard]] const HeldNoteBuffer& heldNotes() const noexcept {
         return heldNotes_;
     }
+
+    /// @brief Whether a Slide step sends the NoteOffs of the notes it slides from.
+    /// Off (the default): it sends only legato NoteOns, for a host synth that glides the sounding voice itself
+    /// (Ruinae). On: for a plain MIDI output (Gradus), where nothing else would ever end those notes (GRA-001).
+    /// Configuration, not state: prepare() and reset() leave it alone.
+    void setSlideReleasesPrevious(bool on) noexcept { slideReleasesPrevious_ = on; }
 
     /// @brief Set the global voicing mode.
     void setVoicingMode(VoicingMode mode) noexcept { voicingMode_ = mode; }
@@ -919,7 +950,8 @@ public:
     /// laneIndex: 0=velocity, 1=gate, 2=pitch, 3=modifier,
     ///            4=ratchet, 5=condition, 6=chord, 7=inversion
     /// Skews each lane's advance timing independently: odd advances are
-    /// delayed (even ones advanced) by the swing amount.
+    /// delayed (even ones advanced) by the swing amount, rounded to whole arp
+    /// steps. A lane at speed 1 or above has no room for it and plays straight.
     void setLaneSwing(size_t laneIndex, float percent) noexcept {
         if (laneIndex >= kNumLanes) return;
         laneSwingAmounts_[laneIndex] = std::clamp(percent, 0.0f, 75.0f) / 100.0f;
@@ -1071,6 +1103,12 @@ public:
     void notifyTransportLoop() noexcept {
         transportLoopPending_ = true;
     }
+
+    /// @brief Tell the next processBlock() call (that one only) that the transport loops `samples` samples after its
+    /// start, in the call or after it. The step clock rounds its edges and may drift from the host by up to
+    /// MusicalStepClock::kMaxDriftSamples, so the step on the loop end can land just before the restart. Inside that
+    /// window no step or bar line fires: notifyTransportLoop()'s step 0 is the downbeat, played once (GRA-013).
+    void notifyLoopEndAhead(size_t samples) noexcept { loopEndAhead_ = samples; }
 
     /// @brief Sync arp step clock to host musical position (PPQ).
     /// Call at block start when transport is playing and tempo sync is enabled.
@@ -1470,14 +1508,61 @@ private:
         return true;
     }
 
+    /// @brief NoteOns of `note` sent without a NoteOff after them, `written` (this call's events so far) included.
+    [[nodiscard]] size_t strikesSounding(uint8_t note, std::span<const ArpEvent> written) const noexcept {
+        size_t strikes = soundingStrikes_[note];
+        for (const ArpEvent& e : written) {
+            if (e.note != note) continue;
+            if (e.type == ArpEvent::Type::NoteOn) {
+                ++strikes;
+            } else if (e.type == ArpEvent::Type::NoteOff && strikes > 0) {
+                --strikes;
+            }
+        }
+        return strikes;
+    }
+
+    /// @brief Take a finished call's events into soundingStrikes_.
+    void countStrikes(std::span<const ArpEvent> written) noexcept {
+        for (const ArpEvent& e : written) {
+            uint8_t& strikes = soundingStrikes_[e.note];
+            if (e.type == ArpEvent::Type::NoteOn) {
+                if (strikes < UINT8_MAX) ++strikes;
+            } else if (e.type == ArpEvent::Type::NoteOff && strikes > 0) {
+                --strikes;
+            }
+        }
+    }
+
+    /// @brief Whether `note` has a strike, sent or waiting, that no waiting release ends: only then is a NoteOff due.
+    [[nodiscard]] bool needsNoteOff(uint8_t note, std::span<const ArpEvent> written) const noexcept {
+        size_t strikes = strikesSounding(note, written);
+        size_t releases = 0;
+        for (size_t i = 0; i < deferredEventCount_; ++i) {
+            const ArpEvent& e = deferredEvents_[i].event;
+            if (e.note != note) continue;
+            if (e.type == ArpEvent::Type::NoteOn) ++strikes;
+            if (e.type == ArpEvent::Type::NoteOff) ++releases;
+        }
+        return strikes > releases;
+    }
+
     /// @brief Release a tracked note at `offset` (>= position). A NoteOn of that
     /// note still deferred to the release sample or later has not sounded and
     /// is dropped, so a release can never precede its own NoteOn and strand the
-    /// note; the NoteOff is sent regardless (the pitch may also be sounding from
-    /// an earlier strike, and a NoteOff for a silent pitch is harmless).
+    /// note. It takes its NoteOff with it: one is sent only when the pitch also
+    /// sounds from an earlier strike (GRA-076).
     /// @return false when the NoteOff was dropped (the output span is full).
     bool releaseArpNote(uint8_t note, int32_t offset, size_t position, std::span<ArpEvent> outputEvents,
                         size_t& eventCount, size_t maxEvents) noexcept {
+        dropUnsoundedNoteOns(note, offset, position);
+        if (!needsNoteOff(note, outputEvents.first(eventCount))) return true;
+        return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
+                           position, outputEvents, eventCount, maxEvents);
+    }
+
+    /// @brief Drop every NoteOn of `note` that is still deferred to `offset` (>= position) or later.
+    void dropUnsoundedNoteOns(uint8_t note, int32_t offset, size_t position) noexcept {
         const auto at = static_cast<size_t>(std::max(offset, int32_t{0}));
         const size_t delay = (at > position) ? at - position : 0;
         size_t kept = 0;
@@ -1488,8 +1573,6 @@ private:
             if (!unsounded) deferredEvents_[kept++] = d;
         }
         deferredEventCount_ = kept;
-        return emitOrDefer(ArpEvent{.type = ArpEvent::Type::NoteOff, .note = note, .velocity = 0, .sampleOffset = offset},
-                           position, outputEvents, eventCount, maxEvents);
     }
 
     /// @brief Emit at offset 0 every deferred release whose note was not just
@@ -1591,14 +1674,20 @@ private:
     /// @brief Precompute per-note strum offsets into strumOffsets_ for a chord.
     /// Called ONCE at the start of each chord emission. Direction is picked
     /// once per chord (important for Random/Alternate modes). (v1.5 Strum Mode)
-    void prepareStrumOffsets(size_t noteCount) noexcept {
+    /// @param strikeDuration The time the chord has to itself: the step, or the shortest sub-step of a ratchet (every
+    ///        hit uses these offsets). A strum longer than 3/4 of it, less `delay`, is shortened to that, so the last
+    ///        note starts before the next strike, which would drop it (GRA-032).
+    /// @param delay The chord's humanize delay in samples, >= 0
+    void prepareStrumOffsets(size_t noteCount, size_t strikeDuration, int32_t delay) noexcept {
         // Clear first
         strumOffsets_.fill(0);
 
         if (strumTimeMs_ <= 0.0f || noteCount <= 1) return;
 
-        const float totalSamples = strumTimeMs_ * 0.001f
-            * static_cast<float>(sampleRate_);
+        const float longestStrum =
+            std::max(0.0f, 0.75f * static_cast<float>(strikeDuration) - static_cast<float>(delay));
+        const float totalSamples = std::min(strumTimeMs_ * 0.001f
+            * static_cast<float>(sampleRate_), longestStrum);
         const float perNoteSamples = totalSamples
             / static_cast<float>(noteCount - 1);
 
@@ -1703,13 +1792,16 @@ private:
                           [[maybe_unused]] size_t blockSize) noexcept;
 
     /// @brief Emit NoteOffs at sampleOffset 0 for every sounding arp note and
-    /// every still-pending NoteOff, then clear both trackers.
-    /// Shared by the disabled path, the empty-held-buffer path and the
-    /// unconditional panic discharge -- they had three copies of this loop.
+    /// every still-pending NoteOff, then clear both trackers and the running
+    /// step's remaining ratchet hits. A note whose NoteOn still waits gets no
+    /// NoteOff: flushDeferredEvents drops that NoteOn (GRA-076).
+    /// Shared by the disabled path, the empty-held-buffer path, the transport
+    /// stop, the transport loop and the unconditional panic discharge.
     void emitPanicNoteOffs(std::span<ArpEvent> outputEvents,
                                   size_t& eventCount,
                                   size_t maxEvents) noexcept {
         for (size_t i = 0; i < currentArpNoteCount_ && eventCount < maxEvents; ++i) {
+            if (strikesSounding(currentArpNotes_[i], outputEvents.first(eventCount)) == 0) continue;
             outputEvents[eventCount++] = ArpEvent{
                 .type = ArpEvent::Type::NoteOff, .note = currentArpNotes_[i],
                 .velocity = 0, .sampleOffset = 0};
@@ -1717,7 +1809,7 @@ private:
         // Pending NoteOffs track notes that are also in currentArpNotes_, so
         // skip any we just emitted (FR-027, 082-presets-polish).
         for (size_t i = 0; i < pendingNoteOffCount_ && eventCount < maxEvents; ++i) {
-            bool alreadyEmitted = false;
+            bool alreadyEmitted = strikesSounding(pendingNoteOffs_[i].note, outputEvents.first(eventCount)) == 0;
             for (size_t j = 0; j < currentArpNoteCount_; ++j) {
                 if (pendingNoteOffs_[i].note == currentArpNotes_[j]) {
                     alreadyEmitted = true;
@@ -1734,8 +1826,14 @@ private:
         flushDeferredEvents(outputEvents, eventCount, maxEvents);
         currentArpNoteCount_ = 0;
         pendingNoteOffCount_ = 0;
+        soundingStrikes_.fill(0);
         needsDisableNoteOff_ = false;
         panicRequested_ = false;
+        // The running step's ratchet hits end with its notes: left armed, they played before the next key's first
+        // step (GRA-022).
+        ratchetSubStepsRemaining_ = 0;
+        ratchetSubStepCounter_ = 0;
+        ratchetSubStepIndex_ = 0;
     }
 
     /// @brief Drop the first `releasedCount` tracked notes, keeping the rest.
@@ -1886,6 +1984,7 @@ private:
         // spice_, humanize_ preserved (user-controlled parameters)
         // spiceDiceRng_, humanizeRng_ preserved (continuous randomness, like conditionRng_)
         // prepare() and resetRetainingPanicNoteOff() reseed these generators (B4, BR-199); the overlays stay (R17 (b))
+        firedLaneSteps_.fill(0);
         // Reset lane speed accumulators
         laneAccumulators_.fill(0.0f);
         // v1.5: Reset per-lane swing phase counters (net-zero drift after reset)
@@ -1994,6 +2093,7 @@ private:
     int accentVelocity_{30};        ///< Additive velocity boost for accented steps (0-127)
     float slideTimeMs_{60.0f};      ///< Portamento duration (0-500ms). Stored for API symmetry.
     bool tieActive_{false};         ///< True when in a tie chain. Cleared by resetLanes().
+    bool slideReleasesPrevious_{false}; ///< setSlideReleasesPrevious(); not cleared by reset() or prepare()
 
     // =========================================================================
     // Ratchet Sub-Step State (074-ratcheting, FR-011)
@@ -2013,6 +2113,7 @@ private:
     size_t ratchetNoteCount_{0};               ///< Chord mode note count
     uint8_t stepDelayStep_{0};                 ///< MIDI Delay lane step of the step being fired (ArpEvent::delayStep)
     std::array<uint8_t, 8> lastSkipLaneSteps_{}; ///< Lanes 0-7's steps at the last kSkip (lastSkipLaneStep())
+    std::array<uint8_t, kNumLanes> firedLaneSteps_{}; ///< Every lane's step at the last arp step (firedLaneStep())
     float ratchetSwing_{0.50f};                ///< Ratchet swing ratio 0.50-0.75
     float ratchetDecay_{0.0f};                 ///< Ratchet velocity decay 0.0-1.0 (v1.5)
 
@@ -2034,7 +2135,7 @@ private:
     float velocityCurveAmount_{0.0f}; ///< 0.0-1.0 blend amount
     int transpose_{0};                ///< -24 to +24 semitones
     std::array<int, kNumLanes> laneLengthJitters_{};    ///< Per-lane jitter amount (0-4 steps)
-    std::array<int8_t, kNumLanes> lanePendingSkips_{};  ///< Positive = skip next N advances (lengthens)
+    std::array<int8_t, kNumLanes> lanePendingSkips_{};  ///< N > 0: skip the next N advances; < 0: end this cycle N steps early
     uint32_t lengthJitterRng_{kLengthJitterSeed};     ///< Xorshift state for jitter re-rolls
 
     // v1.5 Part 3: Note Range Mapping
@@ -2121,6 +2222,7 @@ private:
     bool wasPlaying_ = false;
     bool firstStepPending_ = true;
     bool transportLoopPending_ = false;
+    size_t loopEndAhead_ = SIZE_MAX;  ///< notifyLoopEndAhead(), for one processBlock; SIZE_MAX: none
     /// syncToMusicalPosition recorded a position since the last processBlock:
     /// the host's musical position drives the step clock this block (R-071).
     bool hostSyncedThisBlock_ = false;
@@ -2150,6 +2252,9 @@ private:
     std::array<DeferredArpEvent, kMaxPendingNoteOffs> deferredEvents_{};
     size_t deferredEventCount_ = 0;
     size_t deferredOverflowCount_ = 0;
+    /// Per pitch: NoteOns sent without a NoteOff after them, up to the end of the last processBlock. A note in
+    /// currentArpNotes_ may still wait for its NoteOn; this tells whether it sounds (GRA-076).
+    std::array<uint8_t, 256> soundingStrikes_{};
 
     // =========================================================================
     // Disable Transition (FR-008)

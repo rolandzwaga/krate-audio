@@ -5,6 +5,38 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A Slide step ends the note it slides from** — The note before a Slide step never got its note-off, so it hung in the instrument behind Gradus and in the audition until the host stopped all notes. It now ends right after the new note starts (with strum, after the last note of the new chord), so a mono synth still glides, or right before it when the same pitch is played again. This also holds for chords, ratchets, strum and humanize.
+- **Ratchet hits keep the velocity of every chord note** — With a chord on the CHORD lane, every hit after the first played all notes but the lowest at velocity 1.
+- **Note Range mode Skip silences a step whose note is out of range** — The note played anyway, and with a ratchet an older note or the lowest MIDI note sounded.
+- **Note Range mode Wrap folds by octaves** — It folded by the width of the range, so most folded notes were wrong notes. With a range narrower than an octave that does not contain the note, the nearest note inside the range plays. The presets Bass Register Lock and Fifth Cascade change their pitches.
+- **Note Range modes Clamp and Wrap stay in the scale** — With a scale set, a note outside the range now goes to the nearest scale note inside it, not to the range limit itself.
+- **Lane Swing loses no step** — At lane speed 1x the smallest swing played the even steps of the lane twice and never the odd ones. A lane can only change on an arp step, so the swing is now rounded to whole arp steps: on a slower lane the steps alternate between long and short, at 1x and above the knob has no effect. Presets that set lane swing play every step of their lanes now.
+- **A flat speed curve at high depth leaves the lane in step** — The lane fell one step behind for good, so lanes of other lengths played wrong values from then on.
+- **Lane Jitter keeps the first step of the lane** — A shortened cycle dropped its first steps; it now ends early instead.
+- **A loop plays its first step once** — In a host that does not split its audio buffer at the loop end, the first step of a loop sounded twice: on the beat from the running pattern, then again up to a buffer late. It could also sound twice, one sample apart, in a host that does split it there, at tempos where the loop is no whole number of samples. The pattern now restarts once, at the loop start.
+- **A released key plays no more ratchet hits** — With the host playing, the hits left over from a ratcheted step sounded with the old note before the first step of the next key you pressed.
+- **A silent step stays silent after a rate change** — When a faster rate or tempo cut a ratcheted step short, its last hits played inside the step after it.
+- **Echoes no longer strike or cut a note that is still sounding** — An echo on a pitch the arp was playing struck that note again at the echo's velocity, and its note-off cut the next arp note short. The arp note now wins: an echo that falls on a pitch the arp is holding is left out, and an arp note ends an echo that still sounds on its pitch. Of two echoes on one pitch the later one takes over, at the same moment the louder one. With one held key and a delay on the grid, most echoes fall on the arp's own notes and are left out; a Pitch shift or an off-grid time keeps them apart.
+- **Markov mode keeps the character of its matrix on any chord** — A degree you do not hold was played as the nearest held key, so Jazz and Classical on a triad in the default scale played the top key 85 % of the time, and Uniform was far from equal. The chain now runs on silently until it reaches a note you hold, so the held notes keep their proportions.
+- **Markov mode plays every held note** — Of notes with the same scale degree, such as an octave doubling, only the lowest sounded, and the eighth and later keys in Chromatic and the eighth degree of the diminished scales never did.
+- **Quantize sends a key to the nearest scale note** — In ten of the scales, Natural Minor, Dorian, the pentatonics and Blues among them, the key one semitone below the root landed eleven semitones lower: B in C minor played the C almost an octave below. It now plays the scale note next to it (B flat).
+- **Gravity mode plays every held note** — It repeated the lowest key for ever. It now moves to the nearest held note that has not played yet, until all have played, and starts again from there. The presets Key-Locked Wander, Fading Canon, Full Kitchen Sink and Cascading Harp use it and play more notes.
+- **The echoes of the MIDI Delay presets have their intended length** — Dotted Echo, Fading Canon, Fifth Cascade, Scatter Delay and Octave Rain stored a wrong gate scale, so their echoes shrank with every repeat, down to clicks of a few milliseconds. Their unused delay steps start at 100 % gate scale when you turn them on.
+- **The CHORD lane plays the chord you set** — A pinned step plays only its pin note, not a chord on it. Drop-2 and Spread move the right voice of an inverted 9th chord. Strum runs from low to high, or from high to low, with Drop-2, Spread and Random too; it jumped up and down. In Source Sequencer the lane also plays when Mode was left on Chord.
+- **A chord strikes each note once** — Chord notes that Note Range or the top of the keyboard put on one pitch were all sent, up to four times in a step. The pitch now plays once, at the highest velocity among them, and an inversion or a voicing leaves a note that would pass the highest MIDI note in its octave.
+- **Every note of a strummed chord sounds at fast rates** — A strum longer than the step lost the last notes of the chord, but still sent their note-offs. A strum now takes at most three quarters of its step or ratchet hit; a strum that fits keeps its time.
+- **Humanize moves a ratchet as a whole** — Only the first hit was late, so the burst stumbled, and at fast rates the first hit came after the second or was cut short.
+- **Humanize keeps the notes in order at fast rates** — A note could be up to 20 ms late whatever the step length, and so sound after the next one. It is now late by half a step at most.
+- **Gate above 100 % overlaps chords as it overlaps single notes** — A chord always ended at the next step, so the upper half of the Gate knob and of the GATE lane did nothing for chords. Its notes now keep their full gate; a note that the next chord strikes again ends there. Presets with chords and a gate above 100 % sound more legato.
+- **Stopping the plug-in in the middle of a late chord change leaves no note hanging** — With Humanize, the notes of the step before end a little late. When the host deactivated Gradus in that moment, their note-offs were lost.
+- **No note-off for a note that never started** — Releasing the keys during a strum, or before a humanized note began, also ended notes that had not sounded yet, which could cut the same note played by hand on that channel. A loop of the host did the same, and with Source Sequencer so did stopping it.
+- **A loop or a stop of the host leaves no strummed ratchet hanging** — A chord note that sounded from one ratchet hit while it waited for the next one could miss its note-off when the host looped, or stopped with Source Sequencer.
+- **The lanes and the ring light the step that sounds** — The playhead was one step ahead for as long as a step sounded, so whoever corrected a wrong note at the lit cell changed the next one.
+
 ## [1.12.2] - 2026-12-28
 
 ### Fixed

@@ -92,7 +92,7 @@ Gradus offers 12 arpeggiator modes that determine the order in which held notes 
 | **Walk** | Random walk: move up or down one note from the current position |
 | **As Played** | Play notes in the order they were pressed |
 | **Chord** | All held notes play simultaneously on each step |
-| **Gravity** | Pick the held note closest in pitch to the last played note — creates smooth stepwise voice-leading |
+| **Gravity** | Pick the closest held note that has not played yet, until all have played, then start again — creates smooth stepwise voice-leading |
 | **Markov** | Probabilistic mode using a 7x7 transition matrix keyed by scale degree (see [Markov Chain Mode](#markov-chain-mode)) |
 
 ---
@@ -156,7 +156,7 @@ The COND, CHORD and INV lanes show each step's value as a label instead. Click a
 
 When a lane tab is selected, contextual controls appear:
 
-- **Swing** — Per-lane swing amount (0-75%). Each lane can swing independently.
+- **Swing** — Per-lane swing amount (0-75%). On a lane that runs slower than 1x, its steps alternate between long and short. A lane can only change on an arp step, so the swing is rounded to whole arp steps, and at lane speed 1x and above it has no effect. Each lane can swing independently.
 - **Jitter** — Per-lane length jitter (0-4 steps). The lane re-rolls a random length offset each time it wraps, creating evolving non-repeating patterns.
 
 Additional contextual controls appear for specific lanes:
@@ -285,6 +285,7 @@ The active toggle at the top of each column controls whether echoes are generate
 3. If active, it schedules echo copies at intervals of the step's delay time
 4. Each successive echo applies: velocity *= (1 - decay), pitch += pitch shift, gate *= gate scaling
 5. Echoes continue until the feedback count is exhausted or velocity drops below 1
+6. The arp note has priority: an echo that falls on a pitch the arp is holding at that moment is left out
 
 The echo scheduler is sample-accurate across process block boundaries. If the echo buffer fills (256 pending echoes), emergency note-off events are sent to prevent stuck notes.
 
@@ -300,7 +301,9 @@ When the arp mode is set to **Markov**, note selection is driven by a probabilis
 
 ### How It Works
 
-The 7x7 matrix represents transition probabilities between scale degrees (I, ii, iii, IV, V, vi, vii). Each row determines the probability of moving to each degree FROM the current degree. Held notes are mapped to the nearest scale degree based on the active scale type and root note.
+The 7x7 matrix represents transition probabilities between scale degrees (I, ii, iii, IV, V, vi, vii). Each row determines the probability of moving to each degree FROM the current degree. Each held note has a scale degree, set by the active scale type and root note; a note outside the scale takes the degree of the nearest scale note. In Chromatic the held notes take the degrees in pitch order, starting again at I from the eighth note on.
+
+Degrees you do not hold stay silent: the chain runs on through them until it reaches a degree you hold, so the held notes keep the proportions the matrix gives them. When several held notes share a degree, such as an octave doubling, one of them is picked at random. If the matrix never leads to a held degree, the nearest held one plays.
 
 ### Matrix Editor
 

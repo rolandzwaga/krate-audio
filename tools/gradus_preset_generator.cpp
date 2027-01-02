@@ -426,18 +426,21 @@ static void setSpeedCurve(GradusPresetState& s, int lane, bool enabled,
 // v1.7 Helpers — MIDI Delay Lane
 // ==============================================================================
 
-/// Set MIDI Delay lane length and speed.
+/// Set MIDI Delay lane length and speed. Every step gets a gate scale of 1.0x, so that the steps setMidiDelayStep does
+/// not write play at 1.0x when the user turns them on (the ArpState default is not 1.0x).
 static void setMidiDelayLane(GradusPresetState& s, int length, float speed = 1.0f,
                       float swing = 0.0f, int jitter = 0) {
     s.arp.midiDelayLaneLength = std::clamp(length, 1, 32);
     s.arp.midiDelayLaneSpeed = speed;
     s.arp.midiDelayLaneSwing = swing;
     s.arp.midiDelayLaneJitter = jitter;
+    for (auto& scale : s.arp.midiDelayGateScaleSteps) scale = 1.0f;
 }
 
 /// Configure a single MIDI delay step.
 /// timeNorm: 0-1 (maps to 10-2000ms free or note index 0-29 synced)
-/// feedback: 0-16, velDecay: 0-1, pitchShift: -24 to +24, gateScale: 0-1 normalized
+/// feedback: 0-16, velDecay: 0-1, pitchShift: -24 to +24, gateScaleNorm: 0-1 (stored as the factor 0.1-2.0 that the
+/// engine reads)
 static void setMidiDelayStep(GradusPresetState& s, int step, bool active,
                       bool synced, float timeNorm, int feedback,
                       float velDecay, int pitchShift, float gateScaleNorm) {
@@ -448,7 +451,7 @@ static void setMidiDelayStep(GradusPresetState& s, int step, bool active,
     s.arp.midiDelayFeedbackSteps[step] = std::clamp(feedback, 0, 16);
     s.arp.midiDelayVelDecaySteps[step] = std::clamp(velDecay, 0.0f, 1.0f);
     s.arp.midiDelayPitchShiftSteps[step] = std::clamp(pitchShift, -24, 24);
-    s.arp.midiDelayGateScaleSteps[step] = std::clamp(gateScaleNorm, 0.0f, 1.0f);
+    s.arp.midiDelayGateScaleSteps[step] = 0.1f + std::clamp(gateScaleNorm, 0.0f, 1.0f) * 1.9f;
 }
 
 /// Helper: note value index to normalized time value for synced delays

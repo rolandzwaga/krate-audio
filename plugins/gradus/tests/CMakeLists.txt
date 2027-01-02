@@ -84,6 +84,15 @@ add_executable(gradus_tests
     # Strummed offsets must stay inside the block (MIDI-flow audit GMF-007)
     unit/processor/strum_offset_range_test.cpp
 
+    # A Slide step releases the note it slides from (Gradus audit GRA-001)
+    unit/processor/slide_release_test.cpp
+
+    # A loop wrap inside a host block plays the downbeat once (Gradus audit GRA-013)
+    unit/processor/transport_loop_wrap_test.cpp
+
+    # The playhead parameters name the step that sounds (Gradus audit GRA-053)
+    unit/processor/playhead_step_test.cpp
+
     # MIDI boundary representation guards (MIDI-flow audit GMF-013/015/017)
     unit/processor/boundary_metadata_test.cpp
 

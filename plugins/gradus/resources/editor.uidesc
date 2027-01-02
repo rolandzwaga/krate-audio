@@ -392,35 +392,35 @@
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpVelocityLaneSwing" default-value="0"
               arc-color="arp.velocity.accent" guide-color="knob-guide"
-              tooltip="Velocity lane swing"/>
+              tooltip="Velocity lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpGateLaneSwing" default-value="0"
               arc-color="arp.gate.accent" guide-color="knob-guide"
-              tooltip="Gate lane swing"/>
+              tooltip="Gate lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpPitchLaneSwing" default-value="0"
               arc-color="arp.pitch.accent" guide-color="knob-guide"
-              tooltip="Pitch lane swing"/>
+              tooltip="Pitch lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpModifierLaneSwing" default-value="0"
               arc-color="arp.modifier.accent" guide-color="knob-guide"
-              tooltip="Modifier lane swing"/>
+              tooltip="Modifier lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpConditionLaneSwing" default-value="0"
               arc-color="arp.condition.accent" guide-color="knob-guide"
-              tooltip="Condition lane swing"/>
+              tooltip="Condition lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpRatchetLaneSwing" default-value="0"
               arc-color="arp.ratchet.accent" guide-color="knob-guide"
-              tooltip="Ratchet lane swing"/>
+              tooltip="Ratchet lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpChordLaneSwing" default-value="0"
               arc-color="arp.chord.accent" guide-color="knob-guide"
-              tooltip="Chord lane swing"/>
+              tooltip="Chord lane swing (0-75%), for lane speeds below 1x"/>
         <view class="ArcKnob" origin="732, 136" size="28, 28"
               control-tag="ArpInversionLaneSwing" default-value="0"
               arc-color="arp.inversion.accent" guide-color="knob-guide"
-              tooltip="Inversion lane swing"/>
+              tooltip="Inversion lane swing (0-75%), for lane speeds below 1x"/>
 
         <!-- Jitter label (always visible) -->
         <view class="CTextLabel" origin="764, 141" size="36, 14"
@@ -701,7 +701,7 @@
                   control-tag="ArpSequencerNoteLaneSwing" default-value="0"
                   arc-color="arpeggiator" guide-color="knob-guide"
                   popup-position="top"
-                  tooltip="Sequencer Note lane swing (0-75%)"/>
+                  tooltip="Sequencer Note lane swing (0-75%), for lane speeds below 1x"/>
             <!-- Jitter -->
             <view class="CTextLabel" origin="230, 4" size="56, 10"
                   font="~ NormalFontSmaller" font-color="text-secondary"

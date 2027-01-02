@@ -4,7 +4,9 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+#include <algorithm>
 #include <atomic>
+#include <string>
 #include <thread>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -1894,6 +1896,166 @@ TEST_CASE("ArpeggiatorCore: a sustained full chord does not overflow the pending
         INFO("pitch " << pitch << " ended on a NoteOn");
         CHECK_FALSE(lastWasNoteOn[pitch]);
     }
+}
+
+// =============================================================================
+// Lane advance loses no step (Gradus audit T1.4: GRA-008 swing, GRA-074 flat speed curve, GRA-064 length jitter)
+// =============================================================================
+
+constexpr size_t kAuditPitchLane = 2;  ///< setLaneSpeed() lane index
+
+/// One held C4 at 1/64, 120 BPM and 48 kHz (1500 samples a step), a pitch lane of `length` steps with the values
+/// 0..length-1: the lane step that each of the first `steps` arp steps plays. `configure` sets the lane's modulators.
+template <class Configure>
+std::vector<int> playedPitchLaneSteps(size_t length, size_t steps, const Configure& configure) {
+    ArpeggiatorCore arp;
+    arp.prepare(48000.0, 500);
+    arp.setEnabled(true);
+    arp.setMode(ArpMode::Up);
+    arp.setNoteValue(NoteValue::SixtyFourth, NoteModifier::None);
+    arp.pitchLane().setLength(length);
+    for (size_t i = 0; i < length; ++i) {
+        arp.pitchLane().setStep(i, static_cast<int8_t>(i));
+    }
+    configure(arp);
+    arp.noteOn(60, 100);
+
+    BlockContext ctx{};
+    ctx.sampleRate = 48000.0;
+    ctx.blockSize = 500;
+    ctx.tempoBPM = 120.0;
+    ctx.isPlaying = true;
+    std::vector<int> played;
+    for (const auto& on : filterNoteOns(collectEvents(arp, ctx, steps * 3))) {
+        played.push_back(on.note - 60);
+    }
+    return played;
+}
+
+inline std::string listOf(const std::vector<int>& values, size_t count) {
+    std::string s;
+    for (size_t i = 0; i < values.size() && i < count; ++i) {
+        s += std::to_string(values[i]);
+        s += ' ';
+    }
+    return s;
+}
+
+TEST_CASE("ArpeggiatorCore: lane swing never drops or repeats a cycle of lane steps",
+          "[processors][arpeggiator_core][lanes][swing]") {
+    constexpr size_t kLength = 8;
+    const auto playedAt = [](float speed, int swingPercent, size_t steps) {
+        return playedPitchLaneSteps(kLength, steps, [=](ArpeggiatorCore& arp) {
+            arp.setLaneSpeed(kAuditPitchLane, speed);
+            arp.setLaneSwing(kAuditPitchLane, static_cast<float>(swingPercent));
+        });
+    };
+
+    // A lane cannot change between two arp steps: at 1x and above the swing leaves it alone (ruling T1.4 (a)).
+    for (const size_t speed : {size_t{1}, size_t{2}}) {
+        std::vector<int> expected;
+        for (size_t k = 0; k < 3 * kLength; ++k) {
+            expected.push_back(static_cast<int>(k * speed % kLength));
+        }
+        for (int swing = 0; swing <= 75; ++swing) {
+            const auto played = playedAt(static_cast<float>(speed), swing, 3 * kLength);
+            INFO("speed " << speed << "x, swing " << swing << " %: " << listOf(played, 2 * kLength));
+            CHECK(played == expected);
+        }
+    }
+
+    // Slower lanes: one cycle takes 8 / speed arp steps and plays 0..7 in order, each at least once.
+    for (const size_t stepsPerLaneStep : {size_t{2}, size_t{4}}) {
+        const float speed = 1.0f / static_cast<float>(stepsPerLaneStep);
+        const size_t cycleSteps = kLength * stepsPerLaneStep;
+        for (int swing = 0; swing <= 75; ++swing) {
+            const auto played = playedAt(speed, swing, 3 * cycleSteps);
+            INFO("speed " << speed << "x, swing " << swing << " %: " << listOf(played, cycleSteps));
+            REQUIRE(played.size() == 3 * cycleSteps);
+            for (size_t cycle = 0; cycle < 3; ++cycle) {
+                std::vector<int> order;
+                std::vector<int> runs;
+                for (size_t k = cycle * cycleSteps; k < (cycle + 1) * cycleSteps; ++k) {
+                    if (order.empty() || order.back() != played[k]) {
+                        order.push_back(played[k]);
+                        runs.push_back(0);
+                    }
+                    ++runs.back();
+                }
+                CHECK(order == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
+                if (stepsPerLaneStep == 2 && swing == 50) {
+                    CHECK(runs == std::vector<int>{3, 1, 3, 1, 3, 1, 3, 1});
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore: a flat speed curve at full depth leaves the lane in step",
+          "[processors][arpeggiator_core][lanes][speed-curve]") {
+    constexpr size_t kSteps = 64;
+    // The flat curve as the editor bakes it holds 0.49999997 (one float below 0.5) where the Bezier sum rounds down.
+    std::array<float, 256> flat{};
+    flat.fill(0.49999997f);
+    REQUIRE(flat[0] < 0.5f);
+
+    for (const size_t length : {size_t{3}, size_t{7}, size_t{8}, size_t{16}}) {
+        const auto played = playedPitchLaneSteps(length, kSteps, [&flat](ArpeggiatorCore& arp) {
+            arp.setLaneSpeedCurveTable(kAuditPitchLane, flat);
+            arp.consumePendingCurveTables();
+            arp.setLaneSpeedCurveDepth(kAuditPitchLane, 1.0f);
+            arp.setLaneSpeedCurveEnabled(kAuditPitchLane, true);
+        });
+        REQUIRE(played.size() == kSteps);
+        size_t wrong = 0;
+        for (size_t k = 0; k < kSteps; ++k) {
+            if (played[k] != static_cast<int>(k % length)) ++wrong;
+        }
+        INFO("lane length " << length << ", notes that play another lane step than their own, of " << kSteps << ": "
+                            << listOf(played, 16));
+        CHECK(wrong == 0);
+    }
+}
+
+TEST_CASE("ArpeggiatorCore: length jitter keeps the downbeat of every lane cycle",
+          "[processors][arpeggiator_core][lanes][jitter]") {
+    constexpr int kLength = 8;
+    constexpr int kJitter = 4;
+    const auto played = playedPitchLaneSteps(static_cast<size_t>(kLength), 3200, [](ArpeggiatorCore& arp) {
+        arp.setLaneLengthJitter(kAuditPitchLane, kJitter);
+    });
+    REQUIRE(played.size() == 3200);
+
+    // The lane moves on by one step, holds its step (a lengthened cycle) or starts again at step 0, nothing else.
+    size_t withoutDownbeat = 0;
+    std::string first = "none";
+    std::vector<int> cycleLengths;
+    size_t cycleStart = 0;
+    for (size_t k = 1; k < played.size(); ++k) {
+        const int from = played[k - 1];
+        const int to = played[k];
+        if (to != 0 && to != from && to != from + 1) {
+            if (withoutDownbeat == 0) {
+                first = "arp step " + std::to_string(k) + ", from lane step " + std::to_string(from) + " to " +
+                        std::to_string(to);
+            }
+            ++withoutDownbeat;
+        }
+        if (to == 0 && from != 0) {
+            cycleLengths.push_back(static_cast<int>(k - cycleStart));
+            cycleStart = k;
+        }
+    }
+    INFO("cycles that do not begin with lane step 0; the first: " << first);
+    CHECK(withoutDownbeat == 0);
+
+    // The jitter still works: cycles of 4 to 12 steps, shorter ones and longer ones than the lane.
+    REQUIRE(cycleLengths.size() > 100);
+    const auto [shortest, longest] = std::minmax_element(cycleLengths.begin(), cycleLengths.end());
+    CHECK(*shortest >= kLength - kJitter);
+    CHECK(*shortest < kLength);
+    CHECK(*longest > kLength);
+    CHECK(*longest <= kLength + kJitter);
 }
 
 }} // namespace KRATE_UNITY_ID

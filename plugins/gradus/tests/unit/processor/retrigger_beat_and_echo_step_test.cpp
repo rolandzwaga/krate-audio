@@ -69,7 +69,7 @@ struct Harness {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = kBlockSize;
         proc->setupProcessing(setup);
-        proc->setActive(true);
+        proc->setActive(static_cast<TBool>(true));
         channels[0] = outL.data();
         channels[1] = outR.data();
         outputBus.numChannels = 2;
@@ -92,7 +92,7 @@ struct Harness {
     }
 
     ~Harness() {
-        proc->setActive(false);
+        proc->setActive(static_cast<TBool>(false));
         proc->terminate();
     }
 
@@ -153,6 +153,8 @@ TEST_CASE("Retrigger Beat restarts the pattern on the bar line, not every block"
 TEST_CASE("A MIDI Delay echo uses the delay step of the note it echoes", "[processor][gradus][midi-delay]") {
     Harness h;
     constexpr double kEchoMs = 100.0;
+    // 25 % of a 1/8 is 62 ms: each note ends before its echo, which a sounding arp note of its pitch would silence.
+    h.params.addChange(Gradus::kArpGateLengthId, (25.0 - 1.0) / 199.0);
     h.params.addChange(Gradus::kArpMidiDelayLaneLengthId, 1.0 / 31.0);  // 2 steps
     h.params.addChange(Gradus::kArpMidiDelayActiveStep0Id, 1.0);         // step 0 echoes
     h.params.addChange(Gradus::kArpMidiDelayActiveStep0Id + 1, 0.0);     // step 1 does not

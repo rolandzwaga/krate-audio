@@ -565,16 +565,17 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
         // regardless of actual lane length).
         if (lastSlice && data.outputParameterChanges) {
             // All eight lanes advance independently (own length, speed, jitter), so each
-            // publishes its own step (R-085).
+            // publishes its own step (R-085): the one that sounds, not the lane's
+            // position, which is already the next one (Gradus audit GRA-053).
             const std::pair<Steinberg::Vst::ParamID, size_t> playheads[] = {
-                {kArpVelocityPlayheadId,  arpCore_.velocityLane().currentStep()},
-                {kArpGatePlayheadId,      arpCore_.gateLane().currentStep()},
-                {kArpPitchPlayheadId,     arpCore_.pitchLane().currentStep()},
-                {kArpRatchetPlayheadId,   arpCore_.ratchetLane().currentStep()},
-                {kArpModifierPlayheadId,  arpCore_.modifierLane().currentStep()},
-                {kArpConditionPlayheadId, arpCore_.conditionLane().currentStep()},
-                {kArpChordPlayheadId,     arpCore_.chordLane().currentStep()},
-                {kArpInversionPlayheadId, arpCore_.inversionLane().currentStep()},
+                {kArpVelocityPlayheadId,  arpCore_.firedLaneStep(0)},
+                {kArpGatePlayheadId,      arpCore_.firedLaneStep(1)},
+                {kArpPitchPlayheadId,     arpCore_.firedLaneStep(2)},
+                {kArpModifierPlayheadId,  arpCore_.firedLaneStep(3)},
+                {kArpRatchetPlayheadId,   arpCore_.firedLaneStep(4)},
+                {kArpConditionPlayheadId, arpCore_.firedLaneStep(5)},
+                {kArpChordPlayheadId,     arpCore_.firedLaneStep(6)},
+                {kArpInversionPlayheadId, arpCore_.firedLaneStep(7)},
             };
             constexpr double kMaxStepsD = static_cast<double>(kMaxArpSteps);
             for (const auto& [id, step] : playheads)

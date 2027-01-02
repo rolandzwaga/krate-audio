@@ -56,6 +56,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <krate/dsp/core/scale_harmonizer.h>
 #include <array>
+#include <cstdlib>
 #include <type_traits>
 
 // Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
@@ -1840,6 +1841,52 @@ TEST_CASE("ScaleHarmonizer negative degree wrapping with variable-size scales",
         auto result = harm.calculate(60, -1);
         REQUIRE(result.targetNote == 59);  // B3
         REQUIRE(result.semitones == -1);
+    }
+}
+
+// Gradus audit GRA-010: the key one semitone below the root went to the root of the octave below, 11 semitones down,
+// in the ten scales without a major seventh.
+TEST_CASE("ScaleHarmonizer quantizeToScale never moves a note more than 2 semitones", "[scale-harmonizer]") {
+    ScaleHarmonizer harm;
+
+    SECTION("every scale, key and note") {
+        for (int type = 0; type < kNumScaleTypes; ++type) {
+            if (static_cast<ScaleType>(type) == ScaleType::Chromatic) continue;
+            harm.setScale(static_cast<ScaleType>(type));
+            int farthest = 0;
+            int farthestKey = -1;
+            int farthestNote = -1;
+            int outsideTheScale = 0;
+            for (int key = 0; key < 12; ++key) {
+                harm.setKey(key);
+                for (int note = 12; note <= 115; ++note) {
+                    const int result = harm.quantizeToScale(note);
+                    if (harm.getScaleDegree(result) < 0) ++outsideTheScale;
+                    if (std::abs(result - note) > farthest) {
+                        farthest = std::abs(result - note);
+                        farthestKey = key;
+                        farthestNote = note;
+                    }
+                }
+            }
+            INFO("scale type " << type << ": farthest move in key " << farthestKey << ", note " << farthestNote);
+            CHECK(farthest <= 2);
+            CHECK(outsideTheScale == 0);
+        }
+    }
+
+    SECTION("B4 in the key of C") {
+        harm.setKey(0);
+        for (const ScaleType type :
+             {ScaleType::NaturalMinor, ScaleType::Dorian, ScaleType::Mixolydian, ScaleType::Phrygian,
+              ScaleType::Locrian, ScaleType::MinorPentatonic, ScaleType::Blues, ScaleType::WholeTone,
+              ScaleType::DiminishedHW}) {
+            harm.setScale(type);
+            INFO("scale type " << static_cast<int>(type));
+            CHECK(harm.quantizeToScale(71) == 70);  // B flat: a tie with C goes down
+        }
+        harm.setScale(ScaleType::MajorPentatonic);
+        CHECK(harm.quantizeToScale(71) == 72);  // A is two semitones away, C one
     }
 }
 

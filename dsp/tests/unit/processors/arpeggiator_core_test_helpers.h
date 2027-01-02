@@ -219,3 +219,66 @@ inline BlockContext makeLaneSpeedTestContext() {
     return ctx;
 }
 
+/// What a listener hears when a playing arp is stopped at every moment of its first steps (sweepStops).
+struct StopSweepResult {
+    size_t stops = 0;
+    size_t soundingAtStop = 0;   ///< stops with a note sounding
+    size_t hangs = 0;            ///< notes that sound on after the stop
+    size_t strayNoteOffs = 0;    ///< NoteOffs for a pitch that was not sounding
+    int32_t firstHang = -1;      ///< position of the first stop that leaves a note hanging
+    int32_t firstStray = -1;     ///< the same for a stray NoteOff
+};
+
+/// Plays a fresh core (48 kHz, 120 BPM, blocks of 50 samples; `configure` prepares it and presses the keys) up to
+/// every block end within `samples` and stops it there with `stop(arp, ctx)`, then plays on for 12000 samples.
+template <typename Configure, typename Stop>
+inline StopSweepResult sweepStops(const Configure& configure, const Stop& stop, size_t samples) {
+    constexpr size_t kBlock = 50;
+    StopSweepResult r;
+    std::array<ArpEvent, 128> events{};
+    for (size_t stopBlock = 1; stopBlock * kBlock <= samples; ++stopBlock) {
+        ArpeggiatorCore arp;
+        configure(arp);
+        BlockContext ctx{};
+        ctx.sampleRate = 48000.0;
+        ctx.blockSize = kBlock;
+        ctx.tempoBPM = 120.0;
+        ctx.isPlaying = true;
+
+        const auto position = static_cast<int32_t>(stopBlock * kBlock);
+        std::array<bool, 128> sounding{};
+        const auto play = [&](size_t blocks) {
+            for (size_t b = 0; b < blocks; ++b) {
+                const size_t count = arp.processBlock(ctx, events);
+                for (size_t i = 0; i < count; ++i) {
+                    const ArpEvent& e = events[i];
+                    if (e.type == ArpEvent::Type::NoteOn) {
+                        sounding[e.note] = true;
+                    } else if (e.type == ArpEvent::Type::NoteOff) {
+                        if (!sounding[e.note]) {
+                            ++r.strayNoteOffs;
+                            if (r.firstStray < 0) r.firstStray = position;
+                        }
+                        sounding[e.note] = false;
+                    }
+                }
+                ctx.transportPositionSamples += static_cast<int64_t>(ctx.blockSize);
+            }
+        };
+        const auto soundingNotes = [&sounding] {
+            size_t n = 0;
+            for (const bool s : sounding) n += s ? 1 : 0;
+            return n;
+        };
+
+        play(stopBlock);
+        ++r.stops;
+        if (soundingNotes() > 0) ++r.soundingAtStop;
+        stop(arp, ctx);
+        play(12000 / kBlock);
+        const size_t left = soundingNotes();
+        r.hangs += left;
+        if (left > 0 && r.firstHang < 0) r.firstHang = position;
+    }
+    return r;
+}

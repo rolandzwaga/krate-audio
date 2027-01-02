@@ -30,6 +30,17 @@
 //   and this call's ppq is below the previous call's end ppq by more than half a
 //   sample's worth of ppq (never an exact double comparison: a ppq an ulp below
 //   the predicted end is not a loop).
+// - wrapOffset(), only after setFoldsAtCycleEnd(true) (default off: nothing below
+//   happens and every rule above holds unchanged): the sample of this call at
+//   which an active host cycle wraps (kCycleValid and kCycleActive). A host need
+//   not cut its block there. The plugin cuts its render at it and restarts what a
+//   loop restarts; at() gives the position inside the cycle from it on, and
+//   looped() does not report that wrap again in the next call (Gradus, GRA-013).
+//   A call that starts less than half a sample before the cycle end starts at
+//   the cycle start instead. A call that ends less than one sample after the
+//   cycle end does not wrap: a host that splits at the loop end has to round the
+//   split to a whole sample, and its next call starts at the cycle start. That
+//   call wraps, in looped(). samplesToCycleEnd() looks past the call's end.
 // - One tempo per host block: the block's tempo applies from its first sample and
 //   is not interpolated (ruling R15 (a), BR-110). VST3 carries one tempo per
 //   block; a host ramp is a staircase the host itself cuts at block boundaries.
@@ -61,6 +72,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/transport_sync.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -80,8 +92,10 @@ public:
         prevTempo_ = ctx_.tempoBPM;
         prevSampleRate_ = ctx_.sampleRate;
         prevSamples_ = numSamples_;
+        prevFoldPpq_ = wrapOffset() > 0 ? cycleLength_ : 0.0;
 
         numSamples_ = numSamples;
+        samplesToCycleEnd_ = 0;
         ctx_ = Krate::DSP::BlockContext{};
         ctx_.sampleRate = sampleRate;
         ctx_.blockSize = numSamples;
@@ -109,10 +123,42 @@ public:
         }
         ctx_.tempoBPM = lastValidTempo_;
         if (ctx_.projectTimeMusicValid) {
+            constexpr Steinberg::uint32 kCycle = ProcessContext::kCycleValid | ProcessContext::kCycleActive;
+            if (foldsAtCycleEnd_ && (pc->state & kCycle) == kCycle && Krate::DSP::detail::isFinite(pc->cycleStartMusic)
+                && Krate::DSP::detail::isFinite(pc->cycleEndMusic) && pc->cycleEndMusic > pc->cycleStartMusic
+                && ctx_.projectTimeMusic < pc->cycleEndMusic) {
+                const int64_t toEnd = Krate::DSP::ppqToSamples(pc->cycleEndMusic - ctx_.projectTimeMusic,
+                                                               ctx_.tempoBPM, ctx_.sampleRate);
+                cycleStart_ = pc->cycleStartMusic;
+                cycleLength_ = pc->cycleEndMusic - pc->cycleStartMusic;
+                // The exact distance: a split at the loop end rounded up to a whole sample ends the call past the cycle
+                // end by less than one. Exactly one (a loop of whole samples) is no rounding: that call wraps.
+                const double pastEnd = static_cast<double>(numSamples)
+                                       - (pc->cycleEndMusic - ctx_.projectTimeMusic) * 60.0 / ctx_.tempoBPM
+                                             * ctx_.sampleRate;
+                if (pastEnd > 0.0 && pastEnd < 1.0 - kSplitSlackSamples) {
+                    samplesToCycleEnd_ = numSamples;
+                } else {
+                    samplesToCycleEnd_ = static_cast<std::size_t>(toEnd);
+                    if (toEnd == 0) ctx_.projectTimeMusic = foldPpq(ctx_.projectTimeMusic);
+                }
+            }
             ctx_.transportPositionSamples =
                 Krate::DSP::ppqToSamples(ctx_.projectTimeMusic, ctx_.tempoBPM, ctx_.sampleRate);
         }
     }
+
+    /// Opt in to wrapOffset() and samplesToCycleEnd(). Configuration, not state: reset() leaves it alone.
+    void setFoldsAtCycleEnd(bool on) noexcept { foldsAtCycleEnd_ = on; }
+
+    /// The offset in this call at which the host's cycle wraps, strictly inside the call; 0: no wrap in this call.
+    [[nodiscard]] std::size_t wrapOffset() const noexcept
+    {
+        return samplesToCycleEnd_ < numSamples_ ? samplesToCycleEnd_ : 0;
+    }
+
+    /// The samples from this call's start to the host's next wrap, in this call or after it; 0: no wrap ahead.
+    [[nodiscard]] std::size_t samplesToCycleEnd() const noexcept { return samplesToCycleEnd_; }
 
     /// The context of the samples [offset, offset + length) of this call. at(0, n) is the call's own context.
     [[nodiscard]] Krate::DSP::BlockContext at(std::size_t offset, std::size_t length) const noexcept
@@ -122,6 +168,10 @@ public:
         if (offset > 0 && c.projectTimeMusicValid) {
             c.transportPositionSamples += static_cast<int64_t>(offset);
             c.projectTimeMusic += static_cast<double>(offset) / c.sampleRate * (c.tempoBPM / 60.0);
+            if (wrapOffset() > 0 && offset >= wrapOffset()) {
+                c.projectTimeMusic = foldPpq(c.projectTimeMusic);
+                c.transportPositionSamples = Krate::DSP::ppqToSamples(c.projectTimeMusic, c.tempoBPM, c.sampleRate);
+            }
         }
         return c;
     }
@@ -131,7 +181,7 @@ public:
     {
         if (!ctx_.projectTimeMusicValid || !prevPositionValid_) return false;
         const double prevEnd =
-            prevPpq_ + static_cast<double>(prevSamples_) / prevSampleRate_ * (prevTempo_ / 60.0);
+            prevPpq_ + static_cast<double>(prevSamples_) / prevSampleRate_ * (prevTempo_ / 60.0) - prevFoldPpq_;
         const double halfSample = 0.5 / ctx_.sampleRate * (ctx_.tempoBPM / 60.0);
         return ctx_.projectTimeMusic < prevEnd - halfSample;
     }
@@ -140,7 +190,7 @@ public:
     /// (the test begin() applies before it keeps the tempo). The kept tempo (at().tempoBPM) is unaffected.
     [[nodiscard]] bool tempoValidThisCall() const noexcept { return tempoValidThisCall_; }
 
-    /// The last valid tempo back to 120, no previous call.
+    /// The last valid tempo back to 120, no previous call, no wrap.
     void reset() noexcept
     {
         lastValidTempo_ = kFallbackTempoBPM;
@@ -153,10 +203,22 @@ public:
         prevTempo_ = kFallbackTempoBPM;
         prevSampleRate_ = ctx_.sampleRate;
         prevSamples_ = 0;
+        samplesToCycleEnd_ = 0;
+        cycleStart_ = 0.0;
+        cycleLength_ = 0.0;
+        prevFoldPpq_ = 0.0;
     }
 
 private:
+    /// Room for the double arithmetic of a ppq: a call that ends exactly one sample after the cycle end wraps.
+    static constexpr double kSplitSlackSamples = 1e-3;
+
     [[nodiscard]] static constexpr bool inSigRange(Steinberg::int32 v) noexcept { return v >= 1 && v <= 255; }
+
+    /// A position at or after the cycle end, inside the cycle. The wrap sample is rounded, so it can lie up to half a
+    /// sample before the cycle end: it is the cycle start, not a position before it (a step clock synced there would
+    /// find the start's step still ahead).
+    [[nodiscard]] double foldPpq(double ppq) const noexcept { return std::max(ppq - cycleLength_, cycleStart_); }
 
     Krate::DSP::BlockContext ctx_{.transportPositionSamples = -1};
     std::size_t numSamples_ = 0;
@@ -168,6 +230,12 @@ private:
     double prevTempo_ = kFallbackTempoBPM;
     double prevSampleRate_ = 44100.0;
     std::size_t prevSamples_ = 0;
+
+    bool foldsAtCycleEnd_ = false;
+    std::size_t samplesToCycleEnd_ = 0;  ///< 0: no wrap ahead
+    double cycleStart_ = 0.0;            ///< of the cycle that ends there, in quarters
+    double cycleLength_ = 0.0;
+    double prevFoldPpq_ = 0.0;           ///< what the previous call's end moved back by at its wrap, in quarters
 };
 
 } // namespace Krate::Plugins

@@ -236,7 +236,7 @@ struct SkipFixture {
         setup.sampleRate = kSampleRate;
         setup.maxSamplesPerBlock = static_cast<Steinberg::int32>(kBlockSize);
         processor.setupProcessing(setup);
-        processor.setActive(true);
+        processor.setActive(static_cast<Steinberg::TBool>(true));
 
         // The controller reports an open editor from didOpen().
         auto msg = Steinberg::owned(new Steinberg::Vst::HostMessage());
@@ -246,7 +246,7 @@ struct SkipFixture {
     }
 
     ~SkipFixture() {
-        processor.setActive(false);
+        processor.setActive(static_cast<Steinberg::TBool>(false));
         processor.disconnect(&peer);
         processor.terminate();
     }
@@ -308,9 +308,12 @@ TEST_CASE("Skip highlight uses each lane's own step and covers all eight lanes",
     f.configureArp();
     f.events.addNoteOn(60, 0.8f);
 
-    // The playheads publish each lane's step after the block's step has
-    // advanced it, so the previous block's playhead is the step the lane was on
-    // when this block's step fired (one step per block at this rate).
+    // The playheads publish the step each lane played last (Gradus audit
+    // GRA-053), a skipped one too. So at a skip the block's own playhead names
+    // the same step, and the previous block's playhead names the step before it
+    // (one step per block at this rate). Lane lengths as in configureArp();
+    // 0: the lane keeps its default length.
+    constexpr std::array<int, 8> kLaneLengths{4, 3, 0, 7, 6, 0, 2, 5};
     std::array<int, 8> prevPlayhead{-1, -1, -1, -1, -1, -1, -1, -1};
     int skipsChecked = 0;
     int skipsWhereGateDiffersFromVelocity = 0;
@@ -327,16 +330,20 @@ TEST_CASE("Skip highlight uses each lane's own step and covers all eight lanes",
             for (size_t lane = 0; lane < 8; ++lane) {
                 INFO("block " << block << ", lane " << lane);
                 REQUIRE(skip[lane].has_value());
-                const auto step = decodeSkipStep(*skip[lane]);
+                const auto step = decodeSkipStep(skip[lane].value_or(0.0));
                 REQUIRE(step.has_value());
-                CHECK(*step == prevPlayhead[lane]);
+                const auto playhead = f.output.last(kPlayheadIds[lane]);
+                REQUIRE(playhead.has_value());
+                const int skipped = step.value_or(-1);
+                CHECK(skipped == decodePlayhead(playhead.value_or(1.0)));
+                if (kLaneLengths[lane] > 0) CHECK(skipped == (prevPlayhead[lane] + 1) % kLaneLengths[lane]);
             }
-            const auto velStep = decodeSkipStep(*skip[0]);
-            const auto gateStep = decodeSkipStep(*skip[1]);
+            const auto velStep = decodeSkipStep(skip[0].value_or(0.0));
+            const auto gateStep = decodeSkipStep(skip[1].value_or(0.0));
             if (velStep && gateStep && *velStep != *gateStep)
                 ++skipsWhereGateDiffersFromVelocity;
-            const auto ratchetStep = decodeSkipStep(*skip[3]);
-            const auto modifierStep = decodeSkipStep(*skip[4]);
+            const auto ratchetStep = decodeSkipStep(skip[3].value_or(0.0));
+            const auto modifierStep = decodeSkipStep(skip[4].value_or(0.0));
             if (ratchetStep && modifierStep && *ratchetStep != *modifierStep)
                 ++skipsWhereRatchetDiffersFromModifier;
         }

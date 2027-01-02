@@ -389,15 +389,13 @@ public:
     [[nodiscard]] int quantizeToScale(int midiNote) const noexcept {
         if (scale_ == ScaleType::Chromatic) return midiNote;
 
-        int pitchClass = ((midiNote % 12) + 12) % 12;
-        int offset = ((pitchClass - rootNote_) % 12 + 12) % 12;
-
-        int scaleIdx = static_cast<int>(static_cast<uint8_t>(scale_));
-        int nearestDegree = detail::kReverseLookup[static_cast<size_t>(scaleIdx)][static_cast<size_t>(offset)];
-        int nearestOffset = detail::kScaleIntervals[static_cast<size_t>(scaleIdx)].intervals[static_cast<size_t>(nearestDegree)];
-
-        int diff = nearestOffset - offset;  // snap direction: negative = down, positive = up
-        return midiNote + diff;
+        // Search outwards, the lower note first. Not kReverseLookup: it measures
+        // around the octave circle and forgets which octave the degree is in.
+        for (int distance = 0; distance <= 6; ++distance) {
+            if (getScaleDegree(midiNote - distance) >= 0) return midiNote - distance;
+            if (getScaleDegree(midiNote + distance) >= 0) return midiNote + distance;
+        }
+        return midiNote;
     }
 
     // =========================================================================
