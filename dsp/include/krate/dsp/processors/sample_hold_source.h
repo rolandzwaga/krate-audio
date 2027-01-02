@@ -35,8 +35,10 @@ namespace Krate::DSP {
 /// @par Output Range: [-1, +1] for Random/LFO sources; [0, +1] for External
 class SampleHoldSource : public ModulationSource {
 public:
-    static constexpr float kMinRate = 0.1f;
-    static constexpr float kMaxRate = 50.0f;
+    /// Wide enough for every synced note value (4/1 dotted at 20 BPM: 0.014 Hz, 1/64 triplet at 300 BPM:
+    /// 120 Hz, RUI-069). The free Rate parameters of Ruinae and Disrumpo limit themselves to 0.1-50 Hz.
+    static constexpr float kMinRate = 0.005f;
+    static constexpr float kMaxRate = 200.0f;
     static constexpr float kDefaultRate = 4.0f;
     static constexpr float kMinSlew = 0.0f;
     static constexpr float kMaxSlew = 500.0f;
@@ -49,18 +51,17 @@ public:
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate;
         outputSmoother_.configure(5.0f, static_cast<float>(sampleRate));
-        phase_ = 0.0f;
-        rng_.seed(kSeed);
-        heldValue_ = 0.0f;
-        outputSmoother_.snapTo(0.0f);
+        reset();
     }
 
-    /// @brief Restarts the random sequence (kSeed).
+    /// @brief Restarts the random sequence (kSeed). The first process() / processBlock() samples the input it finds
+    /// then, so the source has a value from its first period (RUI-086).
     void reset() noexcept {
         phase_ = 0.0f;
         rng_.seed(kSeed);
         heldValue_ = 0.0f;
         outputSmoother_.reset();
+        firstSamplePending_ = true;
     }
 
     /// @brief Process a block at control rate (more efficient than per-sample).
@@ -70,6 +71,7 @@ public:
     ///
     /// @param numSamples Number of samples in the block
     void processBlock(size_t numSamples) noexcept {
+        takeFirstSample();
         float phaseInc = rate_ / static_cast<float>(sampleRate_);
         phase_ += static_cast<double>(phaseInc * static_cast<float>(numSamples));
 
@@ -91,6 +93,7 @@ public:
 
     /// @brief Process one sample.
     void process() noexcept {
+        takeFirstSample();
         float phaseInc = rate_ / static_cast<float>(sampleRate_);
         phase_ += static_cast<double>(phaseInc);
 
@@ -127,6 +130,13 @@ public:
     void setRate(float hz) noexcept { rate_ = std::clamp(hz, kMinRate, kMaxRate); }
     void setSlewTime(float ms) noexcept { slewMs_ = std::clamp(ms, kMinSlew, kMaxSlew); }
 
+    /// @brief The place in the current period: it steps where the phase reaches 1.
+    [[nodiscard]] double getPhase() const noexcept { return phase_; }
+
+    /// @brief Move the place in the period, e.g. onto the song position (ModulationEngine). The held value stays
+    /// until the phase next reaches 1; from 1 on that is in the next process() / processBlock().
+    void setPhase(double phase) noexcept { phase_ = phase; }
+
     /// @brief Set pointers to LFO sources (called by engine during init).
     void setLFOPointers(const LFO* lfo1, const LFO* lfo2) noexcept {
         lfo1Ptr_ = lfo1;
@@ -144,6 +154,15 @@ public:
     [[nodiscard]] float getSlewTime() const noexcept { return slewMs_; }
 
 private:
+    /// The value of the first period, without a slew from 0. Not taken in reset(): the input type and the external
+    /// level are usually set after it.
+    void takeFirstSample() noexcept {
+        if (!firstSamplePending_) return;
+        firstSamplePending_ = false;
+        heldValue_ = sampleCurrentInput();
+        outputSmoother_.snapTo(heldValue_);
+    }
+
     [[nodiscard]] float sampleCurrentInput() noexcept {
         switch (inputType_) {
             case SampleHoldInputType::Random:
@@ -173,6 +192,7 @@ private:
     // a few ulps near 1, and 1 Hz triggered 0.17 % slow, 0.1 Hz 0.78 % fast
     double phase_ = 0.0;
     float heldValue_ = 0.0f;
+    bool firstSamplePending_ = true;
     float externalLevel_ = 0.0f;
 
     static constexpr uint32_t kSeed = 54321;  ///< restored by prepare() and reset()
